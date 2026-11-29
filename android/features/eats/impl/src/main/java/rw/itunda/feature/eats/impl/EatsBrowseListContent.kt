@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +65,12 @@ internal fun LazyListScope.eatsBrowseItems(
             (!filters.favoritesOnly || merchant.merchantId in favoriteIds)
     }
     item {
-        Column {
+        val dataReadyModifier = if (restaurants?.isNotEmpty() == true) {
+            Modifier.testTag("eats-browse-data-ready")
+        } else {
+            Modifier
+        }
+        Column(dataReadyModifier) {
             EatsDeliveryPickupRow(state)
             EatsSearchHeader(
                 searchInput = searchInput,

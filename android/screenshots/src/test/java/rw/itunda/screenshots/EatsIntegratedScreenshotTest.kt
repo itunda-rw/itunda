@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.key
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -55,10 +56,11 @@ class EatsIntegratedScreenshotTest {
         rule.runOnIdle { NetworkClient.demoMode = true }
         rule.waitForIdle()
         if (waitForBrowseData) {
-            // The section count sits below the Popular rail and may not be composed until a LazyColumn scroll.
-            // The first rail card is visible in the initial viewport and deterministic in the demo fixture.
+            // This first LazyColumn item stays in the initial viewport. Its tag appears only after
+            // the non-empty demo response arrives, independent of whether the optional Popular rail
+            // has been composed below the fold.
             rule.waitUntil(60_000) {
-                rule.onAllNodesWithText("Popular this week").fetchSemanticsNodes().isNotEmpty()
+                rule.onAllNodesWithTag("eats-browse-data-ready").fetchSemanticsNodes().isNotEmpty()
             }
         }
     }
