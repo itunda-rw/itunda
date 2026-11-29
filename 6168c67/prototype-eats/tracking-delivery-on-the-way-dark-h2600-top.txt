@@ -19,9 +19,9 @@ scrollTop=0 scrollHeight=2600 clientHeight=2600
 2 | path | 63.0 | 205.3 | 11.7 | 12.8 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
 2 | circle | 311.0 | 296.8 | 25.5 | 25.5 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
 2 | path | 317.4 | 303.2 | 12.8 | 12.8 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
-2 | g | 81.5 | 205.2 | 21.3 | 21.3 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
-3 | circle | 81.5 | 205.2 | 21.3 | 21.3 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
-3 | circle | 88.5 | 212.1 | 7.4 | 7.4 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
+2 | g | 84.4 | 206.4 | 21.3 | 21.3 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
+3 | circle | 84.4 | 206.4 | 21.3 | 21.3 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
+3 | circle | 91.3 | 213.3 | 7.4 | 7.4 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
 1 | div.cap | 13.0 | 354.3 | 364.0 | 40.6 | 14px | 700 | rgb(249, 250, 251) | rgb(44, 44, 53) | none | 0px | none | -0.176px | 19.6px | 
 2 | span | 27.0 | 371.1 | 8.0 | 8.0 | 14px | 700 | rgb(23, 23, 28) | rgb(143, 137, 255) | none | 4px | none | -0.176px | 19.6px | 
 0 | div.pad | 0.0 | 395.9 | 390.0 | 59.0 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
@@ -64,7 +64,7 @@ scrollTop=0 scrollHeight=2600 clientHeight=2600
 1 | div.chips | 24.0 | 555.9 | 342.0 | 58.0 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
 2 | button.cch.on | 24.0 | 561.9 | 308.0 | 52.0 | 15px | 700 | rgb(23, 23, 28) | rgb(249, 250, 251) | none | 16px | none | -0.176px | 21px | Message rider
 0 | div.ez-ts | 0.0 | 613.9 | 390.0 | 169.6 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
-1 | div | 24.0 | 635.9 | 342.0 | 21.0 | 15px | 700 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 21px | Arrives by 04:51
+1 | div | 24.0 | 635.9 | 342.0 | 21.0 | 15px | 700 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 21px | Arrives by 05:16
 1 | div | 24.0 | 656.9 | 342.0 | 126.6 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
 2 | div | 24.0 | 666.9 | 342.0 | 31.0 | 15px | 400 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 21px | 
 3 | span | 24.0 | 671.9 | 99.2 | 21.0 | 15px | 400 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 21px | 2 × Croissant

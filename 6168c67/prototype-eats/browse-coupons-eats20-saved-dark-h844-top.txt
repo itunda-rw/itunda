@@ -23,9 +23,9 @@ scrollTop=0 scrollHeight=2520 clientHeight=844
 3 | path | 110.5 | 84.3 | 8.0 | 4.0 | 15px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 21px | 
 1 | div.ez-md | 210.9 | 67.0 | 155.1 | 38.0 | 16px | 400 | rgb(249, 250, 251) | rgb(44, 44, 53) | none | 16px | none | -0.176px | 22.4px | 
 2 | button.v420hit.hit44b | 213.9 | 70.0 | 79.3 | 32.0 | 13px | 700 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 13px | none | -0.176px | 18.2px | Delivery
-2 | button.on.v420hit.hit44b | 295.2 | 70.0 | 67.8 | 32.0 | 13px | 700 | rgb(23, 23, 28) | rgb(230, 231, 232) | none | 13px | rgba(0, 0, 0, 0.008) 0px 0.0849503px 0.169901px 0px | -0.176px | 18.2px | Pickup
+2 | button.on.v420hit.hit44b | 295.2 | 70.0 | 67.8 | 32.0 | 13px | 700 | rgb(23, 23, 28) | rgb(239, 240, 241) | none | 13px | rgba(0, 0, 0, 0.004) 0px 0.042651px 0.0853019px 0px | -0.176px | 18.2px | Pickup
 0 | div.ez-tabs | 0.0 | 108.0 | 390.0 | 48.0 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
-1 | button.on | 16.0 | 112.0 | 50.8 | 44.0 | 16px | 700 | rgb(23, 23, 28) | rgb(232, 233, 234) | none | 14px | none | -0.176px | 22.4px | All
+1 | button.on | 16.0 | 112.0 | 50.8 | 44.0 | 16px | 700 | rgb(23, 23, 28) | rgb(240, 241, 243) | none | 14px | none | -0.176px | 22.4px | All
 1 | button | 70.8 | 112.0 | 115.4 | 44.0 | 16px | 700 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 14px | none | -0.176px | 22.4px | Brochette
 1 | button | 190.2 | 112.0 | 97.3 | 44.0 | 16px | 700 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 14px | none | -0.176px | 22.4px | Chicken
 1 | button | 291.5 | 112.0 | 73.8 | 44.0 | 16px | 700 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 14px | none | -0.176px | 22.4px | Pizza
@@ -162,7 +162,7 @@ scrollTop=0 scrollHeight=2520 clientHeight=844
 1 | b | 24.0 | 509.4 | 223.2 | 26.6 | 19px | 900 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.4px | 26.6px | Restaurants near you
 1 | span | 347.9 | 516.4 | 18.1 | 18.2 | 13px | 600 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 0px | none | normal | 18.2px | 14
 0 | div.ez-fl | 0.0 | 542.0 | 390.0 | 54.0 | 16px | 400 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
-1 | button.on.v420hit.hit44b | 20.0 | 546.0 | 84.5 | 36.0 | 14px | 700 | rgb(23, 23, 28) | rgb(231, 232, 236) | none | 18px | none | -0.176px | 19.6px | Fastest
+1 | button.on.v420hit.hit44b | 20.0 | 546.0 | 84.5 | 36.0 | 14px | 700 | rgb(23, 23, 28) | rgb(240, 241, 244) | none | 18px | none | -0.176px | 19.6px | Fastest
 1 | button.v420hit.hit44b | 116.5 | 546.0 | 101.2 | 36.0 | 14px | 700 | rgb(158, 164, 174) | rgb(44, 44, 53) | none | 18px | none | -0.176px | 19.6px | Top rated
 1 | button.v420hit.hit44b | 229.7 | 546.0 | 128.9 | 36.0 | 14px | 700 | rgb(158, 164, 174) | rgb(44, 44, 53) | none | 18px | none | -0.176px | 19.6px | Free delivery
 1 | button.v420hit.hit44b | 370.6 | 546.0 | 88.9 | 36.0 | 14px | 700 | rgb(158, 164, 174) | rgb(44, 44, 53) | none | 18px | none | -0.176px | 19.6px | Nearest
@@ -445,26 +445,26 @@ scrollTop=0 scrollHeight=2520 clientHeight=844
 3 | b | 217.4 | 2387.2 | 22.5 | 15.0 | 13px | 700 | rgb(249, 250, 251) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 18.2px | 4.3
 2 | div.ez-m | 201.0 | 2405.4 | 169.0 | 18.2 | 13px | 600 | rgb(158, 164, 174) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 18.2px | Pickup
 0 | div.sheet.v6pg.v6na.ez-cs | 0.0 | 14.0 | 390.0 | 830.0 | 16px | 400 | rgb(242, 244, 248) | rgb(23, 23, 28) | none | 0px | none | -0.176px | normal | 
-1 | div.v6h | 0.0 | 27.6 | 390.0 | 70.0 | 14px | 400 | rgb(242, 244, 248) | rgb(23, 23, 28) | none | 0px | none | -0.176px | normal | 
-2 | button.ib | 6.0 | 43.6 | 48.0 | 48.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-3 | svg | 18.0 | 55.6 | 24.0 | 24.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-4 | path | 23.0 | 61.6 | 14.0 | 12.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-1 | div.v6b | 0.0 | 102.0 | 390.0 | 754.0 | 14px | 400 | rgb(242, 244, 248) | rgb(23, 23, 28) | none | 0px | none | -0.176px | normal | 
-2 | div.h1 | 24.0 | 436.0 | 118.0 | 68.0 | 26px | 700 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.6px | 34px | Your coupons
-2 | div.ez-cp | 142.0 | 420.0 | 328.6 | 112.0 | 14px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 18px | none | -0.176px | normal | 
-3 | i | 154.0 | 448.0 | 56.0 | 56.0 | 16px | 800 | rgb(25, 31, 40) | rgb(255, 224, 138) | none | 14px | none | -0.3px | normal | Free
-3 | div.t | 222.0 | 432.0 | 91.1 | 88.0 | 15px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-4 | b | 222.0 | 457.5 | 71.5 | 38.0 | 16px | 800 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | Free delivery
-4 | small | 293.5 | 435.0 | 57.2 | 85.0 | 13px | 400 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 17px | First order · delivery only · 
-3 | button.hit44a | 325.2 | 456.0 | 133.5 | 40.0 | 14px | 800 | rgb(180, 187, 199) | rgb(23, 23, 28) | none | 20px | none | -0.176px | normal | Delivery only
-2 | div.ez-cp.ap | 470.7 | 420.0 | 343.2 | 112.0 | 14px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 18px | none | -0.176px | normal | 
-3 | i | 482.7 | 448.0 | 56.0 | 56.0 | 16px | 800 | rgb(25, 31, 40) | rgb(207, 232, 255) | none | 14px | none | -0.3px | normal | -20%
-3 | div.t | 550.7 | 432.0 | 128.9 | 88.0 | 15px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-4 | b | 550.7 | 438.5 | 43.1 | 76.0 | 16px | 800 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 20% off your meal
-4 | small | 593.8 | 435.0 | 47.8 | 85.0 | 13px | 400 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 17px | Up to 2,000 RWF off · EATS20
-4 | button.rm.hit44a | 641.5 | 471.0 | 57.5 | 15.0 | 13px | 700 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 20px | none | -0.176px | normal | Remove
-3 | button.hit44a | 691.6 | 456.0 | 110.3 | 40.0 | 14px | 800 | rgb(180, 187, 199) | rgb(23, 23, 28) | none | 20px | none | -0.176px | normal | 
-4 | span.ig | 771.4 | 468.4 | 14.0 | 14.0 | 14px | 800 | rgb(180, 187, 199) | rgb(180, 187, 199) | none | 0px | none | normal | 14px | ✓
-2 | div.ez-cd | 813.8 | 457.0 | 309.9 | 48.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-3 | input | 813.8 | 457.0 | 222.0 | 48.0 | 15px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 14px | none | -0.176px | normal | 
-3 | button | 1043.8 | 457.0 | 79.9 | 48.0 | 14px | 800 | rgb(23, 23, 28) | rgb(23, 23, 28) | none | 14px | none | -0.176px | normal | Apply
+1 | div.v6h | 0.0 | 25.5 | 390.0 | 70.0 | 14px | 400 | rgb(242, 244, 248) | rgb(23, 23, 28) | none | 0px | none | -0.176px | normal | 
+2 | button.ib | 6.0 | 41.5 | 48.0 | 48.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+3 | svg | 18.0 | 53.5 | 24.0 | 24.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+4 | path | 23.0 | 59.5 | 14.0 | 12.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+1 | div.v6b | 0.0 | 101.0 | 390.0 | 754.0 | 14px | 400 | rgb(242, 244, 248) | rgb(23, 23, 28) | none | 0px | none | -0.176px | normal | 
+2 | div.h1 | 24.0 | 435.0 | 118.0 | 68.0 | 26px | 700 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.6px | 34px | Your coupons
+2 | div.ez-cp | 142.0 | 419.0 | 328.6 | 112.0 | 14px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 18px | none | -0.176px | normal | 
+3 | i | 154.0 | 447.0 | 56.0 | 56.0 | 16px | 800 | rgb(25, 31, 40) | rgb(255, 224, 138) | none | 14px | none | -0.3px | normal | Free
+3 | div.t | 222.0 | 431.0 | 91.1 | 88.0 | 15px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+4 | b | 222.0 | 456.5 | 71.5 | 38.0 | 16px | 800 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | Free delivery
+4 | small | 293.5 | 434.0 | 57.2 | 85.0 | 13px | 400 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 17px | First order · delivery only · 
+3 | button.hit44a | 325.2 | 455.0 | 133.5 | 40.0 | 14px | 800 | rgb(180, 187, 199) | rgb(23, 23, 28) | none | 20px | none | -0.176px | normal | Delivery only
+2 | div.ez-cp.ap | 470.7 | 419.0 | 343.2 | 112.0 | 14px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 18px | none | -0.176px | normal | 
+3 | i | 482.7 | 447.0 | 56.0 | 56.0 | 16px | 800 | rgb(25, 31, 40) | rgb(207, 232, 255) | none | 14px | none | -0.3px | normal | -20%
+3 | div.t | 550.7 | 431.0 | 128.9 | 88.0 | 15px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+4 | b | 550.7 | 437.5 | 43.1 | 76.0 | 16px | 800 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 20% off your meal
+4 | small | 593.8 | 434.0 | 47.8 | 85.0 | 13px | 400 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 17px | Up to 2,000 RWF off · EATS20
+4 | button.rm.hit44a | 641.5 | 470.0 | 57.5 | 15.0 | 13px | 700 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 20px | none | -0.176px | normal | Remove
+3 | button.hit44a | 691.6 | 455.0 | 110.3 | 40.0 | 14px | 800 | rgb(180, 187, 199) | rgb(23, 23, 28) | none | 20px | none | -0.176px | normal | 
+4 | span.ig | 771.4 | 467.4 | 14.0 | 14.0 | 14px | 800 | rgb(180, 187, 199) | rgb(180, 187, 199) | none | 0px | none | normal | 14px | ✓
+2 | div.ez-cd | 813.8 | 456.0 | 309.9 | 48.0 | 14px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+3 | input | 813.8 | 456.0 | 222.0 | 48.0 | 15px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 14px | none | -0.176px | normal | 
+3 | button | 1043.8 | 456.0 | 79.9 | 48.0 | 14px | 800 | rgb(23, 23, 28) | rgb(23, 23, 28) | none | 14px | none | -0.176px | normal | Apply
