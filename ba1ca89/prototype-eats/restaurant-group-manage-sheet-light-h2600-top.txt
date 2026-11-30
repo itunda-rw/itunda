@@ -38,7 +38,7 @@ scrollTop=0 scrollHeight=2600 clientHeight=2600
 2 | span | 24.0 | 273.6 | 176.5 | 19.6 | 14px | 400 | rgb(107, 118, 132) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 19.6px | Bread, pastries and cakes
 1 | div.ez-meta | 0.0 | 293.2 | 390.0 | 25.6 | 14px | 600 | rgb(107, 118, 132) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 19.6px | 
 2 | b | 24.0 | 300.2 | 77.4 | 16.0 | 14px | 800 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 19.6px | 15-25 min
-1 | div.ez-arr | 0.0 | 322.8 | 390.0 | 19.6 | 14px | 600 | rgb(91, 84, 214) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 19.6px | Arrives by 04:11–04:21
+1 | div.ez-arr | 0.0 | 322.8 | 390.0 | 19.6 | 14px | 600 | rgb(91, 84, 214) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 19.6px | Arrives by 04:32–04:42
 1 | div.ez-rmd | 0.0 | 342.4 | 390.0 | 52.0 | 16px | 400 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
 2 | div.ez-md | 24.0 | 356.4 | 155.1 | 38.0 | 16px | 400 | rgb(25, 31, 40) | rgb(242, 244, 246) | none | 16px | none | -0.176px | 22.4px | 
 3 | button.on.v420hit.hit44b | 27.0 | 359.4 | 79.3 | 32.0 | 13px | 700 | rgb(255, 255, 255) | rgb(25, 31, 40) | none | 13px | none | -0.176px | 18.2px | Delivery
@@ -249,7 +249,7 @@ scrollTop=0 scrollHeight=2600 clientHeight=2600
 5 | span.sm.mu | 86.0 | 333.3 | 114.6 | 36.0 | 14px | 400 | rgb(86, 97, 112) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 18px | Mandazi, 6 pieces
 4 | b | 210.6 | 333.3 | 89.4 | 18.0 | 15px | 700 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 1,000 RWF
 4 | button.tap.hit44a | 310.0 | 322.3 | 40.0 | 40.0 | 18px | 400 | rgb(86, 97, 112) | rgba(0, 0, 0, 0) | none | 20px | none | -0.176px | normal | 
-5 | span.ig | 321.0 | 332.9 | 18.0 | 18.0 | 18px | 400 | rgb(86, 97, 112) | rgb(86, 97, 112) | none | 0px | none | normal | 18px | ✕
+5 | span.ig | 321.0 | 332.8 | 18.0 | 18.0 | 18px | 400 | rgb(86, 97, 112) | rgb(86, 97, 112) | none | 0px | none | normal | 18px | ✕
 3 | div | 40.0 | 377.3 | 310.0 | 60.0 | 16px | 400 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 4 | span | 40.0 | 389.8 | 36.0 | 36.0 | 14px | 800 | rgb(91, 84, 214) | rgb(238, 237, 255) | none | 18px | none | -0.176px | normal | E
 4 | span | 86.0 | 389.3 | 204.0 | 37.0 | 16px | 400 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
@@ -257,7 +257,7 @@ scrollTop=0 scrollHeight=2600 clientHeight=2600
 5 | span.sm.mu | 86.0 | 407.3 | 204.0 | 19.0 | 14px | 400 | rgb(86, 97, 112) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 18px | 
 6 | button.hit44a | 202.2 | 408.3 | 58.3 | 18.0 | 13px | 700 | rgb(90, 81, 236) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 18px | Remind
 4 | button.tap.hit44a | 310.0 | 387.8 | 40.0 | 40.0 | 18px | 400 | rgb(86, 97, 112) | rgba(0, 0, 0, 0) | none | 20px | none | -0.176px | normal | 
-5 | span.ig | 321.0 | 398.4 | 18.0 | 18.0 | 18px | 400 | rgb(86, 97, 112) | rgb(86, 97, 112) | none | 0px | none | normal | 18px | ✕
+5 | span.ig | 321.0 | 398.3 | 18.0 | 18.0 | 18px | 400 | rgb(86, 97, 112) | rgb(86, 97, 112) | none | 0px | none | normal | 18px | ✕
 2 | div | 24.0 | 439.3 | 342.0 | 32.0 | 15px | 400 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 3 | span.mu | 28.0 | 453.3 | 173.5 | 18.0 | 15px | 400 | rgb(86, 97, 112) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 4 | span | 124.6 | 453.3 | 76.9 | 18.0 | 15px | 700 | rgb(217, 138, 0) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 1 waiting

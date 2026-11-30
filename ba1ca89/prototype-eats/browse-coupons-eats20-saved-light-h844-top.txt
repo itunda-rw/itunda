@@ -23,7 +23,7 @@ scrollTop=0 scrollHeight=2520 clientHeight=844
 3 | path | 110.5 | 84.3 | 8.0 | 4.0 | 15px | 400 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 21px | 
 1 | div.ez-md | 210.9 | 67.0 | 155.1 | 38.0 | 16px | 400 | rgb(25, 31, 40) | rgb(242, 244, 246) | none | 16px | none | -0.176px | 22.4px | 
 2 | button.v420hit.hit44b | 213.9 | 70.0 | 79.3 | 32.0 | 13px | 700 | rgb(107, 118, 132) | rgba(0, 0, 0, 0) | none | 13px | none | -0.176px | 18.2px | Delivery
-2 | button.on.v420hit.hit44b | 295.2 | 70.0 | 67.8 | 32.0 | 13px | 700 | rgb(255, 255, 255) | rgb(29, 35, 44) | none | 13px | rgba(0, 0, 0, 0) 0px 0.0165375px 0.033075px 0px | -0.176px | 18.2px | Pickup
+2 | button.on.v420hit.hit44b | 295.2 | 70.0 | 67.8 | 32.0 | 13px | 700 | rgb(255, 255, 255) | rgb(29, 35, 44) | none | 13px | rgba(0, 0, 0, 0) 0px 0.0164618px 0.0329235px 0px | -0.176px | 18.2px | Pickup
 0 | div.ez-tabs | 0.0 | 108.0 | 390.0 | 48.0 | 16px | 400 | rgb(25, 31, 40) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 22.4px | 
 1 | button.on | 16.0 | 112.0 | 50.8 | 44.0 | 16px | 700 | rgb(255, 255, 255) | rgb(29, 35, 43) | none | 14px | none | -0.176px | 22.4px | All
 1 | button | 70.8 | 112.0 | 115.4 | 44.0 | 16px | 700 | rgb(107, 118, 132) | rgba(0, 0, 0, 0) | none | 14px | none | -0.176px | 22.4px | Brochette

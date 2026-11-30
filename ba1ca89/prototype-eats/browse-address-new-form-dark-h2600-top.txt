@@ -469,29 +469,29 @@ scrollTop=0 scrollHeight=2620 clientHeight=2600
 4 | button.ea-r.on | 24.0 | 150.1 | 342.0 | 68.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 5 | span.ea-ic | 24.0 | 164.1 | 40.0 | 40.0 | 16px | 400 | rgb(179, 174, 255) | rgb(42, 40, 80) | none | 14px | none | -0.176px | normal | 
 6 | svg | 34.0 | 174.1 | 20.0 | 20.0 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-7 | svg | 35.6 | 176.8 | 16.7 | 14.7 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-8 | rect | 37.8 | 182.4 | 12.4 | 9.1 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-8 | rect | 44.0 | 182.4 | 6.2 | 9.1 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-8 | path | 35.6 | 176.8 | 16.7 | 7.0 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+7 | svg | 35.6 | 176.7 | 16.7 | 14.7 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+8 | rect | 37.8 | 182.3 | 12.4 | 9.1 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+8 | rect | 44.0 | 182.3 | 6.2 | 9.1 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+8 | path | 35.6 | 176.7 | 16.7 | 7.0 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 8 | rect | 42.1 | 185.7 | 3.8 | 5.7 | 16px | 400 | rgb(179, 174, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 5 | span.ea-tx | 78.0 | 164.1 | 252.0 | 40.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 6 | b | 78.0 | 164.1 | 252.0 | 20.0 | 17px | 800 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | Home
 6 | span | 78.0 | 184.1 | 252.0 | 20.0 | 14px | 400 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 20px | Kimironko, KG 11 Ave
 5 | span.ea-rd | 344.0 | 173.1 | 22.0 | 22.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 6 | svg | 344.0 | 173.1 | 22.0 | 22.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-7 | path | 348.6 | 180.0 | 12.8 | 9.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+7 | path | 348.6 | 179.9 | 12.8 | 9.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 3 | div | 24.0 | 218.1 | 342.0 | 68.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 4 | button.ea-r | 24.0 | 218.1 | 342.0 | 68.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 5 | span.ea-ic | 24.0 | 232.1 | 40.0 | 40.0 | 16px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 14px | none | -0.176px | normal | 
 6 | svg | 34.0 | 242.1 | 20.0 | 20.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-7 | g | 35.7 | 244.9 | 16.5 | 14.5 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-8 | svg | 35.7 | 244.9 | 16.5 | 14.5 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+7 | g | 35.7 | 244.8 | 16.5 | 14.5 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+8 | svg | 35.7 | 244.8 | 16.5 | 14.5 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 5 | span.ea-tx | 78.0 | 232.1 | 252.0 | 40.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 6 | b | 78.0 | 232.1 | 252.0 | 20.0 | 17px | 500 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | Work
 6 | span | 78.0 | 252.1 | 252.0 | 20.0 | 14px | 400 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | 20px | Kacyiru, KG 7 Ave
 5 | span.ea-rd | 344.0 | 241.1 | 22.0 | 22.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 6 | svg | 344.0 | 241.1 | 22.0 | 22.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
-7 | path | 348.6 | 248.0 | 12.8 | 9.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
+7 | path | 348.6 | 247.9 | 12.8 | 9.0 | 16px | 400 | rgb(168, 163, 255) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 2 | div.ea-f | 24.0 | 286.1 | 342.0 | 247.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
 3 | label | 24.0 | 304.1 | 342.0 | 15.0 | 13px | 700 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | Label
 3 | div.ea-lb | 24.0 | 325.1 | 342.0 | 36.0 | 16px | 400 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | 
@@ -502,7 +502,7 @@ scrollTop=0 scrollHeight=2620 clientHeight=2600
 3 | input | 24.0 | 396.1 | 342.0 | 48.0 | 16px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 14px | none | -0.176px | normal | 
 3 | label | 24.0 | 458.1 | 342.0 | 15.0 | 13px | 700 | rgb(180, 187, 199) | rgba(0, 0, 0, 0) | none | 0px | none | -0.176px | normal | Note for the rider (optional)
 3 | input | 24.0 | 479.1 | 342.0 | 48.0 | 16px | 400 | rgb(242, 244, 248) | rgba(255, 255, 255, 0.12) | none | 14px | none | -0.176px | normal | 
-1 | div.cta.v6cta | 0.0 | 2502.3 | 390.0 | 98.0 | 16px | 700 | rgb(242, 244, 248) | rgb(23, 23, 28) | none | 16px | none | -0.32px | normal | 
-2 | div.row2 | 24.0 | 2516.3 | 342.0 | 56.0 | 16px | 700 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.32px | normal | 
-3 | button.btn.sec2 | 24.0 | 2516.3 | 116.3 | 56.0 | 17px | 600 | rgb(179, 174, 255) | rgb(42, 40, 80) | none | 18px | none | -0.34px | normal | Cancel
-3 | button.btn | 152.3 | 2516.3 | 213.7 | 56.0 | 17px | 700 | rgb(23, 23, 28) | rgb(143, 137, 255) | none | 18px | none | -0.34px | normal | Save and use
+1 | div.cta.v6cta | 0.0 | 2502.2 | 390.0 | 98.0 | 16px | 700 | rgb(242, 244, 248) | rgb(23, 23, 28) | none | 16px | none | -0.32px | normal | 
+2 | div.row2 | 24.0 | 2516.2 | 342.0 | 56.0 | 16px | 700 | rgb(242, 244, 248) | rgba(0, 0, 0, 0) | none | 0px | none | -0.32px | normal | 
+3 | button.btn.sec2 | 24.0 | 2516.2 | 116.3 | 56.0 | 17px | 600 | rgb(179, 174, 255) | rgb(42, 40, 80) | none | 18px | none | -0.34px | normal | Cancel
+3 | button.btn | 152.3 | 2516.2 | 213.7 | 56.0 | 17px | 700 | rgb(23, 23, 28) | rgb(143, 137, 255) | none | 18px | none | -0.34px | normal | Save and use
