@@ -49,6 +49,10 @@ class EatsOrdersScreenshotTest {
         NetworkClient.demoMode = true
         NetworkClient.demoEatsOrdersFixture = filled
         rule.activity.actionBar?.hide()
+        // Activity startup can restore DEMO_MODE from BuildConfig; reassert the test fixture
+        // after launch and before Compose starts the first Eats/Orders requests.
+        NetworkClient.demoMode = true
+        NetworkClient.demoEatsOrdersFixture = filled
         val sessionKey = Any()
         rule.setContent {
             key(sessionKey) {

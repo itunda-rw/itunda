@@ -41,6 +41,9 @@ class EatsIntegratedScreenshotTest {
     private fun show(dark: Boolean, waitForBrowseData: Boolean = true) {
         NetworkClient.demoMode = true
         rule.activity.actionBar?.hide()
+        // Activity startup initializes the app-wide flag from BuildConfig; reassert after launch
+        // and before Compose starts its initial network effects.
+        NetworkClient.demoMode = true
         val sessionKey = Any()
         rule.setContent {
             key(sessionKey) {
@@ -52,8 +55,6 @@ class EatsIntegratedScreenshotTest {
         rule.waitUntil(10_000) {
             rule.onAllNodesWithContentDescription("Search restaurants").fetchSemanticsNodes().isNotEmpty()
         }
-        // Drain the first Compose frame before waiting for the demo fixture to populate the list.
-        rule.runOnIdle { NetworkClient.demoMode = true }
         rule.waitForIdle()
         if (waitForBrowseData) {
             // This first LazyColumn item stays in the initial viewport. Its tag appears only after
