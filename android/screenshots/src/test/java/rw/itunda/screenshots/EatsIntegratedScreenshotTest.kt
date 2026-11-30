@@ -2,6 +2,7 @@ package rw.itunda.screenshots
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.key
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -132,9 +133,15 @@ class EatsIntegratedScreenshotTest {
     }
 
     @Test fun browseSearchBakeryLight() {
-        show(false)
+        // The initial browse request can race the demo interceptor during Robolectric startup.
+        // Trigger the debounced search request after reasserting the fixture, then wait for the
+        // actual filtered merchant instead of treating an empty initial list as search success.
+        show(false, waitForBrowseData = false)
+        rule.runOnIdle { NetworkClient.demoMode = true }
         rule.onNodeWithContentDescription("Search restaurants").performTextInput("bakery")
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Nyamirambo Grill").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(20_000) {
+            rule.onAllNodesWithText("Kigali Bakery").fetchSemanticsNodes().isNotEmpty()
+        }
         capture("eats-prototype-browse-search-bakery-light")
     }
 
@@ -306,13 +313,13 @@ class EatsIntegratedScreenshotTest {
 
     @Test fun restaurantMenuLight() {
         openBakery(false)
-        rule.onNodeWithText("Popular").assertExists()
+        rule.onAllNodesWithText("Popular").assertCountEquals(2)
         capture("eats-prototype-restaurant-menu-light")
     }
 
     @Test fun restaurantMenuDark() {
         openBakery(true)
-        rule.onNodeWithText("Popular").assertExists()
+        rule.onAllNodesWithText("Popular").assertCountEquals(2)
         capture("eats-prototype-restaurant-menu-dark")
     }
 
