@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -71,23 +69,23 @@ fun EatsRestaurantHero(
                 when (painter.state) {
                     is coil.compose.AsyncImagePainter.State.Success -> SubcomposeAsyncImageContent()
                     else -> Box(Modifier.fillMaxSize().background(heroTint), contentAlignment = Alignment.Center) {
-                        ItundaArt(eatsCategoryArt(category), ItundaArtSet.Color, 120.dp)
+                        ItundaArt(eatsCategoryArt(category), ItundaArtSet.Proto, 120.dp, fit = true)
                     }
                 }
             }
         } else {
             Box(
-                Modifier.align(Alignment.BottomEnd).offset(x = 110.dp, y = 110.dp).size(220.dp)
+                Modifier.align(Alignment.BottomEnd).offset(x = 50.dp, y = 110.dp).size(220.dp)
                     .clip(CircleShape).background(Color.White.copy(alpha = 0.35f)),
             )
-            Box(Modifier.align(Alignment.CenterStart).offset(x = 18.dp, y = 28.dp).size(76.dp), contentAlignment = Alignment.Center) {
-                ItundaArt("chips", ItundaArtSet.Color, 76.dp)
+            Box(Modifier.align(Alignment.CenterStart).offset(x = 19.dp, y = 31.dp).size(76.dp), contentAlignment = Alignment.Center) {
+                ItundaArt("chips", ItundaArtSet.Proto, 76.dp, fit = true)
             }
             Box(Modifier.align(Alignment.Center).size(120.dp), contentAlignment = Alignment.Center) {
-                ItundaArt(eatsCategoryArt(category), ItundaArtSet.Color, 120.dp)
+                ItundaArt(eatsCategoryArt(category), ItundaArtSet.Proto, 120.dp, fit = true)
             }
-            Box(Modifier.align(Alignment.CenterEnd).offset(x = (-20).dp, y = 24.dp).size(88.dp), contentAlignment = Alignment.Center) {
-                ItundaArt("juice", ItundaArtSet.Color, 88.dp)
+            Box(Modifier.align(Alignment.CenterEnd).offset(x = (-34).dp, y = 26.dp).size(80.dp), contentAlignment = Alignment.Center) {
+                ItundaArt("juice", ItundaArtSet.Proto, 80.dp, fit = true)
             }
         }
         Box(
@@ -104,14 +102,13 @@ fun EatsRestaurantHero(
             EatsHeroActionButton(
                 if (isFavorite) "Remove from saved" else "Save restaurant",
                 onToggleFavorite,
-                Modifier.padding(start = 8.dp),
+                Modifier.padding(start = 4.dp),
             ) {
-                Icon(
-                    if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = null,
-                    tint = if (isFavorite) Color(0xFFFF5364) else Ids.colors.textPrimary,
-                    modifier = Modifier.size(21.dp),
-                )
+                if (isFavorite) {
+                    ItundaArt("heartred", ItundaArtSet.Proto, 21.dp, fit = true)
+                } else {
+                    ItundaArt("heart", ItundaArtSet.Line, 21.dp, tint = Ids.colors.textPrimary)
+                }
             }
         }
     }

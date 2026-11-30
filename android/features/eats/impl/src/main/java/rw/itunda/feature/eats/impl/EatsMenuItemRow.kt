@@ -63,7 +63,7 @@ fun EatsMenuItemRow(
         Box(Modifier.size(104.dp).pressScaleClickable(onClick = onOpenDetails)) {
             Box(Modifier.size(104.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFFFE8C7)), contentAlignment = Alignment.Center) {
                 if (imageUrl != null) MenuItemThumb(imageUrl, 104.dp)
-                else ItundaArt(art, ItundaArtSet.Color, 58.dp)
+                else ItundaArt(art, ItundaArtSet.Proto, 58.dp, fit = true)
             }
             if (qty == 0) {
                 Box(

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Before
@@ -60,6 +61,12 @@ class EatsIntegratedScreenshotTest {
         // Keep the fixture active for the debounced browse refresh as well as the first request.
         rule.runOnIdle { NetworkClient.demoMode = true }
         if (waitForBrowseData) {
+            // Re-run the debounced browse request after the activity's BuildConfig initialization
+            // has settled. This makes the request observe the demo interceptor even when the
+            // activity startup flag was restored after the first LaunchedEffect began.
+            val search = rule.onNodeWithContentDescription("Search restaurants")
+            search.performTextInput(" ")
+            search.performTextClearance()
             // This first LazyColumn item stays in the initial viewport. Its tag appears only after
             // the non-empty demo response arrives, independent of whether the optional Popular rail
             // has been composed below the fold.

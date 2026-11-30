@@ -67,6 +67,10 @@ class EatsOrdersScreenshotTest {
         rule.waitUntil(10_000) {
             rule.onAllNodesWithContentDescription("Orders").fetchSemanticsNodes().isNotEmpty()
         }
+        rule.runOnIdle {
+            NetworkClient.demoMode = true
+            NetworkClient.demoEatsOrdersFixture = filled
+        }
         rule.onNodeWithContentDescription("Orders").performClick()
         if (filled) {
             // Separate waits identify whether restaurant lookup or item-detail loading stalled.
