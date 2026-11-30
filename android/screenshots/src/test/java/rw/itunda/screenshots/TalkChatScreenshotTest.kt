@@ -31,8 +31,19 @@ import rw.itunda.feature.talk.impl.TalkEntryPoint
 class TalkChatScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
+
+    /** Robolectric has no AndroidKeyStore, so build a TokenStore without its encrypted constructor. */
+    private fun installPlainTokenStore() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }
+        val unsafe = uf.get(null) as sun.misc.Unsafe
+        val store = unsafe.allocateInstance(rw.itunda.core.network.TokenStore::class.java)
+        store.javaClass.getDeclaredField("prefs").apply { isAccessible = true }.set(store, app.getSharedPreferences("test_session", 0))
+        NetworkClient::class.java.getDeclaredField("tokenStore").apply { isAccessible = true }.set(NetworkClient, store)
+    }
+
     private fun capture(dark: Boolean, name: String) {
-        NetworkClient.init(org.robolectric.RuntimeEnvironment.getApplication(), "http://localhost/")
+        installPlainTokenStore()
         NetworkClient.demoMode = true
         rule.setContent { IdsTheme(darkTheme = dark) { Box(Modifier.fillMaxSize().background(Ids.colors.background)) { TalkEntryPoint(null, {}, { _, _, _ -> }) } } }
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Amina K.").fetchSemanticsNodes().isNotEmpty() }
