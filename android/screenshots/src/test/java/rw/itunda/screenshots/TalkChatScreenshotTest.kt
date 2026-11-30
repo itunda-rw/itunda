@@ -32,6 +32,7 @@ class TalkChatScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
     private fun capture(dark: Boolean, name: String) {
+        NetworkClient.init(org.robolectric.RuntimeEnvironment.getApplication(), "http://localhost/")
         NetworkClient.demoMode = true
         rule.setContent { IdsTheme(darkTheme = dark) { Box(Modifier.fillMaxSize().background(Ids.colors.background)) { TalkEntryPoint(null, {}, { _, _, _ -> }) } } }
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Amina K.").fetchSemanticsNodes().isNotEmpty() }
