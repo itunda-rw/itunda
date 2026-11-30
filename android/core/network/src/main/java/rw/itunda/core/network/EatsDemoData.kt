@@ -41,6 +41,25 @@ internal object EatsDemoData {
 
     val categories: String = """{"success":true,"categories":["Brochette","Chicken","Pizza","Burgers","Local","Chips","Bakery","Coffee","Juice","Healthy","Dessert"]}"""
     val favorites: String = """{"success":true,"favorites":[{"restaurantId":"m1","businessName":"Kigali Bakery","category":"Bakery","favoritedAt":"2026-11-01T09:00:00Z"},{"restaurantId":"m2","businessName":"Nyamirambo Grill","category":"Brochette","favoritedAt":"2026-11-02T09:00:00Z"}],"page":0,"totalPages":1,"totalElements":2}"""
+    fun merchantProducts(merchantId: String): String = if (merchantId == "m1") """{"success":true,"merchant":{"id":"m1","businessName":"Kigali Bakery"},"products":[
+      {"id":"p1","merchantId":"m1","name":"Croissant","price":1200,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Buttery, baked this morning","optionGroups":[{"id":"p1-addons","name":"Add-ons","choices":[{"id":"p1-butter","name":"Butter portion","priceDelta":300},{"id":"p1-honey","name":"Honey","priceDelta":400}],"required":false,"multiSelect":true}]},
+      {"id":"p2","merchantId":"m1","name":"Mandazi, 6 pieces","price":1000,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Sweet fried dough"},
+      {"id":"p3","merchantId":"m1","name":"Fresh bread loaf","price":1500,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Baked every morning"},
+      {"id":"p4","merchantId":"m1","name":"Fruit juice","price":1800,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Passion or mango"},
+      {"id":"p5","merchantId":"m1","name":"Hot milk tea","price":1000,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Spiced, large"},
+      {"id":"p6","merchantId":"m1","name":"Vanilla cake slice","price":2200,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Soft sponge, light cream"},
+      {"id":"p7","merchantId":"m1","name":"Chocolate cake slice","price":2500,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Rich and moist"},
+      {"id":"p8","merchantId":"m1","name":"Whole wheat loaf","price":1800,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Seeds on top"},
+      {"id":"p9","merchantId":"m1","name":"Samosa, 4 pieces","price":1600,"active":true,"createdAt":"2026-11-01T08:00:00Z","description":"Beef or vegetable"}]}""" else """{"success":true,"merchant":{"id":"$merchantId","businessName":"Restaurant"},"products":[]}"""
+
+    fun restaurantRating(restaurantId: String): String = if (restaurantId == "m1")
+        """{"success":true,"average":4.8,"count":320}"""
+    else """{"success":true,"average":null,"count":0}"""
+
+    fun restaurantReviews(restaurantId: String): String = if (restaurantId == "m1")
+        """{"success":true,"reviews":[{"id":"review-demo-1","orderId":"EA-7207","buyerId":"demo-buyer","restaurantId":"m1","riderId":"rider-1","restaurantRating":5,"restaurantComment":"Fresh pastries and a lovely croissant.","riderRating":5,"riderComment":null,"ownerReply":"Thank you! We bake fresh every morning.","ownerRepliedAt":"2026-11-18T09:00:00Z","photoUrl":null,"createdAt":"2026-11-17T14:30:00Z","helpfulCount":3}],"page":0,"totalPages":1}"""
+    else """{"success":true,"reviews":[],"page":0,"totalPages":1}"""
+
     private var hasPlacedOrder = false
     private var orderStatus = "PLACED"
 

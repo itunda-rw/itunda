@@ -37,6 +37,8 @@ internal fun EatsOrderFlowDispatch(
     onMenuBack: () -> Unit,
     onCheckoutRequested: () -> Unit,
     onGroupOrder: () -> Unit = {},
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
 ): Boolean {
     if (confirmedOrder != null) {
         EatsOrderConfirmationView(confirmedOrder, onDone = { onOrderConfirmationDone(confirmedOrder) })
@@ -73,6 +75,8 @@ internal fun EatsOrderFlowDispatch(
                 onModeChange = onCheckoutModeChange,
                 onGroupOrder = onGroupOrder,
                 onItemPreferences = onItemPreferences,
+                isFavorite = isFavorite,
+                onToggleFavorite = onToggleFavorite,
             )
         }
         return true

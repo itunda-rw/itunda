@@ -8,7 +8,6 @@ import rw.itunda.core.designsystem.components.pressScaleClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RestaurantMenu
@@ -34,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import rw.itunda.core.designsystem.components.EmptyState
 import rw.itunda.core.designsystem.components.StatusBadge
 import rw.itunda.core.designsystem.components.IdsTextField
@@ -72,18 +73,18 @@ fun RestaurantMenuView(
     onModeChange: (EatsCheckoutMode) -> Unit = {},
     onGroupOrder: () -> Unit = {},
     onItemPreferences: (String) -> Unit = {},
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
-    // Real menu-options selection UI (2026-07-21, v1: required single-select only) --
-    // ports bank-mfe's own MenuView 1:1. Only one item's option panel is expanded at a
-    // time, matching this file's own established "inline-card-replaces-trigger"
-    // convention (no modal-overlay pattern exists anywhere in this app).
     var selectedTab by remember { mutableStateOf("Menu") }
     var selectedItemForDetails by remember { mutableStateOf<MerchantProductDto?>(null) }
+    var menuSearch by remember { mutableStateOf("") }
+    var selectedMenuCategory by remember { mutableStateOf("Popular") }
+    val menuScrollState = rememberScrollState()
+    val menuScope = rememberCoroutineScope()
+    val sectionRequesters = remember { EATS_MENU_CATEGORIES.associateWith { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
     val cartCount = cart.values.sumOf { it.quantity }
-    // Real cart-bar subtotal + savings breakdown (2026-08-28) -- the fixed bottom
-    // bar previously only showed the item count. Purely a client-side sum over
-    // cart data already fetched -- no new backend call.
     val cartSubtotal = cart.values.filter { it.quantity > 0 }.sumOf { line ->
         val item = menu?.find { it.id == line.productId }
         if (item != null) eatsLineUnitPrice(item, line.choiceIds) * line.quantity else 0.0
@@ -114,108 +115,192 @@ fun RestaurantMenuView(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(bottom = Ids.layout.screenVertical)) {
-        val eta = restaurant.deliveryTimeMinutes?.let { if (isPickup) maxOf(10, it - 10) else it }
-        val heroMeta = buildList {
-            eta?.let { add(if (isPickup) "Ready in $it min" else "$it min") }
-            restaurant.distanceKm?.let { add(String.format(Locale.US, "%.1f km", it)) }
-            if (isPickup) add("Pickup · No delivery fee")
-            else if (restaurant.participatesInEatsMembership) add("Free delivery")
-        }.joinToString(" · ").ifBlank { if (isPickup) "Pickup · No delivery fee" else "Delivery" }
-        EatsRestaurantHero(restaurant.businessName, onBack, meta = heroMeta, category = restaurant.category, photoUrl = restaurant.photoUrl)
-        if (selectedTab != "Reviews") RestaurantRatingBadge(restaurant.merchantId)
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            EatsModeSwitch(isPickup, { pickup -> onModeChange(if (pickup) EatsCheckoutMode.PICKUP else EatsCheckoutMode.DELIVERY) }, Modifier.weight(1f))
-            Text("Group order ›", color = Ids.colors.textBrand, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.pressScaleClickable(onClick = onGroupOrder))
+    val p = eatsPrototypePalette()
+    val menuProducts = menu.orEmpty()
+    val visibleSections = if (menuSearch.isBlank()) {
+        eatsMenuSections(menuProducts)
+    } else {
+        val results = menuProducts.filter {
+            it.name.contains(menuSearch, ignoreCase = true) || it.description.orEmpty().contains(menuSearch, ignoreCase = true)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            listOf("Menu", "Info", "Reviews").forEach { tab ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.pressScaleClickable { selectedTab = tab },
+        if (results.isEmpty()) emptyList() else listOf("Results" to results)
+    }
+
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(p.background)) {
+        Column(Modifier.fillMaxSize().padding(bottom = Ids.layout.screenVertical)) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(menuScrollState),
+            ) {
+                EatsRestaurantHero(
+                    name = restaurant.businessName,
+                    onBack = onBack,
+                    category = restaurant.category,
+                    photoUrl = restaurant.photoUrl,
+                    isFavorite = isFavorite,
+                    onToggleFavorite = onToggleFavorite,
+                )
+                EatsRestaurantSummaryDetails(restaurant, isPickup)
+                Row(
+                    Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        tab,
-                        color = if (selectedTab == tab) Ids.colors.textPrimary else Ids.colors.textSecondary,
-                        fontSize = 15.sp,
-                        fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
-                    )
-                    Box(
-                        Modifier.width(22.dp).height(2.dp)
-                            .background(if (selectedTab == tab) Ids.colors.brand else Color.Transparent, RoundedCornerShape(1.dp)),
+                    EatsModeSwitch(
+                        isPickup,
+                        { pickup -> onModeChange(if (pickup) EatsCheckoutMode.PICKUP else EatsCheckoutMode.DELIVERY) },
+                        Modifier.weight(1f),
                     )
                 }
-            }
-        }
-        if (selectedTab == "Info") {
-            val details = listOfNotNull(
-                restaurant.category?.let { "Category" to it },
-                restaurant.openingHours?.let { "Opening hours" to it },
-                restaurant.phoneNumber?.let { "Phone" to it },
-                restaurant.distanceKm?.let { "Distance" to String.format(Locale.US, "%.1f km", it) },
-                restaurant.minOrderAmount?.let { "Minimum order" to String.format(Locale.US, "%,.0f RWF", it) },
-            )
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text("About this restaurant", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                if (details.isEmpty()) {
-                    Text("Restaurant details aren't available yet.", color = Ids.colors.textSecondary, fontSize = 14.sp)
-                } else {
-                    details.forEach { (label, value) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(label, color = Ids.colors.textTertiary, fontSize = 12.sp)
-                            Text(value, color = Ids.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Group order",
+                        color = p.primary,
+                        fontSize = 16.sp,
+                        lineHeight = 22.4.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).pressScaleClickable(onClick = onGroupOrder),
+                    )
+                    Text("›", color = p.secondary, fontSize = 22.sp, modifier = Modifier.pressScaleClickable(onClick = onGroupOrder))
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf("Menu", "Info", "Reviews").forEach { tab ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.height(48.dp).pressScaleClickable { selectedTab = tab },
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
+                            Text(
+                                tab,
+                                color = if (selectedTab == tab) p.primary else p.secondary,
+                                fontSize = 16.sp,
+                                lineHeight = 22.4.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                            Box(
+                                Modifier.width(30.dp).height(2.dp)
+                                    .background(if (selectedTab == tab) p.primary else Color.Transparent, RoundedCornerShape(1.dp)),
+                            )
+                        }
+                    }
+                }
+                when (selectedTab) {
+                    "Info" -> {
+                        val prototype = restaurant.toEatsPrototypeRestaurant()
+                        val details = listOfNotNull(
+                            "Category" to (restaurant.category ?: "Restaurant"),
+                            restaurant.openingHours?.let { "Opening hours" to it },
+                            restaurant.phoneNumber?.let { "Phone" to it },
+                            "Distance" to String.format(Locale.US, "%.1f km", restaurant.distanceKm ?: prototype.distanceKm),
+                            "Minimum order" to String.format(Locale.US, "%,d RWF", restaurant.minOrderAmount?.toInt() ?: prototype.minOrderRwf),
+                        )
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text("About this restaurant", color = p.primary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(prototype.subtitle, color = p.secondary, fontSize = 14.sp, lineHeight = 19.6.sp)
+                            details.forEach { (label, value) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(label, color = p.secondary, fontSize = 12.sp, lineHeight = 16.8.sp)
+                                    Text(value, color = p.primary, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                    "Reviews" -> {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                            RestaurantRatingBadge(restaurant.merchantId, initiallyExpanded = true)
+                        }
+                    }
+                    else -> {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp)) {
+                            EatsMenuSearchField(menuSearch) { menuSearch = it }
+                        }
+                        if (menu != null && menu.isNotEmpty() && menuSearch.isBlank()) {
+                            EatsMenuCategoryRail(selectedMenuCategory) { category ->
+                                selectedMenuCategory = category
+                                menuScope.launch { sectionRequesters[category]?.bringIntoView() }
+                            }
+                        }
+                        when {
+                            menu == null -> SkeletonBlock(height = 72.dp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+                            menu.isEmpty() -> EmptyState("This restaurant hasn't added menu items yet — check back soon.", icon = Icons.Outlined.RestaurantMenu)
+                            visibleSections.isEmpty() -> EmptyState("No menu items match your search.", icon = Icons.Outlined.RestaurantMenu)
+                            else -> visibleSections.forEach { (category, products) ->
+                                val requester = sectionRequesters[category]
+                                Column(
+                                    Modifier.fillMaxWidth().then(
+                                        if (requester != null) Modifier.bringIntoViewRequester(requester) else Modifier,
+                                    ),
+                                ) {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(52.7.dp).padding(start = 24.dp),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        Text(category, color = p.primary, fontSize = 19.sp, lineHeight = 24.7.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
+                                    }
+                                    products.forEach { product ->
+                                        val itemQuantity = cart.values.filter { it.productId == product.id }.sumOf { it.quantity }
+                                        EatsMenuItemRow(
+                                            name = product.name,
+                                            description = product.description,
+                                            price = String.format(Locale.US, "%,.0f RWF", product.price),
+                                            originalPrice = product.originalPrice?.takeIf { it > product.price }?.let { String.format(Locale.US, "%,.0f RWF", it) },
+                                            imageUrl = product.imageUrl,
+                                            qty = itemQuantity,
+                                            optionsHint = null,
+                                            onOpenDetails = { selectedItemForDetails = product },
+                                            art = eatsMenuItemArt(product.name),
+                                            onAdd = { setSimpleQty(product.id, itemQuantity + 1) },
+                                            onMinus = { if (itemQuantity > 0) setSimpleQty(product.id, itemQuantity - 1) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        cart.values.filter { it.quantity > 0 }.lastOrNull()?.let { lastLine ->
+                            EatsFrequentlyOrderedWith(productId = lastLine.productId) { item ->
+                                val currentQuantity = cart.values.filter { it.productId == item.id }.sumOf { it.quantity }
+                                setSimpleQty(item.id, currentQuantity + 1)
+                            }
                         }
                     }
                 }
             }
-        } else if (selectedTab == "Reviews") {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp)) {
-                RestaurantRatingBadge(restaurant.merchantId, initiallyExpanded = true)
-            }
-        } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
-            if (menu == null) {
-                item { SkeletonBlock(height = 72.dp) }
-            } else if (menu.isEmpty()) {
-                item { EmptyState("This restaurant hasn't added menu items yet — check back soon.", icon = Icons.Outlined.RestaurantMenu) }
-            } else {
-                item { Text("Popular", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) }
-                items(menu, key = { it.id }) { p ->
-                    val itemQuantity = cart.values.filter { it.productId == p.id }.sumOf { it.quantity }
-                    EatsMenuItemRow(
-                        name = p.name,
-                        description = p.description,
-                        price = String.format(Locale.US, "%,.0f RWF", p.price),
-                        originalPrice = p.originalPrice?.takeIf { it > p.price }?.let { String.format(Locale.US, "%,.0f RWF", it) },
-                        imageUrl = p.imageUrl,
-                        qty = itemQuantity,
-                        optionsHint = null,
-                        onOpenDetails = { selectedItemForDetails = p },
-                        art = eatsMenuItemArt(p.name),
-                        onAdd = { setSimpleQty(p.id, itemQuantity + 1) },
-                        onMinus = { if (itemQuantity > 0) setSimpleQty(p.id, itemQuantity - 1) },
-                    )
+            if (cartCount > 0) {
+                Box(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)
+                        .clip(RoundedCornerShape(16.dp)).background(p.brandFill)
+                        .pressScaleClickable(onClick = onCheckout).padding(horizontal = 20.dp, vertical = 16.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = p.brandOn, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Checkout (\${cartCount} item\${if (cartCount == 1) "" else "s"})", color = p.brandOn, fontWeight = FontWeight.Bold)
+                        }
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            if (cartOriginalSubtotal > cartSubtotal) {
+                                Text(
+                                    String.format(Locale.US, "%,.0f RWF", cartOriginalSubtotal),
+                                    color = p.brandOn.copy(alpha = 0.7f),
+                                    fontSize = 12.sp,
+                                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                )
+                            }
+                            Text(String.format(Locale.US, "%,.0f RWF", cartSubtotal), color = p.brandOn, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
                 }
-            }
-        }
-        // Real "frequently ordered together" cross-sell (itunda Eats redesign,
-        // 2026-08-28) -- keyed off the most recently added cart line. See
-        // EatsFrequentlyOrderedWith's own doc comment.
-        cart.values.filter { it.quantity > 0 }.lastOrNull()?.let { lastLine ->
-            EatsFrequentlyOrderedWith(productId = lastLine.productId) { item ->
-                val currentQuantity = cart.values.filter { it.productId == item.id }.sumOf { it.quantity }
-                setSimpleQty(item.id, currentQuantity + 1)
             }
         }
         selectedItemForDetails?.let { item ->
@@ -237,31 +322,6 @@ fun RestaurantMenuView(
                 },
             )
         }
-        if (cartCount > 0) {
-            Box(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ids.colors.brand).pressScaleClickable(onClick = onCheckout).padding(horizontal = 20.dp, vertical = 16.dp),
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Checkout ($cartCount item${if (cartCount == 1) "" else "s"})", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                    // Real computed subtotal + savings (2026-08-28) -- see
-                    // cartSubtotal's own doc comment just above.
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        if (cartOriginalSubtotal > cartSubtotal) {
-                            Text(
-                                String.format(Locale.US, "%,.0f RWF", cartOriginalSubtotal), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp,
-                                textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, modifier = Modifier.padding(end = 6.dp),
-                            )
-                        }
-                        Text(String.format(Locale.US, "%,.0f RWF", cartSubtotal), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                }
-            }
-        }
-    }
     }
 }
 

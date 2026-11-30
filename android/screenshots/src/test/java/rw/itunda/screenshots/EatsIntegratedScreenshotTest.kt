@@ -56,6 +56,8 @@ class EatsIntegratedScreenshotTest {
             rule.onAllNodesWithContentDescription("Search restaurants").fetchSemanticsNodes().isNotEmpty()
         }
         rule.waitForIdle()
+        // Keep the fixture active for the debounced browse refresh as well as the first request.
+        rule.runOnIdle { NetworkClient.demoMode = true }
         if (waitForBrowseData) {
             // This first LazyColumn item stays in the initial viewport. Its tag appears only after
             // the non-empty demo response arrives, independent of whether the optional Popular rail
@@ -314,6 +316,36 @@ class EatsIntegratedScreenshotTest {
         capture("eats-prototype-restaurant-menu-dark")
     }
 
+    @Test fun restaurantMenuSearchLight() {
+        openBakery(false)
+        rule.onNodeWithContentDescription("Search the menu").performTextInput("samosa")
+        rule.onNodeWithText("Samosa, 4 pieces").assertExists()
+        capture("eats-prototype-restaurant-menu-search-light")
+    }
+
+    @Test fun restaurantMenuSearchDark() {
+        openBakery(true)
+        rule.onNodeWithContentDescription("Search the menu").performTextInput("samosa")
+        rule.onNodeWithText("Samosa, 4 pieces").assertExists()
+        capture("eats-prototype-restaurant-menu-search-dark")
+    }
+
+    @Test fun restaurantMenuCategoryCakesLight() {
+        openBakery(false)
+        rule.onAllNodesWithText("Cakes").get(0).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Vanilla cake slice").assertExists()
+        capture("eats-prototype-restaurant-menu-cakes-light")
+    }
+
+    @Test fun restaurantMenuCategoryCakesDark() {
+        openBakery(true)
+        rule.onAllNodesWithText("Cakes").get(0).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Vanilla cake slice").assertExists()
+        capture("eats-prototype-restaurant-menu-cakes-dark")
+    }
+
     @Test fun restaurantInfoTabLight() {
         openBakery(false)
         rule.onNodeWithText("Info").performClick()
@@ -329,7 +361,7 @@ class EatsIntegratedScreenshotTest {
 
     @Test fun restaurantItemSheetLight() {
         openBakery(false)
-        rule.onNodeWithText("Croissant").performClick()
+        rule.onAllNodesWithText("Croissant").get(0).performClick()
         rule.onNodeWithText("Add-ons").assertExists()
         rule.onNodeWithText("Butter portion").assertExists()
         rule.onNodeWithText("Honey").assertExists()
@@ -341,7 +373,7 @@ class EatsIntegratedScreenshotTest {
 
     @Test fun restaurantItemSheetDark() {
         openBakery(true)
-        rule.onNodeWithText("Croissant").performClick()
+        rule.onAllNodesWithText("Croissant").get(0).performClick()
         rule.onNodeWithText("Add-ons").assertExists()
         rule.onNodeWithText("Butter portion").assertExists()
         rule.onNodeWithText("Honey").assertExists()
@@ -351,7 +383,7 @@ class EatsIntegratedScreenshotTest {
 
     @Test fun restaurantItemSheetCustomizedLight() {
         openBakery(false)
-        rule.onNodeWithText("Croissant").performClick()
+        rule.onAllNodesWithText("Croissant").get(0).performClick()
         rule.onNodeWithText("Extra spicy").performClick()
         rule.onNodeWithContentDescription("Add one").performClick()
         rule.onNodeWithText("Add · 2,400 RWF").assertExists()
@@ -360,7 +392,7 @@ class EatsIntegratedScreenshotTest {
 
     @Test fun restaurantItemSheetCustomizedDark() {
         openBakery(true)
-        rule.onNodeWithText("Croissant").performClick()
+        rule.onAllNodesWithText("Croissant").get(0).performClick()
         rule.onNodeWithText("Extra spicy").performClick()
         rule.onNodeWithContentDescription("Add one").performClick()
         rule.onNodeWithText("Add · 2,400 RWF").assertExists()
@@ -369,7 +401,7 @@ class EatsIntegratedScreenshotTest {
 
     @Test fun restaurantItemSheetAddOnSelectionChangesPriceAndAdds() {
         openBakery(false)
-        rule.onNodeWithText("Croissant").performClick()
+        rule.onAllNodesWithText("Croissant").get(0).performClick()
         rule.onNodeWithText("Butter portion").performClick()
         rule.onNodeWithText("Extra spicy").performClick()
         rule.onNodeWithContentDescription("Add one").performClick()

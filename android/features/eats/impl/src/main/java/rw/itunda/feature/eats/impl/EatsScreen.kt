@@ -357,6 +357,8 @@ internal fun OrderFoodContent(
                 selectedRestaurant = null; menu = null; cart.clear()
                 browseState.cartRestaurant = null; showCheckout = false; view = OrderFoodView.GROUP
             },
+            isFavorite = selectedRestaurant?.merchantId?.let { it in favoriteIds } == true,
+            onToggleFavorite = { selectedRestaurant?.merchantId?.let(::toggleFavorite) },
         )
     ) return
 
