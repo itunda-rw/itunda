@@ -71,11 +71,11 @@ internal fun EatsRestaurantSummaryDetails(restaurant: ShoppingMerchantDto, isPic
     val upper = if (isPickup) lower + 10 else prototype.etaRange.substringAfter("-", (lower + 10).toString()).toIntOrNull() ?: (lower + 10)
     val now = LocalTime.now()
     val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
-    val arrival = "\${now.plusMinutes(lower.toLong()).format(timeFormat)}–\${now.plusMinutes(upper.toLong()).format(timeFormat)}"
+    val arrival = "${now.plusMinutes(lower.toLong()).format(timeFormat)}–${now.plusMinutes(upper.toLong()).format(timeFormat)}"
     val feeLabel = when {
         isPickup -> "Pickup · No delivery fee"
         prototype.deliveryFeeRwf == 0 -> "Fee Free"
-        else -> "Fee \${String.format(Locale.US, "%,d", prototype.deliveryFeeRwf)}"
+        else -> "Fee ${String.format(Locale.US, "%,d", prototype.deliveryFeeRwf)}"
     }
     val range = if (isPickup) "$lower-$upper" else prototype.etaRange
     Column(
@@ -89,11 +89,11 @@ internal fun EatsRestaurantSummaryDetails(restaurant: ShoppingMerchantDto, isPic
             Text("★", color = androidx.compose.ui.graphics.Color(0xFFFFB800), fontSize = 14.sp, lineHeight = 19.6.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.size(4.dp))
             Text(String.format(Locale.US, "%.1f", rating), color = p.primary, fontSize = 14.sp, lineHeight = 19.6.sp, fontWeight = FontWeight.ExtraBold)
-            Text("  ($reviews reviews) · \${String.format(Locale.US, "%.1f km", distance)}", color = p.secondary, fontSize = 14.sp, lineHeight = 19.6.sp)
+            Text("  ($reviews reviews) · ${String.format(Locale.US, "%.1f km", distance)}", color = p.secondary, fontSize = 14.sp, lineHeight = 19.6.sp)
         }
         Text(prototype.subtitle, color = p.secondary, fontSize = 14.sp, lineHeight = 19.6.sp, modifier = Modifier.padding(top = 2.dp))
-        Text("$range min · $feeLabel · Min \${String.format(Locale.US, "%,d", minOrder)}", color = p.secondary, fontSize = 14.sp, lineHeight = 19.6.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
-        Text("\${if (isPickup) "Ready by" else "Arrives by"} $arrival", color = p.accent, fontSize = 14.sp, lineHeight = 19.6.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        Text("$range min · $feeLabel · Min ${String.format(Locale.US, "%,d", minOrder)}", color = p.secondary, fontSize = 14.sp, lineHeight = 19.6.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+        Text("${if (isPickup) "Ready by" else "Arrives by"} $arrival", color = p.accent, fontSize = 14.sp, lineHeight = 19.6.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

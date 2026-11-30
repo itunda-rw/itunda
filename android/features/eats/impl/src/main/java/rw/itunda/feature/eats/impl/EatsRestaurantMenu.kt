@@ -2,6 +2,7 @@ package rw.itunda.feature.eats.impl
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import java.util.Locale
 import rw.itunda.core.designsystem.components.pressScaleClickable
@@ -63,6 +64,7 @@ import rw.itunda.core.network.ShoppingMerchantDto
 
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun RestaurantMenuView(
     restaurant: ShoppingMerchantDto,
     menu: List<MerchantProductDto>?,
@@ -285,7 +287,7 @@ fun RestaurantMenuView(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = p.brandOn, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Checkout (\${cartCount} item\${if (cartCount == 1) "" else "s"})", color = p.brandOn, fontWeight = FontWeight.Bold)
+                            Text("Checkout ($cartCount item${if (cartCount == 1) "" else "s"})", color = p.brandOn, fontWeight = FontWeight.Bold)
                         }
                         Row(verticalAlignment = Alignment.Bottom) {
                             if (cartOriginalSubtotal > cartSubtotal) {
