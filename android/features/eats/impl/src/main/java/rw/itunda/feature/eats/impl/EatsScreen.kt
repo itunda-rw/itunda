@@ -60,6 +60,8 @@ import rw.itunda.core.network.DineInOrderDto
 import rw.itunda.core.network.EatsOrderDto
 import rw.itunda.core.network.MerchantProductDto
 import rw.itunda.core.network.NetworkClient
+import rw.itunda.core.network.RecentlyViewedRestaurantDto
+import rw.itunda.core.network.RecentlyViewedRestaurantsStore
 import rw.itunda.core.network.ShoppingMerchantDto
 import rw.itunda.core.network.superAppErrorMessage
 import java.io.IOException
@@ -104,6 +106,7 @@ internal fun OrderFoodContent(
     // Real bookmarked/favorited restaurants (2026-07-19) -- a set of restaurant ids for
     // a fast star-toggle lookup on each browse card.
     var favoriteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var orderAgainRestaurants by remember { mutableStateOf<List<ShoppingMerchantDto>>(emptyList()) }
     var favoritingId by remember { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
 
@@ -116,6 +119,8 @@ internal fun OrderFoodContent(
     // MarketplaceContent's own browseLocation already establishes: only fetches if
     // ACCESS_FINE_LOCATION is already granted, never prompts for it here.
     val locationContext = LocalContext.current
+    val recentlyViewedStore = remember(locationContext) { RecentlyViewedRestaurantsStore(locationContext) }
+    var recentlyViewedRestaurants by remember { mutableStateOf(recentlyViewedStore.getAll()) }
     var browseLocation by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val requestBrowseLocation = rememberRealLocationRequester(
         onLocating = {},
@@ -217,6 +222,28 @@ internal fun OrderFoodContent(
             }
         }
     }
+    LaunchedEffect(allRestaurants) {
+        val catalog = allRestaurants ?: return@LaunchedEffect
+        try {
+            val response = NetworkClient.apiService.getMyEatsOrders(page = 0, size = 20)
+            if (response.success) {
+                val eligibleStatuses = setOf("DELIVERED", "COMPLETED", "PICKED_UP")
+                val byId = catalog.associateBy { it.merchantId }
+                orderAgainRestaurants = response.orders.asSequence()
+                    .filter { it.status.uppercase() in eligibleStatuses }
+                    .sortedByDescending { it.createdAt }
+                    .mapNotNull { byId[it.restaurantId] }
+                    .distinctBy { it.merchantId }
+                    .take(5)
+                    .toList()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            orderAgainRestaurants = emptyList()
+        }
+    }
+
     // Real category/search filter (2026-07-19), debounced so typing doesn't re-fetch on
     // every keystroke -- LaunchedEffect's own cancel-and-restart-on-key-change is the
     // debounce mechanism here.
@@ -226,6 +253,9 @@ internal fun OrderFoodContent(
     }
 
     fun openRestaurant(m: ShoppingMerchantDto) {
+        recentlyViewedRestaurants = recentlyViewedStore.add(
+            RecentlyViewedRestaurantDto(merchantId = m.merchantId, businessName = m.businessName, category = m.category),
+        )
         selectedRestaurant = m
         browseState.cartRestaurant = m
         cart.clear()
@@ -415,7 +445,9 @@ internal fun OrderFoodContent(
                             favoriteIds = favoriteIds,
                             error = error,
                             onRetry = ::loadRestaurants,
-                            onOpen = ::openRestaurant,
+                            onOpen = { merchant ->
+                                openRestaurant(allRestaurants?.firstOrNull { it.merchantId == merchant.merchantId } ?: merchant)
+                            },
                             onToggleFavorite = ::toggleFavorite,
                             onClearFilters = {
                                 searchInput = ""
@@ -423,6 +455,12 @@ internal fun OrderFoodContent(
                                 browseFilters.openNowOnly = false
                                 browseFilters.favoritesOnly = false
                                 browseFilters.sortMode = "delivery_time"
+                            },
+                            orderAgainRestaurants = orderAgainRestaurants,
+                            recentlyViewedRestaurants = recentlyViewedRestaurants,
+                            onClearRecentlyViewed = {
+                                recentlyViewedStore.clear()
+                                recentlyViewedRestaurants = emptyList()
                             },
                         )
                     }

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import rw.itunda.core.designsystem.components.ErrorCard
 import rw.itunda.core.designsystem.components.SkeletonBlock
 import rw.itunda.core.designsystem.components.pressScaleClickable
+import rw.itunda.core.network.RecentlyViewedRestaurantDto
 import rw.itunda.core.network.ShoppingMerchantDto
 
 internal class EatsBrowseFilters {
@@ -58,6 +59,9 @@ internal fun LazyListScope.eatsBrowseItems(
     onOpen: (ShoppingMerchantDto) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onClearFilters: () -> Unit,
+    orderAgainRestaurants: List<ShoppingMerchantDto> = emptyList(),
+    recentlyViewedRestaurants: List<RecentlyViewedRestaurantDto> = emptyList(),
+    onClearRecentlyViewed: () -> Unit = {},
 ) {
     val filterActive = searchInput.isNotBlank() || selectedCategory != null || filters.openNowOnly || filters.favoritesOnly
     val visible = restaurants?.filter { merchant ->
@@ -90,7 +94,22 @@ internal fun LazyListScope.eatsBrowseItems(
                 onSavedClick = { filters.favoritesOnly = true },
             )
         }
+        if (orderAgainRestaurants.isNotEmpty()) item {
+            EatsOrderAgainRail(
+                restaurants = orderAgainRestaurants,
+                favoriteIds = favoriteIds,
+                onOpen = onOpen,
+                onToggleFavorite = onToggleFavorite,
+            )
+        }
         if (!restaurants.isNullOrEmpty()) item { EatsPopularRail(restaurants, onOpen, isPickup = state.isPickup) }
+        if (recentlyViewedRestaurants.isNotEmpty()) item {
+            RecentlyViewedRestaurantsRail(
+                items = recentlyViewedRestaurants,
+                onOpen = onOpen,
+                onClear = onClearRecentlyViewed,
+            )
+        }
     }
     item {
         EatsSectionHeader(
