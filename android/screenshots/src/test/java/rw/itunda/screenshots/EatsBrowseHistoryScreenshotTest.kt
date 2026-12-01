@@ -3,6 +3,7 @@ package rw.itunda.screenshots
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
@@ -95,6 +96,7 @@ class EatsBrowseHistoryScreenshotTest {
 
     @Test fun orderAgainLight() {
         show(dark = false, orderAgain = true)
+        assertTrue(rule.onAllNodesWithTag("eats-order-again-details-m1").fetchSemanticsNodes().isNotEmpty())
         capture("eats-prototype-browse-order-again-light")
         rule.onNodeWithContentDescription("Order again: Kigali Bakery").performClick()
         rule.waitUntil(20_000) {
@@ -104,6 +106,7 @@ class EatsBrowseHistoryScreenshotTest {
 
     @Test fun orderAgainDark() {
         show(dark = true, orderAgain = true)
+        assertTrue(rule.onAllNodesWithTag("eats-order-again-details-m1").fetchSemanticsNodes().isNotEmpty())
         capture("eats-prototype-browse-order-again-dark")
     }
 

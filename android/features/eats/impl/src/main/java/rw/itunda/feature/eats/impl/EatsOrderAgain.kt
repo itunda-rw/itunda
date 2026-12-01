@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +26,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import rw.itunda.core.designsystem.components.ItundaArt
 import rw.itunda.core.designsystem.components.ItundaArtSet
 import rw.itunda.core.designsystem.components.pressScaleClickable
@@ -93,6 +96,34 @@ internal fun EatsOrderAgainRail(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 8.dp),
                         )
+                        Row(
+                            Modifier.width(148.dp).testTag("eats-order-again-details-${merchant.merchantId}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "★",
+                                color = Color(0xFFFFB321),
+                                fontSize = 13.sp,
+                                lineHeight = 18.2.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                String.format(Locale.US, "%.1f", restaurant.rating),
+                                color = palette.primary,
+                                fontSize = 13.sp,
+                                lineHeight = 18.2.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                " · ${restaurant.deliveryMinutes} min",
+                                color = palette.secondary,
+                                fontSize = 13.sp,
+                                lineHeight = 18.2.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Spacer(Modifier.height(1.dp))
                     }
                 }
             }

@@ -195,7 +195,7 @@ import rw.itunda.feature.home.impl.HomeEntryPoint
 import rw.itunda.feature.pay.impl.AutoTransferEntryPoint
 import rw.itunda.feature.pay.impl.DelayedTransferEntryPoint
 import rw.itunda.feature.pay.impl.PayEntryPoint
-import rw.itunda.feature.pay.impl.RequestMoneyScreen
+import rw.itunda.feature.pay.impl.RequestMoneyEntryPoint
 import rw.itunda.feature.pay.impl.ScheduledTransferEntryPoint
 import rw.itunda.feature.pay.impl.TransferHubEntryPoint
 import rw.itunda.feature.menu.impl.MenuEntryPoint
@@ -1778,7 +1778,7 @@ fun ItundaAppScreen(
         // Prototype-matched sample payment request-code screen (item 170).
         if (showRequestMoney) {
             BackHandler { showRequestMoney = false }
-            RequestMoneyScreen(onBack = { showRequestMoney = false })
+            RequestMoneyEntryPoint(onBack = { showRequestMoney = false })
             return@IdsTheme
         }
         // Real Naver Pay Money 자동충전 auto top-up screen (item 176) -- same pattern.

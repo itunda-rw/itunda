@@ -465,3 +465,9 @@ private fun RequestMoneyActionButton(
         )
     }
 }
+
+/** App-shell composition boundary for the Request Money flow. */
+@Composable
+fun RequestMoneyEntryPoint(onBack: () -> Unit) {
+    RequestMoneyScreen(onBack = onBack)
+}
