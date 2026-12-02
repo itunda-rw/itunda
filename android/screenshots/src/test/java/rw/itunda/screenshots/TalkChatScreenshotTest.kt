@@ -36,8 +36,12 @@ class TalkChatScreenshotTest {
     private fun installPlainTokenStore() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }
-        val unsafe = uf.get(null) as sun.misc.Unsafe
-        val store = unsafe.allocateInstance(rw.itunda.core.network.TokenStore::class.java)
+        val unsafeClass = Class.forName("sun.misc.Unsafe")
+        val unsafe = uf.get(null)
+        val store = unsafeClass
+            .getMethod("allocateInstance", Class::class.java)
+            .invoke(unsafe, rw.itunda.core.network.TokenStore::class.java)
+            as rw.itunda.core.network.TokenStore
         store.javaClass.getDeclaredField("prefs").apply { isAccessible = true }.set(store, app.getSharedPreferences("test_session", 0))
         NetworkClient::class.java.getDeclaredField("tokenStore").apply { isAccessible = true }.set(NetworkClient, store)
     }
