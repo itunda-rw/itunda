@@ -11,7 +11,8 @@ const PROTO = process.env.PROTO;
 const OUT_DIR = process.env.OUT_DIR;
 if (!PROTO || !OUT_DIR) throw new Error('Set PROTO and OUT_DIR to absolute paths.');
 
-// Shared with EatsTrackingScreenshotTest.screenshotNow so ETA labels are stable across runs.
+// 2026-11-17T14:00Z matches the order fixture and EatsTrackingScreenshotTest.screenshotNow.
+// Pinning it keeps browser references and Compose captures identical across CI run durations.
 const FIXED_NOW = Date.parse('2026-11-17T14:00:00Z');
 
 const order = (pickup = false, status = 'On the way', id = 'EA-7207') => ({
