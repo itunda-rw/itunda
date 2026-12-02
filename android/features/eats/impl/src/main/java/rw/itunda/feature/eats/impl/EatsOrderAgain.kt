@@ -59,6 +59,7 @@ internal fun EatsOrderAgainRail(
                     val restaurant = merchant.toEatsPrototypeRestaurant()
                     Column(
                         Modifier.width(148.dp)
+                            .testTag("eats-order-again-details-${merchant.merchantId}")
                             .semantics { contentDescription = "Order again: ${restaurant.name}" }
                             .pressScaleClickable { onOpen(merchant) },
                     ) {
@@ -97,7 +98,7 @@ internal fun EatsOrderAgainRail(
                             modifier = Modifier.padding(top = 8.dp),
                         )
                         Row(
-                            Modifier.width(148.dp).testTag("eats-order-again-details-${merchant.merchantId}"),
+                            Modifier.width(148.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
