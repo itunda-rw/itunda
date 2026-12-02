@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -17,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.fetchSemanticsNode
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import rw.itunda.core.designsystem.theme.IdsTheme
+import rw.itunda.core.designsystem.theme.PretendardFontFamily
 
 /**
  * Diagnostic capture for the v1038 Browse font-width mismatch.
@@ -45,6 +49,7 @@ class EatsFontMetricsScreenshotTest {
         "Arial" to FontFamily(Typeface.create("Arial", Typeface.NORMAL)),
         "Plus Jakarta Sans" to FontFamily(Typeface.create("Plus Jakarta Sans", Typeface.NORMAL)),
         "Toss Product Sans" to FontFamily(Typeface.create("Toss Product Sans", Typeface.NORMAL)),
+        "Pretendard" to PretendardFontFamily,
         "Serif control" to FontFamily.Serif,
     )
 
@@ -60,15 +65,17 @@ class EatsFontMetricsScreenshotTest {
                 ) {
                     Text("EATS font-width candidates", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     candidates.forEach { (name, family) ->
+                        val key = name.lowercase().replace(" ", "-")
                         Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
                             Text(name, color = Color.Gray, fontSize = 10.sp)
                             Text(
-                                "Kimironko · Fastest",
+                                "Kimironko",
                                 color = Color(0xFF191F28),
                                 fontFamily = family,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.176).sp,
+                                modifier = Modifier.testTag("font-$key-kimironko"),
                             )
                             Text(
                                 "Popular this week",
@@ -77,6 +84,7 @@ class EatsFontMetricsScreenshotTest {
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = (-0.4).sp,
+                                modifier = Modifier.testTag("font-$key-popular"),
                             )
                         }
                     }
@@ -84,6 +92,12 @@ class EatsFontMetricsScreenshotTest {
             }
         }
         rule.waitForIdle()
+        candidates.forEach { (name, _) ->
+            val key = name.lowercase().replace(" ", "-")
+            val kimironko = rule.onNodeWithTag("font-$key-kimironko").fetchSemanticsNode().boundsInRoot.width
+            val popular = rule.onNodeWithTag("font-$key-popular").fetchSemanticsNode().boundsInRoot.width
+            println("EATS_FONT_WIDTH candidate=$name kimironko=$kimironko popular=$popular")
+        }
         rule.onRoot().captureRoboImage("build/screenshots/eats-font-candidates.png")
     }
 }

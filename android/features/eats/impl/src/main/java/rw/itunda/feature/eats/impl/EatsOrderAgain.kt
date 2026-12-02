@@ -52,7 +52,7 @@ internal fun EatsOrderAgainRail(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.requiredWidth(maxWidth + 40.dp).horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, bottom = 19.2.dp),
+                    .padding(start = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 restaurants.forEach { merchant ->

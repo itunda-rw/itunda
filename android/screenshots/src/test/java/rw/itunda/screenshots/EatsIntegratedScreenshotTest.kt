@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onRoot
@@ -29,6 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.core.network.NetworkClient
 import rw.itunda.feature.eats.impl.EatsContent
+import org.junit.Assert.assertTrue
+import kotlin.math.abs
 
 /** Full production Eats entry point, using the same deterministic fixture as device demo mode. */
 @RunWith(RobolectricTestRunner::class)
@@ -422,4 +425,24 @@ class EatsIntegratedScreenshotTest {
         rule.onNodeWithText("Add · 3,000 RWF").performClick()
         rule.onNodeWithText("Checkout (2 items)").assertExists()
     }
+    private fun assertNear(expected: Float, actual: Float, label: String, tolerance: Float = 1.5f) {
+        assertTrue("$label expected $expected dp, got $actual dp", abs(expected - actual) <= tolerance)
+    }
+
+    private fun browseSortChipSpacing(dark: Boolean) {
+        show(dark)
+        val fastest = rule.onNodeWithTag("eats-sort-fastest").fetchSemanticsNode().boundsInRoot
+        val topRated = rule.onNodeWithTag("eats-sort-top-rated").fetchSemanticsNode().boundsInRoot
+        val freeDelivery = rule.onNodeWithTag("eats-sort-free-delivery").fetchSemanticsNode().boundsInRoot
+        val nearest = rule.onNodeWithTag("eats-sort-nearest").fetchSemanticsNode().boundsInRoot
+        assertNear(20f, fastest.left, "Fastest chip left edge")
+        assertNear(12f, topRated.left - fastest.right, "Fastest/Top rated gap")
+        assertNear(12f, freeDelivery.left - topRated.right, "Top rated/Free delivery gap")
+        assertNear(12f, nearest.left - freeDelivery.right, "Free delivery/Nearest gap")
+        capture("eats-prototype-browse-sort-spacing-${if (dark) "dark" else "light"}")
+    }
+
+    @Test fun browseSortChipSpacingLight() = browseSortChipSpacing(false)
+    @Test fun browseSortChipSpacingDark() = browseSortChipSpacing(true)
+
 }

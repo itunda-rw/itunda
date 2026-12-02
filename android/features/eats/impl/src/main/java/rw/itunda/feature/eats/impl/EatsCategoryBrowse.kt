@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -111,7 +112,7 @@ internal fun EatsCategoryIconRow(categories: List<String>, selectedCategory: Str
 fun EatsSortChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, active: Boolean, onClick: () -> Unit) {
     val palette = eatsPrototypePalette()
     Row(
-        modifier = Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (active) palette.selected else palette.surfaceSoft)
+        modifier = Modifier.testTag("eats-sort-${label.lowercase(Locale.US).replace(" ", "-")}").height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (active) palette.selected else palette.surfaceSoft)
             .pressScaleClickable(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

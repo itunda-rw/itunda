@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
@@ -27,6 +28,7 @@ import rw.itunda.core.network.NetworkClient
 import rw.itunda.core.network.RecentlyViewedRestaurantDto
 import rw.itunda.core.network.RecentlyViewedRestaurantsStore
 import rw.itunda.feature.eats.impl.EatsContent
+import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -94,9 +96,23 @@ class EatsBrowseHistoryScreenshotTest {
 
     private fun capture(name: String) = rule.onRoot().captureRoboImage("build/screenshots/$name.png")
 
+    private fun assertNear(expected: Float, actual: Float, label: String, tolerance: Float = 1.5f) {
+        assertTrue("$label expected $expected dp, got $actual dp", abs(expected - actual) <= tolerance)
+    }
+
+    private fun assertOrderAgainGeometry() {
+        val orderAgain = rule.onAllNodesWithText("Order again").get(0).fetchSemanticsNode().boundsInRoot
+        val popular = rule.onAllNodesWithText("Popular this week").get(0).fetchSemanticsNode().boundsInRoot
+        val card = rule.onNodeWithContentDescription("Order again: Kigali Bakery").fetchSemanticsNode().boundsInRoot
+        assertNear(236.8f, popular.top - orderAgain.top, "Order again to Popular heading offset")
+        assertNear(148f, card.width, "Order-again card width", 0.5f)
+        assertNear(176.2f, card.height, "Order-again card height")
+    }
+
     @Test fun orderAgainLight() {
         show(dark = false, orderAgain = true)
         assertTrue(rule.onAllNodesWithTag("eats-order-again-details-m1").fetchSemanticsNodes().isNotEmpty())
+        assertOrderAgainGeometry()
         capture("eats-prototype-browse-order-again-light")
         rule.onNodeWithContentDescription("Order again: Kigali Bakery").performClick()
         rule.waitUntil(20_000) {
@@ -107,6 +123,7 @@ class EatsBrowseHistoryScreenshotTest {
     @Test fun orderAgainDark() {
         show(dark = true, orderAgain = true)
         assertTrue(rule.onAllNodesWithTag("eats-order-again-details-m1").fetchSemanticsNodes().isNotEmpty())
+        assertOrderAgainGeometry()
         capture("eats-prototype-browse-order-again-dark")
     }
 

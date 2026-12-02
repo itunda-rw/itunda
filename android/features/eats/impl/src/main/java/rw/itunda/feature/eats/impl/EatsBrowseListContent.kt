@@ -122,8 +122,8 @@ internal fun LazyListScope.eatsBrowseItems(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.requiredWidth(maxWidth + 40.dp).horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(start = 20.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
             EatsSortChip("Fastest", null, active = filters.sortMode == "delivery_time") { filters.sortMode = "delivery_time" }
