@@ -428,16 +428,19 @@ class EatsIntegratedScreenshotTest {
         assertTrue("$label expected $expected dp, got $actual dp", abs(expected - actual) <= tolerance)
     }
 
+    // Compose semantics bounds are physical pixels; prototype measurements are CSS px == dp.
+    private fun pxToDp(value: Float): Float = value / rule.activity.resources.displayMetrics.density
+
     private fun browseSortChipSpacing(dark: Boolean) {
         show(dark)
         val fastest = rule.onNodeWithTag("eats-sort-fastest").fetchSemanticsNode().boundsInRoot
         val topRated = rule.onNodeWithTag("eats-sort-top-rated").fetchSemanticsNode().boundsInRoot
         val freeDelivery = rule.onNodeWithTag("eats-sort-free-delivery").fetchSemanticsNode().boundsInRoot
         val nearest = rule.onNodeWithTag("eats-sort-nearest").fetchSemanticsNode().boundsInRoot
-        assertNear(20f, fastest.left, "Fastest chip left edge")
-        assertNear(12f, topRated.left - fastest.right, "Fastest/Top rated gap")
-        assertNear(12f, freeDelivery.left - topRated.right, "Top rated/Free delivery gap")
-        assertNear(12f, nearest.left - freeDelivery.right, "Free delivery/Nearest gap")
+        assertNear(20f, pxToDp(fastest.left), "Fastest chip left edge")
+        assertNear(12f, pxToDp(topRated.left - fastest.right), "Fastest/Top rated gap")
+        assertNear(12f, pxToDp(freeDelivery.left - topRated.right), "Top rated/Free delivery gap")
+        assertNear(12f, pxToDp(nearest.left - freeDelivery.right), "Free delivery/Nearest gap")
         capture("eats-prototype-browse-sort-spacing-${if (dark) "dark" else "light"}")
     }
 
