@@ -99,13 +99,16 @@ class EatsBrowseHistoryScreenshotTest {
         assertTrue("$label expected $expected dp, got $actual dp", abs(expected - actual) <= tolerance)
     }
 
+    // Compose semantics bounds are physical pixels; prototype measurements are CSS px == dp.
+    private fun pxToDp(value: Float): Float = value / rule.activity.resources.displayMetrics.density
+
     private fun assertOrderAgainGeometry() {
         val orderAgain = rule.onAllNodesWithText("Order again").get(0).fetchSemanticsNode().boundsInRoot
         val popular = rule.onAllNodesWithText("Popular this week").get(0).fetchSemanticsNode().boundsInRoot
         val card = rule.onNodeWithContentDescription("Order again: Kigali Bakery").fetchSemanticsNode().boundsInRoot
-        assertNear(236.8f, popular.top - orderAgain.top, "Order again to Popular heading offset")
-        assertNear(148f, card.width, "Order-again card width", 0.5f)
-        assertNear(176.2f, card.height, "Order-again card height")
+        assertNear(236.8f, pxToDp(popular.top - orderAgain.top), "Order again to Popular heading offset")
+        assertNear(148f, pxToDp(card.width), "Order-again card width", 0.5f)
+        assertNear(176.2f, pxToDp(card.height), "Order-again card height")
     }
 
     @Test fun orderAgainLight() {
