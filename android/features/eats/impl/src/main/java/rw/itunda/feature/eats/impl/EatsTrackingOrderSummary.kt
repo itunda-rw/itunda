@@ -30,10 +30,10 @@ internal fun EatsTrackingStatusSummary(
     orderCode: String,
     pickup: Boolean,
     deliveryMinutes: Int,
+    now: LocalTime,
 ) {
     val palette = eatsPrototypePalette()
-    val etaMinutes = if (pickup) maxOf(10, deliveryMinutes - 10) else deliveryMinutes
-    val eta = LocalTime.now().plusMinutes(etaMinutes.toLong())
+    val eta = now.plusMinutes(deliveryMinutes.toLong())
     val etaText = String.format(Locale.US, "%02d:%02d", eta.hour, eta.minute)
     val statusTitle = if (pickup) "Ready by $etaText" else "Arrives by $etaText"
 
@@ -102,8 +102,7 @@ internal fun EatsTrackingOrderCard(
         Text("Your order", color = palette.primary, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(2.dp))
         val itemCount = items.sumOf { it.quantity }
-        val showItemCount = (pickup && order.status == "READY_FOR_PICKUP") ||
-        (!pickup && order.status in setOf("PLACED", "DELIVERED"))
+        val showItemCount = if (pickup) order.status == "PICKED_UP" else order.status == "DELIVERED"
     val subtitle = if (showItemCount) "$restaurantName, $orderCode · $itemCount ${if (itemCount == 1) "item" else "items"}" else "$restaurantName, $orderCode"
         Text(subtitle, color = palette.secondary, fontSize = 14.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(8.dp))

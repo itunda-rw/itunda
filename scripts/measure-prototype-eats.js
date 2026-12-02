@@ -11,10 +11,13 @@ const PROTO = process.env.PROTO;
 const OUT_DIR = process.env.OUT_DIR;
 if (!PROTO || !OUT_DIR) throw new Error('Set PROTO and OUT_DIR to absolute paths.');
 
+// Shared with EatsTrackingScreenshotTest.screenshotNow so ETA labels are stable across runs.
+const FIXED_NOW = Date.parse('2026-11-17T14:00:00Z');
+
 const order = (pickup = false, status = 'On the way', id = 'EA-7207') => ({
   k: 'Eats order', s: status, t: 2400, r: 0, items: [{ k: 0, q: 2 }],
   pickup, note: 'Please call when you arrive.', id, rate: 0,
-  eta: Date.now() + 20 * 60000, addr: 'Kimironko, KG 11 Ave',
+  eta: FIXED_NOW + 20 * 60000, addr: 'Kimironko, KG 11 Ave',
   snap: { sub: 2400, disc: 0, fee: 0, tip: 0 }, pm: 'pay',
 });
 
@@ -289,6 +292,7 @@ async function capture(page, state, theme, height, scrollTop) {
           colorScheme: theme,
         });
         const page = await context.newPage();
+        await page.addInitScript((now) => { Date.now = () => now; }, FIXED_NOW);
         await page.goto('file://' + PROTO, { waitUntil: 'load' });
         await page.waitForTimeout(1500);
         await page.evaluate(() => obSkip());

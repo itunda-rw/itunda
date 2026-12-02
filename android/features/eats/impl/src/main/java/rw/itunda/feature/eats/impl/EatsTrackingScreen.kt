@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalTime
 import java.util.Locale
 import kotlinx.coroutines.launch
 import rw.itunda.core.designsystem.components.ItundaArt
@@ -57,6 +58,7 @@ fun EatsTrackingScreen(
     modifier: Modifier = Modifier,
     initialItems: List<EatsOrderItemDto>? = null,
     initialScrollOffset: Int = 0,
+    now: LocalTime = LocalTime.now(),
 ) {
     var currentOrder by remember(order.id) { mutableStateOf(order) }
     var items by remember(order.id) { mutableStateOf(initialItems) }
@@ -119,7 +121,7 @@ fun EatsTrackingScreen(
 
     when (panel) {
         EatsTrackingPanel.MAIN -> EatsTrackingMain(
-            order = currentOrder, items = items.orEmpty(), restaurantName = restaurantName, deliveryMinutes = deliveryMinutes, orderCode = orderCode,
+            order = currentOrder, items = items.orEmpty(), restaurantName = restaurantName, deliveryMinutes = deliveryMinutes, orderCode = orderCode, now = now,
             etaTitle = etaTitle, statusLine = statusLine, stepLabels = stepLabels, step = step, pickup = pickup,
             complete = complete, cancelled = cancelled, riderAssigned = riderAssigned, onBack = onBack,
             onCall = {
@@ -193,7 +195,7 @@ fun EatsTrackingScreen(
 
 @Composable
 internal fun EatsTrackingMain(
-    order: EatsOrderDto, items: List<EatsOrderItemDto>, restaurantName: String, deliveryMinutes: Int, orderCode: String,
+    order: EatsOrderDto, items: List<EatsOrderItemDto>, restaurantName: String, deliveryMinutes: Int, orderCode: String, now: LocalTime,
     etaTitle: String, statusLine: String, stepLabels: List<String>, step: Int, pickup: Boolean,
     complete: Boolean, cancelled: Boolean, riderAssigned: Boolean, onBack: () -> Unit, onCall: () -> Unit,
     onCallRestaurant: (() -> Unit)?, initialScrollOffset: Int, onMessage: () -> Unit, onCancel: () -> Unit, onRate: () -> Unit,
@@ -291,9 +293,9 @@ internal fun EatsTrackingMain(
             if (riderAssigned && !complete) Spacer(Modifier.height(16.dp))
             if (complete && pickup) Spacer(Modifier.height(16.dp))
 
-            val showRestaurantCall = (pickup && order.status == "READY_FOR_PICKUP") ||
-                (!pickup && order.status in setOf("PLACED", "DELIVERED"))
-            val orderCardBeforeSummary = order.status != "PLACED"
+            val showRestaurantCall = complete
+            val showOrderCard = (pickup && !cancelled) || (!pickup && complete)
+            val orderCardBeforeSummary = showOrderCard && order.status != "PLACED"
             if (pickup && order.status == "READY_FOR_PICKUP") Spacer(Modifier.height(26.dp))
             if (order.status == "PREPARING") Spacer(Modifier.height(16.dp))
             if (!pickup && order.status == "DELIVERED") Spacer(Modifier.height(16.dp))
@@ -308,7 +310,7 @@ internal fun EatsTrackingMain(
                 )
                 Spacer(Modifier.height(24.dp))
             }
-            EatsTrackingStatusSummary(order, items, orderCode, pickup, deliveryMinutes)
+            EatsTrackingStatusSummary(order, items, orderCode, pickup, deliveryMinutes, now)
             if (order.status == "PLACED") {
                 EatsTrackingButton(
                     "Cancel order",
@@ -319,7 +321,7 @@ internal fun EatsTrackingMain(
                     color = Color.White,
                 )
                 Spacer(Modifier.height(16.dp))
-                EatsTrackingOrderCard(order, items, restaurantName, orderCode, pickup, onCallRestaurant = if (showRestaurantCall) onCallRestaurant else null)
+                if (pickup) EatsTrackingOrderCard(order, items, restaurantName, orderCode, pickup)
             }
             Spacer(Modifier.height(24.dp))
         }
