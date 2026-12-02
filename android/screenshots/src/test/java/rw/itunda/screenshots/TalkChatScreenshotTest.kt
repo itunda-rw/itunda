@@ -49,8 +49,6 @@ class TalkChatScreenshotTest {
     private fun capture(dark: Boolean, name: String) {
         installPlainTokenStore()
         NetworkClient.demoMode = true
-        // Talk polls presence every 10s; a manual clock keeps capture idle without advancing that loop.
-        rule.mainClock.autoAdvance = false
         rule.setContent { IdsTheme(darkTheme = dark) { Box(Modifier.fillMaxSize().background(Ids.colors.background)) { TalkEntryPoint(null, {}, { _, _, _ -> }) } } }
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Amina K.").fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText("Amina K.")[0].performClick()

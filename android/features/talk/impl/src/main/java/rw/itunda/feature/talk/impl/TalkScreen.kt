@@ -221,6 +221,9 @@ fun TalkTab(
     LaunchedEffect(Unit) { loadConversations(); loadArchivedConversations(); loadGroups() }
 
     LaunchedEffect(conversations?.map { it.otherUserId }) {
+        // Demo fixtures have static presence; skip the live polling loop so screenshot and preview
+        // compositions can settle deterministically. Real sessions keep the normal 10s refresh.
+        if (NetworkClient.demoMode) return@LaunchedEffect
         val otherIds = conversations?.map { it.otherUserId }?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
         while (true) {
             try {
