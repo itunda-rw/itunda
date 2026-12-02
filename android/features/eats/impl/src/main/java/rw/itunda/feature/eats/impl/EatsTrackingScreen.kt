@@ -59,6 +59,8 @@ fun EatsTrackingScreen(
     initialItems: List<EatsOrderItemDto>? = null,
     initialScrollOffset: Int = 0,
     now: LocalTime = LocalTime.now(),
+    animateRider: Boolean = true,
+    riderProgressStart: Float = 0f,
 ) {
     var currentOrder by remember(order.id) { mutableStateOf(order) }
     var items by remember(order.id) { mutableStateOf(initialItems) }
@@ -123,7 +125,8 @@ fun EatsTrackingScreen(
         EatsTrackingPanel.MAIN -> EatsTrackingMain(
             order = currentOrder, items = items.orEmpty(), restaurantName = restaurantName, deliveryMinutes = deliveryMinutes, orderCode = orderCode, now = now,
             etaTitle = etaTitle, statusLine = statusLine, stepLabels = stepLabels, step = step, pickup = pickup,
-            complete = complete, cancelled = cancelled, riderAssigned = riderAssigned, onBack = onBack,
+            complete = complete, cancelled = cancelled, riderAssigned = riderAssigned,
+            animateRider = animateRider, riderProgressStart = riderProgressStart, onBack = onBack,
             onCall = {
                 if (riderAssigned) panel = EatsTrackingPanel.RIDER
                 else Toast.makeText(context, "Calling Jean Claude… (sample)", Toast.LENGTH_SHORT).show()
@@ -197,7 +200,8 @@ fun EatsTrackingScreen(
 internal fun EatsTrackingMain(
     order: EatsOrderDto, items: List<EatsOrderItemDto>, restaurantName: String, deliveryMinutes: Int, orderCode: String, now: LocalTime,
     etaTitle: String, statusLine: String, stepLabels: List<String>, step: Int, pickup: Boolean,
-    complete: Boolean, cancelled: Boolean, riderAssigned: Boolean, onBack: () -> Unit, onCall: () -> Unit,
+    complete: Boolean, cancelled: Boolean, riderAssigned: Boolean,
+    animateRider: Boolean, riderProgressStart: Float, onBack: () -> Unit, onCall: () -> Unit,
     onCallRestaurant: (() -> Unit)?, initialScrollOffset: Int, onMessage: () -> Unit, onCancel: () -> Unit, onRate: () -> Unit,
     onHelp: () -> Unit, onDone: () -> Unit, modifier: Modifier,
 ) {
@@ -225,6 +229,8 @@ internal fun EatsTrackingMain(
                 pickup = pickup,
                 complete = complete,
                 cancelled = cancelled,
+                animateRider = animateRider,
+                riderProgressStart = riderProgressStart,
                 modifier = Modifier.padding(horizontal = if (!pickup && !cancelled) 12.dp else 24.dp),
             )
             EatsTrackingStepper(stepLabels, step, Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp))

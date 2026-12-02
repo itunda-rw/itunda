@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.roundToInt
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.core.network.EatsOrderDto
 import rw.itunda.core.network.EatsOrderItemDto
@@ -65,6 +66,8 @@ class EatsTrackingScreenshotTest {
                     onDone = {},
                     initialItems = items,
                     now = screenshotNow,
+                    animateRider = false,
+                    riderProgressStart = 0.1f,
                 )
             }
         }
@@ -188,8 +191,10 @@ class EatsTrackingScreenshotTest {
                     {},
                     {},
                     initialItems = items,
-                    initialScrollOffset = scrollOffset,
+                    initialScrollOffset = (scrollOffset * rule.activity.resources.displayMetrics.density).roundToInt(),
                     now = screenshotNow,
+                    animateRider = false,
+                    riderProgressStart = 0.1f,
                 )
             }
         }

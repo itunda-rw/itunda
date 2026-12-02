@@ -46,6 +46,8 @@ internal fun EatsTrackingMap(
     pickup: Boolean,
     complete: Boolean,
     cancelled: Boolean,
+    animateRider: Boolean = true,
+    riderProgressStart: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val palette = eatsPrototypePalette()
@@ -65,10 +67,10 @@ internal fun EatsTrackingMap(
         label = "eats-tracking-pulse-alpha",
     )
     val riderProgress = remember { Animatable(0f) }
-    LaunchedEffect(step, liveDeliveryMap) {
+    LaunchedEffect(step, liveDeliveryMap, animateRider, riderProgressStart) {
         if (liveDeliveryMap && step == 2) {
-            riderProgress.snapTo(0f)
-            riderProgress.animateTo(1f, animationSpec = tween(5000))
+            riderProgress.snapTo(riderProgressStart.coerceIn(0f, 1f))
+            if (animateRider) riderProgress.animateTo(1f, animationSpec = tween(5000))
         } else {
             riderProgress.snapTo(0f)
         }

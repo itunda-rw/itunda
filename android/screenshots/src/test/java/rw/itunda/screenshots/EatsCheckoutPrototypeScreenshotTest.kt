@@ -1,10 +1,13 @@
 package rw.itunda.screenshots
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -31,7 +34,6 @@ import rw.itunda.feature.eats.impl.EatsCheckoutGroupSummary
 import rw.itunda.feature.eats.impl.EatsCheckoutView
 import rw.itunda.feature.eats.impl.EatsPaymentMethod
 import java.time.LocalTime
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -40,20 +42,16 @@ import java.util.Locale
 @Config(sdk = [34], qualifiers = "w390dp-h900dp-xxhdpi")
 class EatsCheckoutPrototypeScreenshotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val screenshotNow = LocalTime.of(14, 0)
 
-    private fun firstScheduleSlot(): String {
-        val now = LocalTime.now()
-        val minutes = now.hour * 60 + now.minute + 45
-        val slot = ((minutes + 29) / 30) * 30
-        return String.format(Locale.US, "%02d:%02d", slot / 60, slot % 60)
-    }
+    private fun firstScheduleSlot(): String = "15:00"
 
     private val restaurant = ShoppingMerchantDto(
         merchantId = "m1",
         businessName = "Kigali Bakery",
         category = "Bakery",
         cashbackRate = "2%",
-        minOrderAmount = 0.0,
+        minOrderAmount = 2000.0,
     )
 
     private val menu = listOf(
@@ -75,16 +73,22 @@ class EatsCheckoutPrototypeScreenshotTest {
         bankBalance: Double = 842300.0,
         groupSummary: EatsCheckoutGroupSummary? = null,
         onManageGroup: (() -> Unit)? = null,
+        includeMandazi: Boolean = false,
     ) {
         rule.setContent {
             IdsTheme(darkTheme = dark) {
-                EatsCheckoutView(
-                    restaurant = restaurant,
-                    cart = mutableStateMapOf("p1" to EatsCartLine("p1", quantity)),
+                Box(Modifier.fillMaxSize()) {
+                    val cart = mutableStateMapOf("p1" to EatsCartLine("p1", quantity)).apply {
+                        if (includeMandazi) put("p2", EatsCartLine("p2", 1))
+                    }
+                    EatsCheckoutView(
+                        restaurant = restaurant,
+                        cart = cart,
                     menu = menu,
                     initialMode = mode,
                     initialAddress = "Kimironko, KG 11 Ave",
                     savedCoupon = coupon,
+                    now = screenshotNow,
                     initialPayBalance = payBalance,
                     initialBankBalance = bankBalance,
                     initialTipAmount = tip,
@@ -95,8 +99,9 @@ class EatsCheckoutPrototypeScreenshotTest {
                     onBack = {},
                     onOrderPlaced = {},
                     onDineInOrderPlaced = {},
-                    deviceStepUpHost = { _, _, _ -> },
-                )
+                        deviceStepUpHost = { _, _, _ -> },
+                    )
+                }
             }
         }
         rule.waitForIdle()
@@ -217,16 +222,19 @@ class EatsCheckoutPrototypeScreenshotTest {
         var placed = false
         rule.setContent {
             IdsTheme(darkTheme = false) {
-                EatsCheckoutView(
-                    restaurant = restaurant,
-                    cart = mutableStateMapOf("p1" to EatsCartLine("p1", 2)),
+                Box(Modifier.fillMaxSize()) {
+                    EatsCheckoutView(
+                        restaurant = restaurant,
+                        cart = mutableStateMapOf("p1" to EatsCartLine("p1", 2)),
                     menu = menu,
                     initialAddress = "Kimironko, KG 11 Ave",
+                    now = screenshotNow,
                     onBack = {},
                     onOrderPlaced = { placed = true },
                     onDineInOrderPlaced = {},
-                    deviceStepUpHost = { _, _, _ -> },
-                )
+                        deviceStepUpHost = { _, _, _ -> },
+                    )
+                }
             }
         }
         rule.onNodeWithText("Pay 2,400 RWF").performClick()
@@ -293,7 +301,7 @@ class EatsCheckoutPrototypeScreenshotTest {
 
     @Test fun groupSplitCardTogglesPayModeLight() {
         var manageOpened = false
-        render(groupSummary = groupSummaryFixture, onManageGroup = { manageOpened = true })
+        render(groupSummary = groupSummaryFixture, includeMandazi = true, onManageGroup = { manageOpened = true })
         rule.onNodeWithText("Group order · 3 people").performScrollTo()
         rule.onNodeWithText("Amina K.").assertExists()
         rule.onNodeWithText("Eric M.").assertExists()
@@ -309,7 +317,7 @@ class EatsCheckoutPrototypeScreenshotTest {
     }
 
     @Test fun groupSplitCardDark() {
-        render(dark = true, groupSummary = groupSummaryFixture)
+        render(dark = true, groupSummary = groupSummaryFixture, includeMandazi = true)
         rule.onNodeWithText("Group order · 3 people").performScrollTo()
         rule.onRoot().captureRoboImage("build/screenshots/eats-checkout-group-split-dark.png")
         rule.onNodeWithText("I pay for everyone").performClick()

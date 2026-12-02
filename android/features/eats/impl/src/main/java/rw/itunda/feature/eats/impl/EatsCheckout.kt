@@ -54,6 +54,7 @@ import rw.itunda.core.network.ShoppingMerchantDto
 import rw.itunda.core.network.isDeviceNotVerifiedError
 import rw.itunda.core.network.superAppErrorMessage
 import java.io.IOException
+import java.time.LocalTime
 import java.util.UUID
 
 
@@ -80,6 +81,7 @@ fun EatsCheckoutView(
     initialPaymentMethod: EatsPaymentMethod = EatsPaymentMethod.ITUNDA_PAY,
     initialTipAmount: Int = 0,
     initialScheduledTime: String? = null,
+    now: LocalTime = LocalTime.now(),
     initialGroupSummary: EatsCheckoutGroupSummary? = null,
     onManageGroup: (() -> Unit)? = null,
     onGroupSplitBillChange: (Boolean) -> Unit = {},
@@ -174,6 +176,7 @@ fun EatsCheckoutView(
         initialPaymentMethod = initialPaymentMethod,
         initialTipAmount = initialTipAmount,
         initialScheduledTime = initialScheduledTime,
+        now = now,
         groupSummary = groupSummary,
         onManageGroup = onManageGroup,
         onGroupSplitBillChange = { splitBill ->

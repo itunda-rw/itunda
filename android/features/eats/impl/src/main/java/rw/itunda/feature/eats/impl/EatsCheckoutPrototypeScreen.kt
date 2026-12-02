@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +64,7 @@ internal fun EatsCheckoutPrototypeScreen(
     initialPaymentMethod: EatsPaymentMethod = EatsPaymentMethod.ITUNDA_PAY,
     initialTipAmount: Int = 0,
     initialScheduledTime: String? = null,
+    now: LocalTime = LocalTime.now(),
     groupSummary: EatsCheckoutGroupSummary? = null,
     onManageGroup: (() -> Unit)? = null,
     onGroupSplitBillChange: (Boolean) -> Unit = {},
@@ -79,7 +81,7 @@ internal fun EatsCheckoutPrototypeScreen(
     var paymentMethod by remember(initialPaymentMethod) { mutableStateOf(initialPaymentMethod) }
     var page by remember { mutableStateOf(EatsCheckoutPage.CART) }
     val palette = eatsPrototypePalette()
-    val scheduleSlots = remember { eatsScheduleSlots() }
+    val scheduleSlots = remember(now) { eatsScheduleSlots(now) }
 
     val lines = cart.values.filter { it.quantity > 0 }
         .mapNotNull { line -> menu.firstOrNull { it.id == line.productId }?.let { it to line } }
@@ -153,7 +155,8 @@ internal fun EatsCheckoutPrototypeScreen(
                         EatsCheckoutTopBar(onBack = onBack, palette = palette)
                         Column(
                             Modifier.fillMaxWidth().weight(1f)
-                                .verticalScroll(rememberScrollState()),
+                                .verticalScroll(rememberScrollState())
+                                .testTag("eats-checkout-scroll"),
                         ) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                                 EatsCheckoutModeToggle(

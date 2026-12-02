@@ -21,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,13 +43,22 @@ internal fun EatsTrackingRiderCard(name: String, onCall: () -> Unit) {
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, color = palette.primary, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Your rider · ★ 4.9 · Moto RAF 214 K · Helmet on", color = palette.secondary, fontSize = 14.sp, lineHeight = 20.sp)
+            Text(
+                buildAnnotatedString {
+                    append("Your rider · ")
+                    withStyle(SpanStyle(color = Color(0xFFFFB800))) { append("★") }
+                    append(" 4.9 · Moto RAF 214 K · Helmet on")
+                },
+                color = palette.secondary,
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+            )
         }
         Box(
             Modifier.size(48.dp).clip(CircleShape).background(palette.surfaceSoft).pressScaleClickable(onClick = onCall),
             contentAlignment = Alignment.Center,
         ) {
-            ItundaArt("phone", set = ItundaArtSet.Line, size = 20.dp, tint = palette.primary)
+            ItundaArt("phone", set = ItundaArtSet.Line, size = 20.dp, tint = Color(0xFF5287FF))
         }
     }
 }
