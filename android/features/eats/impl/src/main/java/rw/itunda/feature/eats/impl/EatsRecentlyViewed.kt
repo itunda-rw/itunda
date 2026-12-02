@@ -4,14 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,67 +21,96 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImagePainter
-import coil.compose.SubcomposeAsyncImage
-import coil.compose.SubcomposeAsyncImageContent
+import rw.itunda.core.designsystem.components.ItundaArt
+import rw.itunda.core.designsystem.components.ItundaArtSet
 import rw.itunda.core.designsystem.components.pressScaleClickable
-import rw.itunda.core.designsystem.itundaface.ClockGlyph
-import rw.itunda.core.designsystem.theme.Ids
 import rw.itunda.core.network.RecentlyViewedRestaurantDto
 import rw.itunda.core.network.ShoppingMerchantDto
 
 /**
- * Real "recently viewed restaurants" rail (2026-08-23) -- Baemin/Coupang Eats both show
- * this on the real Eats landing surface ("최근 본 가게"); itunda already shipped the
- * identical real feature for Shop's own product catalog (ShopScreen.kt's own recently-
- * viewed rail) and never ported it to this sibling product -- see
- * RecentlyViewedRestaurantsStore.kt's own doc comment for the full sourced account.
- * Extracted to its own file (not inline in EatsScreen.kt, already one of this codebase's
- * own oversized files) matching this session's established file-size-lint discipline.
- * Tapping a card jumps back to the real restaurant (same shortcut Shop's Deals/Recently
- * Viewed rails use) rather than reopening a possibly-stale cached snapshot.
+ * The v1038 "Recently viewed" rail. The local store supplies real visits; cards reopen the
+ * current merchant rather than treating the cached name/category snapshot as a menu source.
  */
 @Composable
-internal fun RecentlyViewedRestaurantsRail(items: List<RecentlyViewedRestaurantDto>, onOpen: (ShoppingMerchantDto) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ClockGlyph(size = 16.dp)
-            Text("Recently viewed", color = Ids.colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+internal fun RecentlyViewedRestaurantsRail(
+    items: List<RecentlyViewedRestaurantDto>,
+    onOpen: (ShoppingMerchantDto) -> Unit,
+    onClear: () -> Unit,
+) {
+    if (items.isEmpty()) return
+    val palette = eatsPrototypePalette()
+    Column {
+        Row(
+            Modifier.fillMaxWidth().height(78.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Recently viewed",
+                color = palette.primary,
+                fontSize = 19.sp,
+                lineHeight = 26.6.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-0.4).sp,
+                modifier = Modifier.weight(1f).offset(y = 4.dp),
+            )
+            Box(
+                Modifier.width(36.dp).height(44.dp).offset(y = 7.dp)
+                    .semantics { contentDescription = "Clear recently viewed" }
+                    .pressScaleClickable(onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Clear",
+                    color = palette.secondary,
+                    fontSize = 13.sp,
+                    lineHeight = 18.2.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items.forEach { rv ->
-                Column(
-                    modifier = Modifier.width(140.dp).clip(RoundedCornerShape(Ids.layout.cardCornerRadius)).background(Ids.colors.surface)
-                        .pressScaleClickable {
-                            onOpen(ShoppingMerchantDto(merchantId = rv.merchantId, businessName = rv.businessName, category = rv.category, cashbackRate = "1%"))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.requiredWidth(maxWidth + 40.dp).horizontalScroll(rememberScrollState())
+                    .padding(start = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items.forEach { viewed ->
+                    val merchant = ShoppingMerchantDto(
+                        merchantId = viewed.merchantId,
+                        businessName = viewed.businessName,
+                        category = viewed.category,
+                        cashbackRate = "1%",
+                    )
+                    val restaurant = merchant.toEatsPrototypeRestaurant()
+                    Column(
+                        Modifier.width(132.dp)
+                            .semantics { contentDescription = "Recently viewed: ${viewed.businessName}" }
+                            .pressScaleClickable { onOpen(merchant) },
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().height(99.dp).clip(RoundedCornerShape(20.dp))
+                                .background(restaurant.background),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ItundaArt(restaurant.art, ItundaArtSet.Color, 60.dp)
                         }
-                        .padding(10.dp),
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))) {
-                        if (rv.photoUrl != null) {
-                            SubcomposeAsyncImage(
-                                model = rv.photoUrl,
-                                contentDescription = rv.businessName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                when (painter.state) {
-                                    is AsyncImagePainter.State.Success -> SubcomposeAsyncImageContent()
-                                    else -> RestaurantPhotoPlaceholder()
-                                }
-                            }
-                        } else {
-                            RestaurantPhotoPlaceholder()
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(rv.businessName, color = Ids.colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2)
-                    rv.category?.let { category ->
-                        Text(category, color = Ids.colors.textSecondary, fontSize = 11.sp)
+                        Text(
+                            restaurant.name,
+                            color = palette.primary,
+                            fontSize = 15.sp,
+                            lineHeight = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            minLines = 2,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
                 }
             }
