@@ -294,23 +294,7 @@ fun TalkTab(
             )
             return
         }
-        Box(modifier = Modifier.fillMaxSize()) {
-            ChatThreadView(conversation = openConversation, onBack = { openConversationId = null; loadConversations() }, deviceStepUpHost = deviceStepUpHost)
-            // Real Links/Settings entry point -- an overlay rather than an edit to
-            // ChatThreadView itself, which is frozen at its file-size-lint baseline
-            // (TalkChatThread.kt, 751/751 lines) with zero real headroom. BackTopBar's
-            // own title Text has no weight(1f) -- it sits left-aligned right after the
-            // back icon, so this overlay lands in real empty space for any
-            // reasonably-sized conversation name rather than colliding with it.
-            Row(modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)) {
-                IconButton(onClick = { showLinksTab = true }) {
-                    Icon(Icons.Outlined.Link, contentDescription = "Links", tint = Ids.colors.textPrimary)
-                }
-                IconButton(onClick = { showRoomSettings = true }) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Room settings", tint = Ids.colors.textPrimary)
-                }
-            }
-        }
+        ProtoChatThreadView(conversation = openConversation, onBack = { openConversationId = null; loadConversations() })
         return
     }
     val openGroup = groups?.find { it.groupId == openGroupId }

@@ -1,0 +1,344 @@
+package rw.itunda.feature.talk.impl
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import rw.itunda.core.designsystem.components.ItundaArt
+import rw.itunda.core.designsystem.components.ItundaArtSet
+import rw.itunda.core.designsystem.components.pressScaleClickable
+import rw.itunda.core.designsystem.theme.Ids
+import rw.itunda.core.network.ConversationSummaryDto
+import rw.itunda.core.network.GiftDto
+import rw.itunda.core.network.MessageDto
+import rw.itunda.core.network.NetworkClient
+import rw.itunda.core.network.SendMessageRequest
+import rw.itunda.core.network.SetConversationArchivedRequest
+import rw.itunda.core.network.SetConversationPinnedToTopRequest
+import rw.itunda.core.network.SetConversationQuietRequest
+import rw.itunda.core.network.ToggleReactionRequest
+import rw.itunda.core.network.TokenStore
+
+private val ON_BRAND = Color(0xFF17171C)
+private val QUICK_REACTIONS = listOf("❤️", "🎉", "✅", "🙏")
+
+private fun msgTime(iso: String): String = try {
+    DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).format(Instant.parse(iso).atZone(ZoneId.systemDefault()))
+} catch (_: Exception) { "" }
+
+private fun msgDay(iso: String): String = try {
+    val d = Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate()
+    val today = LocalDate.now()
+    when (d) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(d)
+    }
+} catch (_: Exception) { "" }
+
+/**
+ * Prototype `chat`: 70dp bar with a "⋯" options button, a grey sub line, day labels, avatar + bubble rows with the
+ * time beside each bubble, the last sent message marked Seen/Delivered, and a "+ / Message / send" input row. Messages
+ * still come from and go to the real conversation endpoints; reactions, reply, copy and delete use the real calls too.
+ */
+@Composable
+internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val me = remember { runCatching { NetworkClient.currentTokenStore().let(TokenStore::getUserId) }.getOrNull() }
+    var messages by remember { mutableStateOf<List<MessageDto>?>(null) }
+    var gifts by remember { mutableStateOf<Map<String, GiftDto>>(emptyMap()) }
+    var draft by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<MessageDto?>(null) }
+    var actionFor by remember { mutableStateOf<MessageDto?>(null) }
+    var convSheet by remember { mutableStateOf(false) }
+    var quiet by remember { mutableStateOf(conversation.quiet) }
+    var pinned by remember { mutableStateOf(conversation.pinnedToTop) }
+    val hidden = remember { mutableStateListOf<String>() }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(conversation.conversationId) {
+        while (true) {
+            try {
+                val res = NetworkClient.apiService.getMessages(conversation.conversationId)
+                if (res.success) messages = res.messages.reversed()
+            } catch (_: Exception) { /* keep the last-known thread on a transient failure */ }
+            loadTalkThreadGifts(conversation.conversationId) { gifts = it }
+            delay(4000)
+        }
+    }
+    val shown = (messages ?: emptyList()).filter { it.id !in hidden && it.deletedAt == null }
+    LaunchedEffect(shown.size) { if (shown.isNotEmpty()) listState.scrollToItem(shown.size) }
+
+    fun send() {
+        val body = draft.trim()
+        if (body.isEmpty()) return
+        val reply = replyTo
+        draft = ""
+        replyTo = null
+        scope.launch {
+            try {
+                val res = NetworkClient.apiService.sendMessage(conversation.conversationId, SendMessageRequest(body.take(500), reply?.id))
+                if (res.success) messages = (messages ?: emptyList()) + res.message
+            } catch (_: Exception) {
+                draft = body
+                Toast.makeText(context, "Couldn't send. Try again.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Ids.colors.background).navigationBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().height(70.dp).padding(start = 6.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).pressScaleClickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                ItundaArt("back", ItundaArtSet.Line, 24.dp, tint = Ids.colors.textPrimary)
+            }
+            Text(conversation.otherUserName, color = Ids.colors.textPrimary, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, modifier = Modifier.padding(start = 4.dp).weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.size(48.dp).pressScaleClickable { convSheet = true }, contentAlignment = Alignment.Center) {
+                Text("⋯", color = Ids.colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        val sub = (conversation.neighborhood?.let { "itunda · $it" } ?: "itunda") + if (quiet) " · Muted" else ""
+        Text(sub, color = Ids.colors.textSecondary, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 68.dp, end = 24.dp, top = 2.dp))
+
+        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp)) {
+            if (messages != null && shown.isEmpty()) {
+                item { Text("No messages yet. Say hello.", color = Ids.colors.textSecondary, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(top = 30.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            }
+            val lastMine = shown.indexOfLast { it.senderId == me }
+            val seen = lastMine >= 0 && shown.drop(lastMine + 1).any { it.senderId != me }
+            var day = ""
+            val rows = shown.mapIndexed { i, m ->
+                val d = msgDay(m.sentAt)
+                val label = if (d != day) d else null
+                day = d
+                Triple(m, label, i == lastMine)
+            }
+            items(rows, key = { it.first.id }) { (m, label, isLast) ->
+                if (label != null) {
+                    Text(label, color = Ids.colors.textSecondary, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+                ChatBubbleRow(conversation.otherUserName, m, m.senderId == me, gifts[m.id], if (isLast) (if (seen) "Seen" else "Delivered") else null, shown.find { it.id == m.replyToMessageId }) { actionFor = m }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp)) {
+            replyTo?.let { r ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(Ids.colors.chip).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Replying to ${if (r.senderId == me) "yourself" else conversation.otherUserName} · ${r.body.take(60)}",
+                        color = Ids.colors.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                    )
+                    Box(Modifier.size(36.dp).pressScaleClickable { replyTo = null }, contentAlignment = Alignment.Center) {
+                        Text("✕", color = Ids.colors.textSecondary, fontSize = 15.sp)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(22.dp)).background(Ids.colors.chip).pressScaleClickable {
+                    Toast.makeText(context, "Sending money, gifts and bills from chat is coming soon", Toast.LENGTH_SHORT).show()
+                }, contentAlignment = Alignment.Center) {
+                    ItundaArt("plus", ItundaArtSet.Line, 22.dp, tint = Ids.colors.textPrimary)
+                }
+                Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(Ids.colors.chip).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                    if (draft.isEmpty()) Text("Message", color = Ids.colors.textSecondary.copy(alpha = 0.7f), fontSize = 15.sp)
+                    BasicTextField(
+                        value = draft, onValueChange = { draft = it }, singleLine = true,
+                        textStyle = TextStyle(color = Ids.colors.textPrimary, fontSize = 15.sp),
+                        cursorBrush = SolidColor(Ids.colors.textPrimary), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(22.dp)).background(Ids.colors.brand).pressScaleClickable { send() }, contentAlignment = Alignment.Center) {
+                    ItundaArt("send", ItundaArtSet.Line, 20.dp, tint = ON_BRAND)
+                }
+            }
+        }
+    }
+
+    actionFor?.let { m ->
+        val mine = m.senderId == me
+        val myReactions = m.reactions.filter { me != null && me in it.userIds }.map { it.emoji }
+        ChatSheet(onDismiss = { actionFor = null }) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                QUICK_REACTIONS.forEach { e ->
+                    Box(
+                        Modifier.size(52.dp).clip(CircleShape).background(if (e in myReactions) Ids.colors.surfaceSoft else Ids.colors.chip).pressScaleClickable {
+                            actionFor = null
+                            scope.launch {
+                                try {
+                                    val res = NetworkClient.apiService.toggleReaction(m.id, ToggleReactionRequest(e))
+                                    if (res.success) messages = messages?.map { if (it.id == m.id) it.copy(reactions = res.reactions) else it }
+                                } catch (_: Exception) { Toast.makeText(context, "Couldn't react. Try again.", Toast.LENGTH_SHORT).show() }
+                            }
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { ReactionOrText(e, 24) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            if (m.body.isNotEmpty()) {
+                SheetAction("Reply") { replyTo = m; actionFor = null }
+                SheetAction("Copy") { clipboard.setText(AnnotatedString(m.body)); actionFor = null; Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show() }
+            }
+            if (mine) {
+                SheetAction("Delete for me", Ids.colors.danger) {
+                    actionFor = null
+                    scope.launch {
+                        try {
+                            NetworkClient.apiService.deleteMessage(conversation.conversationId, m.id)
+                            hidden.add(m.id)
+                        } catch (_: Exception) { Toast.makeText(context, "Couldn't delete. Try again.", Toast.LENGTH_SHORT).show() }
+                    }
+                }
+            }
+        }
+    }
+
+    if (convSheet) {
+        ChatSheet(onDismiss = { convSheet = false }) {
+            Text(conversation.otherUserName, color = Ids.colors.textPrimary, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            SheetAction(if (pinned) "Unpin" else "Pin to top") {
+                convSheet = false
+                val next = !pinned
+                scope.launch { runCatching { NetworkClient.apiService.setConversationPinnedToTop(conversation.conversationId, SetConversationPinnedToTopRequest(next)) }.onSuccess { pinned = next } }
+            }
+            SheetAction(if (quiet) "Unmute" else "Mute notifications") {
+                convSheet = false
+                val next = !quiet
+                scope.launch { runCatching { NetworkClient.apiService.setConversationQuiet(conversation.conversationId, SetConversationQuietRequest(next)) }.onSuccess { quiet = next } }
+            }
+            SheetAction("Archive") {
+                convSheet = false
+                scope.launch { runCatching { NetworkClient.apiService.setConversationArchived(conversation.conversationId, SetConversationArchivedRequest(true)) }.onSuccess { onBack() } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReactionOrText(emoji: String, size: Int) {
+    if (emoji == "❤️" || emoji == "👍" || emoji == "😂" || emoji == "😮" || emoji == "😢") ReactionGlyph(emoji, size.dp) else Text(emoji, fontSize = (size - 4).sp)
+}
+
+/** One message: avatar + bubble + time for the other person, time + bubble for me; gifts render as the money card. */
+@Composable
+private fun ChatBubbleRow(otherName: String, m: MessageDto, mine: Boolean, gift: GiftDto?, status: String?, quoted: MessageDto?, onClick: () -> Unit) {
+    val time = msgTime(m.sentAt) + (status?.let { " · $it" } ?: "")
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!mine) ChatFace(otherName, 36)
+            if (mine) TimeLabel(time)
+            val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
+            if (gift != null) {
+                Row(
+                    Modifier.width(230.dp).clip(RoundedCornerShape(20.dp)).background(Ids.colors.chip).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ItundaArt("send", ItundaArtSet.Proto, 38.dp, fit = true)
+                    Column {
+                        Text(String.format(Locale.US, "%,d", gift.amount.toLong()) + " RWF", color = Ids.colors.textPrimary, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(if (mine) "Sent" else "Received", color = Ids.colors.textSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.widthIn(max = 260.dp).clip(shape).background(if (mine) Ids.colors.brand else Ids.colors.chip).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    if (quoted != null) {
+                        Text(quoted.body.take(60), color = if (mine) ON_BRAND else Ids.colors.textPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(m.body.ifEmpty { "Photo" }, color = if (mine) ON_BRAND else Ids.colors.textPrimary, fontSize = 15.sp, lineHeight = 21.sp)
+                }
+            }
+            if (!mine) TimeLabel(time)
+        }
+        if (m.reactions.isNotEmpty()) {
+            Row(
+                Modifier.padding(horizontal = 10.dp).offset(y = (-8).dp).clip(RoundedCornerShape(12.dp)).background(Ids.colors.chip).padding(horizontal = 6.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+            ) { m.reactions.forEach { ReactionOrText(it.emoji, 16) } }
+        }
+    }
+}
+
+@Composable
+private fun TimeLabel(text: String) {
+    Text(text, color = Ids.colors.textTertiary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(bottom = 2.dp))
+}
+
+@Composable
+private fun SheetAction(label: String, color: Color = Ids.colors.textPrimary, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).pressScaleClickable(onClick = onClick), contentAlignment = Alignment.CenterStart) {
+        Text(label, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Bottom sheet with a dimmed scrim, 24dp padding and 28dp top corners. */
+@Composable
+private fun ChatSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Ids.colors.background)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+            ) { content() }
+        }
+    }
+}
