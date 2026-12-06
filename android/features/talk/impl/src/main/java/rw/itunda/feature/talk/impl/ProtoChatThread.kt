@@ -74,7 +74,7 @@ import rw.itunda.core.network.ToggleReactionRequest
 import rw.itunda.core.network.TokenStore
 
 private val ON_BRAND = Color(0xFF17171C)
-private val QUICK_REACTIONS = listOf("❤️", "🎉", "✅", "🙏")
+private val PROTO_CHAT_REACTIONS = listOf("❤️", "🎉", "✅", "🙏")
 
 private fun msgTime(iso: String): String = try {
     DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).format(Instant.parse(iso).atZone(ZoneId.systemDefault()))
@@ -215,7 +215,7 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
         val myReactions = m.reactions.filter { me != null && me in it.userIds }.map { it.emoji }
         ChatSheet(onDismiss = { actionFor = null }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                QUICK_REACTIONS.forEach { e ->
+                PROTO_CHAT_REACTIONS.forEach { e ->
                     Box(
                         Modifier.size(52.dp).clip(CircleShape).background(if (e in myReactions) Ids.colors.surfaceSoft else Ids.colors.chip).pressScaleClickable {
                             actionFor = null
