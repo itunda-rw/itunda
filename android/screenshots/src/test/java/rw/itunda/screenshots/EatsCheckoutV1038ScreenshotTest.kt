@@ -115,7 +115,7 @@ class EatsCheckoutV1038ScreenshotTest {
     private fun scrollByCssPx(delta: Int) {
         val density = rule.activity.resources.displayMetrics.density
         rule.onNodeWithTag("eats-checkout-scroll").performSemanticsAction(SemanticsActions.ScrollBy) {
-            scrollBy(0f, delta * density)
+            it.invoke(0f, delta * density)
         }
         rule.waitForIdle()
     }
