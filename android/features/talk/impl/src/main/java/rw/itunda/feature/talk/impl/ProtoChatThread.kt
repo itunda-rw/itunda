@@ -154,7 +154,7 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
             }
         }
         val sub = (conversation.neighborhood?.let { "itunda · $it" } ?: "itunda") + if (quiet) " · Muted" else ""
-        Text(sub, color = Ids.colors.textSecondary, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 68.dp, end = 24.dp, top = 2.dp))
+        Text(sub, color = Ids.colors.textSecondary, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 68.dp, end = 24.dp, top = 1.dp))
 
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp)) {
             if (messages != null && shown.isEmpty()) {
@@ -190,21 +190,22 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(22.dp)).background(Ids.colors.chip).pressScaleClickable {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Ids.colors.chip).pressScaleClickable {
                     Toast.makeText(context, "Sending money, gifts and bills from chat is coming soon", Toast.LENGTH_SHORT).show()
                 }, contentAlignment = Alignment.Center) {
                     ItundaArt("plus", ItundaArtSet.Line, 22.dp, tint = Ids.colors.textPrimary)
                 }
                 Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(Ids.colors.chip).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                    if (draft.isEmpty()) Text("Message", color = Ids.colors.textSecondary.copy(alpha = 0.7f), fontSize = 15.sp)
+                    if (draft.isEmpty()) Text("Message", color = Ids.colors.textSecondary, fontSize = 15.sp)
                     BasicTextField(
                         value = draft, onValueChange = { draft = it }, singleLine = true,
                         textStyle = TextStyle(color = Ids.colors.textPrimary, fontSize = 15.sp),
                         cursorBrush = SolidColor(Ids.colors.textPrimary), modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(22.dp)).background(Ids.colors.brand).pressScaleClickable { send() }, contentAlignment = Alignment.Center) {
-                    ItundaArt("send", ItundaArtSet.Line, 20.dp, tint = ON_BRAND)
+                val ready = draft.isNotBlank()
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(if (ready) Ids.colors.brand else Ids.colors.chip).pressScaleClickable { send() }, contentAlignment = Alignment.Center) {
+                    ItundaArt("send-solid", ItundaArtSet.Solid, 20.dp, tint = if (ready) ON_BRAND else Ids.colors.textSecondary)
                 }
             }
         }
