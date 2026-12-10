@@ -158,7 +158,7 @@ internal class DemoInterceptor : Interceptor {
         private fun amina(): String {
             fun ago(min: Long) = java.time.Instant.now().minusSeconds(min * 60).toString()
             fun m(id: String, from: String, body: String, min: Long, read: Boolean) =
-                """{"id":"$id","conversationId":"c2","senderId":"$from","body":"$body","sentAt":"${ago(min)}","readAt":${if (read) "\"${ago(min - 1)}\"" else "null"}}"""
+                """{"id":"$id","conversationId":"c2","senderId":"$from","body":"$body","sentAt":"${ago(min)}","reactions":[],"readAt":${if (read) "\"${ago(min - 1)}\"" else "null"}}"""
             return """{"success":true,"messages":[""" + listOf(
                 m("mm-c2-1", "u-c2", "Hi! Thanks for lunch", 23, true),
                 m("mm-c2-2", "demo-user", "Sent 25,000 RWF", 20, true),

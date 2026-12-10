@@ -213,7 +213,7 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
 
     actionFor?.let { m ->
         val mine = m.senderId == me
-        val myReactions = m.reactions.filter { me != null && me in it.userIds }.map { it.emoji }
+        val myReactions = m.reactions.orEmpty().filter { me != null && me in it.userIds }.map { it.emoji }
         ChatSheet(onDismiss = { actionFor = null }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 PROTO_CHAT_REACTIONS.forEach { e ->
@@ -309,11 +309,11 @@ private fun ChatBubbleRow(otherName: String, m: MessageDto, mine: Boolean, gift:
             }
             if (!mine) TimeLabel(time)
         }
-        if (m.reactions.isNotEmpty()) {
+        if (m.reactions.orEmpty().isNotEmpty()) {
             Row(
                 Modifier.padding(horizontal = 10.dp).offset(y = (-8).dp).clip(RoundedCornerShape(12.dp)).background(Ids.colors.chip).padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-            ) { m.reactions.forEach { ReactionOrText(it.emoji, 16) } }
+            ) { m.reactions.orEmpty().forEach { ReactionOrText(it.emoji, 16) } }
         }
     }
 }
