@@ -65,6 +65,11 @@ internal class DemoInterceptor : Interceptor {
             path.startsWith("api/v1/eats/orders/") -> EatsDemoData.orderDetail()
             path == "api/v1/messages/contacts" -> """{"success":true,"contacts":[{"userId":"u-c2","name":"Amina K."},{"userId":"u-c1","name":"Patrick H."},{"userId":"u-e1","name":"Eric M."}]}"""
             path == "api/v1/messages/contacts/birthdays-today" -> """{"success":true,"contacts":[]}"""
+            path == "api/v1/messages/conversations/c2/messages" -> amina()
+            path == "api/v1/gifts/conversations/c2" -> {
+                val t = java.time.Instant.now().minusSeconds(20 * 60).toString()
+                """{"success":true,"gifts":[{"id":"g1","senderId":"demo-user","recipientId":"u-c2","conversationId":"c2","messageId":"mm-c2-2","amount":25000.0,"note":null,"theme":null,"status":"CLAIMED","holdTransactionId":"h1","claimTransactionId":"h2","expiresAt":"$t","claimedAt":"$t","createdAt":"$t"}]}"""
+            }
             path.startsWith("api/v1/messages/conversations/") && path.endsWith("/messages") ->
                 """{"success":true,"messages":[{"id":"mm1","conversationId":"c1","senderId":"u-c1","body":"Hi, is the phone still available?","sentAt":"2026-11-14T08:50:00Z","readAt":"2026-11-14T08:51:00Z"},{"id":"mm2","conversationId":"c1","senderId":"demo-user","body":"Yes, still available. Can you come tomorrow?","sentAt":"2026-11-14T08:52:00Z","readAt":null}]}"""
             path == "api/v1/messages/conversations" -> """{"success":true,"conversations":${conversations()}}"""
@@ -149,6 +154,18 @@ internal class DemoInterceptor : Interceptor {
              "balance":350000,"availableBalance":350000,"currency":"RWF","isActive":true}]"""
 
         // The prototype's Messages rows (names, previews, unread badges), timestamps relative to now.
+        // Prototype `chat` thread with Amina K., timed relative to now so the day label reads "Today".
+        private fun amina(): String {
+            fun ago(min: Long) = java.time.Instant.now().minusSeconds(min * 60).toString()
+            fun m(id: String, from: String, body: String, min: Long, read: Boolean) =
+                """{"id":"$id","conversationId":"c2","senderId":"$from","body":"$body","sentAt":"${ago(min)}","readAt":${if (read) "\"${ago(min - 1)}\"" else "null"}}"""
+            return """{"success":true,"messages":[""" + listOf(
+                m("mm-c2-1", "u-c2", "Hi! Thanks for lunch", 23, true),
+                m("mm-c2-2", "demo-user", "Sent 25,000 RWF", 20, true),
+                m("mm-c2-3", "u-c2", "See you on Friday", 17, true),
+            ).joinToString(",") + "]}"
+        }
+
         private fun conversations(): String {
             fun ago(min: Long) = java.time.Instant.now().minus(min, java.time.temporal.ChronoUnit.MINUTES).toString()
             fun c(id: String, name: String, preview: String, unread: Int, min: Long, source: String? = null, hood: String? = null) =

@@ -42,7 +42,7 @@ class TalkChatScreenshotTest {
             .getMethod("allocateInstance", Class::class.java)
             .invoke(unsafe, rw.itunda.core.network.TokenStore::class.java)
             as rw.itunda.core.network.TokenStore
-        store.javaClass.getDeclaredField("prefs").apply { isAccessible = true }.set(store, app.getSharedPreferences("test_session", 0))
+        store.javaClass.getDeclaredField("prefs").apply { isAccessible = true }.set(store, app.getSharedPreferences("test_session", 0).also { it.edit().putString("user_id", "demo-user").commit() })
         NetworkClient::class.java.getDeclaredField("tokenStore").apply { isAccessible = true }.set(NetworkClient, store)
     }
 
@@ -52,7 +52,7 @@ class TalkChatScreenshotTest {
         rule.setContent { IdsTheme(darkTheme = dark) { Box(Modifier.fillMaxSize().background(Ids.colors.background)) { TalkEntryPoint(null, {}, { _, _, _ -> }) } } }
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Amina K.").fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText("Amina K.")[0].performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Message").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("See you on Friday").fetchSemanticsNodes().isNotEmpty() }
         rule.mainClock.advanceTimeBy(600)
         rule.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
