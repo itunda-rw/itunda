@@ -389,7 +389,7 @@ private fun ChatBubbleRow(otherName: String, m: MessageDto, mine: Boolean, gift:
                 }
             } else {
                 Column(
-                    Modifier.widthIn(max = 260.dp).clip(shape).background(if (mine) Ids.colors.brand else Ids.colors.chip).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.widthIn(max = 232.dp).clip(shape).background(if (mine) Ids.colors.brand else Ids.colors.chip).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     if (quoted != null) {
                         Text(quoted.body.take(60), color = if (mine) ON_BRAND else Ids.colors.textPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -410,7 +410,7 @@ private fun ChatBubbleRow(otherName: String, m: MessageDto, mine: Boolean, gift:
 
 @Composable
 private fun TimeLabel(text: String) {
-    Text(text, color = Ids.colors.textTertiary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(bottom = 2.dp))
+    Text(text, color = Ids.colors.textTertiary, fontSize = 12.sp, lineHeight = 16.sp, softWrap = false, modifier = Modifier.padding(bottom = 2.dp))
 }
 
 @Composable
