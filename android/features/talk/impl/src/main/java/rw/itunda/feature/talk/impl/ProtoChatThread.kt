@@ -67,6 +67,7 @@ import rw.itunda.core.network.ConversationSummaryDto
 import rw.itunda.core.network.GiftDto
 import rw.itunda.core.network.MessageDto
 import rw.itunda.core.network.NetworkClient
+import rw.itunda.core.network.SendGiftInConversationRequest
 import rw.itunda.core.network.SendMessageRequest
 import rw.itunda.core.network.SetConversationArchivedRequest
 import rw.itunda.core.network.SetConversationPinnedToTopRequest
@@ -97,7 +98,11 @@ private fun msgDay(iso: String): String = try {
  * still come from and go to the real conversation endpoints; reactions, reply, copy and delete use the real calls too.
  */
 @Composable
-internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: () -> Unit) {
+internal fun ProtoChatThreadView(
+    conversation: ConversationSummaryDto,
+    onBack: () -> Unit,
+    deviceStepUpHost: @Composable (Boolean, () -> Unit, suspend () -> Unit) -> Unit,
+) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -112,6 +117,12 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
     var quiet by remember { mutableStateOf(conversation.quiet) }
     var pinned by remember { mutableStateOf(conversation.pinnedToTop) }
     val hidden = remember { mutableStateListOf<String>() }
+    var sendMenu by remember { mutableStateOf(false) }
+    var payMode by remember { mutableStateOf<String?>(null) }
+    var showSplit by remember { mutableStateOf(false) }
+    var paying by remember { mutableStateOf(false) }
+    var needsVerify by remember { mutableStateOf(false) }
+    var pendingRetry by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(conversation.conversationId) {
@@ -144,6 +155,10 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
         }
     }
 
+    if (showSplit) {
+        DirectSplitBillsView(otherUserId = conversation.otherUserId, otherUserName = conversation.otherUserName, currentUserId = me, onBack = { showSplit = false })
+        return
+    }
     Column(Modifier.fillMaxSize().background(Ids.colors.background).navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(70.dp).padding(start = 6.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).pressScaleClickable(onClick = onBack), contentAlignment = Alignment.Center) {
@@ -192,7 +207,7 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Ids.colors.chip).pressScaleClickable {
-                    Toast.makeText(context, "Sending money, gifts and bills from chat is coming soon", Toast.LENGTH_SHORT).show()
+                    sendMenu = true
                 }, contentAlignment = Alignment.Center) {
                     ItundaArt("plus", ItundaArtSet.Line, 22.dp, tint = Ids.colors.textPrimary)
                 }
@@ -254,6 +269,31 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
             }
         }
     }
+
+    if (sendMenu) {
+        ChatSendMenu(onDismiss = { sendMenu = false }, onSendMoney = { sendMenu = false; payMode = "money" }, onGift = { sendMenu = false; payMode = "gift" }, onSplit = { sendMenu = false; showSplit = true })
+    }
+    payMode?.let { mode ->
+        ChatPaySheet(conversation.otherUserName, gift = mode == "gift", sending = paying, onDismiss = { if (!paying) payMode = null }) { amount, note ->
+            paying = true
+            val send: suspend () -> Unit = {
+                NetworkClient.apiService.sendGiftInConversation(conversation.conversationId, java.util.UUID.randomUUID().toString(), SendGiftInConversationRequest(amount.toDouble(), note, null))
+                payMode = null
+                val res = NetworkClient.apiService.getMessages(conversation.conversationId)
+                if (res.success) messages = res.messages.sortedBy { it.sentAt }
+                loadTalkThreadGifts(conversation.conversationId) { gifts = it }
+            }
+            scope.launch {
+                try { send() } catch (e: retrofit2.HttpException) {
+                    if (rw.itunda.core.network.isDeviceNotVerifiedError(e)) { pendingRetry = send; needsVerify = true }
+                    else Toast.makeText(context, rw.itunda.core.network.superAppErrorMessage(e), Toast.LENGTH_SHORT).show()
+                } catch (_: java.io.IOException) {
+                    Toast.makeText(context, "Couldn't reach itunda. Check your connection and try again.", Toast.LENGTH_SHORT).show()
+                } finally { paying = false }
+            }
+        }
+    }
+    deviceStepUpHost(needsVerify, { needsVerify = false; pendingRetry = null }, { needsVerify = false; pendingRetry?.invoke(); pendingRetry = null })
 
     if (convSheet) {
         ChatSheet(onDismiss = { convSheet = false }) {
@@ -337,7 +377,7 @@ private fun SheetAction(label: String, color: Color = Ids.colors.textPrimary, on
 
 /** Bottom sheet with a dimmed scrim, 24dp padding and 28dp top corners. */
 @Composable
-private fun ChatSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun ChatSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Column(

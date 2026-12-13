@@ -294,7 +294,7 @@ fun TalkTab(
             )
             return
         }
-        ProtoChatThreadView(conversation = openConversation, onBack = { openConversationId = null; loadConversations() })
+        ProtoChatThreadView(conversation = openConversation, onBack = { openConversationId = null; loadConversations() }, deviceStepUpHost = deviceStepUpHost)
         return
     }
     val openGroup = groups?.find { it.groupId == openGroupId }
