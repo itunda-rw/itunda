@@ -46,17 +46,22 @@ class TalkChatScreenshotTest {
         NetworkClient::class.java.getDeclaredField("tokenStore").apply { isAccessible = true }.set(NetworkClient, store)
     }
 
-    private fun capture(dark: Boolean, name: String) {
+    private fun capture(dark: Boolean, name: String, who: String = "Amina K.", waitFor: String = "See you on Friday", row: Int = 0) {
         installPlainTokenStore()
         NetworkClient.demoMode = true
         rule.setContent { IdsTheme(darkTheme = dark) { Box(Modifier.fillMaxSize().background(Ids.colors.background)) { TalkEntryPoint(null, {}, { _, _, _ -> }) } } }
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Amina K.").fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithText("Amina K.")[0].performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("See you on Friday").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(who).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText(who)[row].performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(waitFor).fetchSemanticsNodes().size > 0 && rule.onAllNodesWithText("Message").fetchSemanticsNodes().isNotEmpty() }
         rule.mainClock.advanceTimeBy(600)
         rule.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     @Test fun chatLight() = capture(false, "talk-chat-light")
     @Test fun chatDark() = capture(true, "talk-chat-dark")
+
+    @Test fun marketLight() = capture(false, "talk-chat-market-light", "Patrick H.", "Yes, still available. Can you come on Saturday?")
+    @Test fun jobsLight() = capture(false, "talk-chat-jobs-light", "Kigali Bakery", "Thanks for applying. Can you start tomorrow at 08:00?")
+    @Test fun homesLight() = capture(false, "talk-chat-homes-light", "Agent Diane", "Yes. You can view it on Saturday morning.")
+    @Test fun groupLight() = capture(false, "talk-chat-group-light", "Umurenge Savers", "Next turn is Eric M. on the 1st")
 }

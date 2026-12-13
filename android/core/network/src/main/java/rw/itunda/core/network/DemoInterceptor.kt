@@ -65,7 +65,7 @@ internal class DemoInterceptor : Interceptor {
             path.startsWith("api/v1/eats/orders/") -> EatsDemoData.orderDetail()
             path == "api/v1/messages/contacts" -> """{"success":true,"contacts":[{"userId":"u-c2","name":"Amina K."},{"userId":"u-c1","name":"Patrick H."},{"userId":"u-e1","name":"Eric M."}]}"""
             path == "api/v1/messages/contacts/birthdays-today" -> """{"success":true,"contacts":[]}"""
-            path == "api/v1/messages/conversations/c2/messages" -> amina()
+            path.startsWith("api/v1/messages/conversations/c") && path.endsWith("/messages") && path.count { it == '/' } == 5 -> thread(path.split("/")[4])
             path == "api/v1/gifts/conversations/c2" -> {
                 val t = java.time.Instant.now().minusSeconds(20 * 60).toString()
                 """{"success":true,"gifts":[{"id":"g1","senderId":"demo-user","recipientId":"u-c2","conversationId":"c2","messageId":"mm-c2-2","amount":25000.0,"note":null,"theme":null,"status":"CLAIMED","holdTransactionId":"h1","claimTransactionId":"h2","expiresAt":"$t","claimedAt":"$t","createdAt":"$t"}]}"""
@@ -154,16 +154,23 @@ internal class DemoInterceptor : Interceptor {
              "balance":350000,"availableBalance":350000,"currency":"RWF","isActive":true}]"""
 
         // The prototype's Messages rows (names, previews, unread badges), timestamps relative to now.
-        // Prototype `chat` thread with Amina K., timed relative to now so the day label reads "Today".
-        private fun amina(): String {
+        // Prototype `chat` threads, timed relative to now so the day label reads "Today"/"Yesterday".
+        private fun thread(conv: String): String {
             fun ago(min: Long) = java.time.Instant.now().minusSeconds(min * 60).toString()
             fun m(id: String, from: String, body: String, min: Long, read: Boolean) =
-                """{"id":"$id","conversationId":"c2","senderId":"$from","body":"$body","sentAt":"${ago(min)}","reactions":[],"readAt":${if (read) "\"${ago(min - 1)}\"" else "null"}}"""
-            return """{"success":true,"messages":[""" + listOf(
-                m("mm-c2-1", "u-c2", "Hi! Thanks for lunch", 23, true),
-                m("mm-c2-2", "demo-user", "Sent 25,000 RWF", 20, true),
-                m("mm-c2-3", "u-c2", "See you on Friday", 17, true),
-            ).joinToString(",") + "]}"
+                """{"id":"$id","conversationId":"$conv","senderId":"$from","body":"$body","sentAt":"${ago(min)}","reactions":[],"readAt":${if (read) "\"${ago(min - 1)}\"" else "null"}}"""
+            val them = "u-$conv"
+            val rows = when (conv) {
+                "c2" -> listOf(m("mm-c2-1", them, "Hi! Thanks for lunch", 23, true), m("mm-c2-2", "demo-user", "Sent 25,000 RWF", 20, true), m("mm-c2-3", them, "See you on Friday", 17, true))
+                "c1" -> listOf(m("mm-c1-1", "demo-user", "Hi, is \\\"Bicycle, 26 inch\\\" still available?", 13, true), m("mm-c1-2", them, "Yes, still available. Can you come on Saturday?", 8, true))
+                "c6" -> listOf(m("mm-c6-1", "demo-user", "Hello, I would like to apply.", 90, true), m("mm-c6-2", them, "Thanks for applying. Can you start tomorrow at 08:00?", 60, true))
+                "c7" -> listOf(m("mm-c7-1", "demo-user", "Hello, is this home still available?", 1560, true), m("mm-c7-2", them, "Yes. You can view it on Saturday morning.", 1500, true))
+                "c3" -> listOf(m("mm-c3-1", them, "Next turn is Eric M. on the 1st", 63, true), m("mm-c3-2", them, "Contributions are due on Friday", 60, true))
+                "c4" -> listOf(m("mm-c4-1", them, "Your order is on the way", 300, true))
+                "c5" -> listOf(m("mm-c5-1", them, "Your report was reviewed. Thank you.", 1700, true))
+                else -> listOf(m("mm-$conv-1", them, "Yes, still available. Can you come tomorrow?", 8, true))
+            }
+            return """{"success":true,"messages":[""" + rows.joinToString(",") + "]}"
         }
 
         private fun conversations(): String {
@@ -171,8 +178,8 @@ internal class DemoInterceptor : Interceptor {
             fun c(id: String, name: String, preview: String, unread: Int, min: Long, source: String? = null, hood: String? = null) =
                 """{"conversationId":"$id","otherUserId":"u-$id","otherUserName":"$name","lastMessageAt":"${ago(min)}","lastMessagePreview":"$preview","unreadCount":$unread${if (source != null) ",\"source\":\"$source\"" else ""}${if (hood != null) ",\"neighborhood\":\"$hood\"" else ""}}"""
             return "[" + listOf(
-                c("c1", "Patrick H.", "Yes, still available. Can you come tomorrow?", 1, 8, "market", "Kacyiru"),
-                c("c6", "Kigali Bakery", "Thanks for applying. Can you start Monday?", 1, 60, "jobs", "Kigali Bakery"),
+                c("c1", "Patrick H.", "Yes, still available. Can you come on Saturday?", 1, 8, "market", "Kacyiru"),
+                c("c6", "Kigali Bakery", "Thanks for applying. Can you start tomorrow at 08:00?", 1, 60, "jobs", "Kigali Bakery"),
                 c("c7", "Agent Diane", "Yes. You can view it on Saturday morning.", 0, 1500, "homes", "Kimironko"),
                 c("c2", "Amina K.", "See you on Friday", 0, 2),
                 c("c3", "Umurenge Savers", "Contributions are due on Friday", 0, 60),
