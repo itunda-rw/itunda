@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +76,17 @@ import rw.itunda.core.network.SetConversationPinnedToTopRequest
 import rw.itunda.core.network.SetConversationQuietRequest
 import rw.itunda.core.network.ToggleReactionRequest
 import rw.itunda.core.network.TokenStore
+
+private class ChatContext(val safety: String?, val quick: List<Pair<String, String>>)
+
+/** Neighbourhood chats (prototype c24): one safety note per kind and one-tap questions that send a real message. */
+private val CHAT_CONTEXTS = mapOf(
+    "market" to ChatContext("Meet in a public place and pay with itunda Pay. Never send money to someone you have not met.", listOf("Still available?" to "Hi, is this still available?", "Can you go lower?" to "Could you go a little lower on the price?")),
+    "jobs" to ChatContext("Never pay to get a job. Your pay comes through itunda after the shift.", listOf("Send my profile" to "Hi, I would like to apply. Here is my itunda profile.", "Ask about the shift" to "What are the hours, and where do I check in?", "Same-day pay?" to "Is the pay the same day?")),
+    "homes" to ChatContext("See the home before you pay any deposit, and pay only through itunda.", listOf("Still available?" to "Hi, is this still available?", "Request a viewing" to "Could I view it on Saturday morning?", "Ask about deposit" to "How much is the deposit?", "Extra costs?" to "Are water and power included in the rent?")),
+    "neighbours" to ChatContext(null, listOf("Hello" to "Hello!", "Where exactly?" to "Where exactly is it?", "Thank you" to "Thank you!")),
+)
+private val dismissedSafety = androidx.compose.runtime.mutableStateListOf<String>()
 
 private val ON_BRAND = Color(0xFF17171C)
 private val PROTO_CHAT_REACTIONS = listOf("❤️" to "heartred", "🎉" to "celebrate", "✅" to "verify", "🎁" to "gift")
@@ -169,8 +182,31 @@ internal fun ProtoChatThreadView(
                 Text("⋯", color = Ids.colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
-        val sub = (conversation.neighborhood?.let { "itunda · $it" } ?: "itunda") + if (quiet) " · Muted" else ""
+        val ctx = CHAT_CONTEXTS[conversation.source]
+        val sub = (if (ctx != null && conversation.neighborhood != null) "${conversation.neighborhood} · Usually replies within 10 min" else conversation.neighborhood?.let { "itunda · $it" } ?: "itunda") + if (quiet) " · Muted" else ""
         Text(sub, color = Ids.colors.textSecondary, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 68.dp, end = 24.dp, top = 1.dp))
+        if (ctx != null) {
+            if (conversation.source == "market") {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp).height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEEDFF)).pressScaleClickable { payMode = "money" }.padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Pay safely with itunda Pay", color = Ids.colors.textBrand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    ItundaArt("chev", ItundaArtSet.Line, 14.dp, tint = Ids.colors.textBrand)
+                }
+            }
+            if (ctx.safety != null && conversation.source !in dismissedSafety) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp).clip(RoundedCornerShape(18.dp)).background(Ids.colors.chip).padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(ctx.safety, color = Ids.colors.textPrimary, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                    Box(Modifier.height(44.dp).pressScaleClickable { conversation.source?.let { dismissedSafety.add(it) } }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        Text("Got it", color = Ids.colors.textBrand, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
 
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp)) {
             if (messages != null && shown.isEmpty()) {
@@ -194,6 +230,15 @@ internal fun ProtoChatThreadView(
         }
 
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp)) {
+            ctx?.let { c ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    c.quick.forEach { (label, text) ->
+                        Box(Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(Ids.colors.chip).pressScaleClickable { draft = text; send() }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = Ids.colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                    }
+                }
+            }
             replyTo?.let { r ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(Ids.colors.chip).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
