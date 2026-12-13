@@ -117,7 +117,7 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
         while (true) {
             try {
                 val res = NetworkClient.apiService.getMessages(conversation.conversationId)
-                if (res.success) messages = res.messages.reversed()
+                if (res.success) messages = res.messages.sortedBy { it.sentAt }
             } catch (_: Exception) { /* keep the last-known thread on a transient failure */ }
             loadTalkThreadGifts(conversation.conversationId) { gifts = it }
             delay(4000)
