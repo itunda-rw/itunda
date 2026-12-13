@@ -3,6 +3,7 @@ package rw.itunda.feature.talk.impl
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +75,7 @@ import rw.itunda.core.network.ToggleReactionRequest
 import rw.itunda.core.network.TokenStore
 
 private val ON_BRAND = Color(0xFF17171C)
-private val PROTO_CHAT_REACTIONS = listOf("❤️", "🎉", "✅", "🙏")
+private val PROTO_CHAT_REACTIONS = listOf("❤️" to "heartred", "🎉" to "celebrate", "✅" to "verify", "🎁" to "gift")
 
 private fun msgTime(iso: String): String = try {
     DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).format(Instant.parse(iso).atZone(ZoneId.systemDefault()))
@@ -216,19 +217,23 @@ internal fun ProtoChatThreadView(conversation: ConversationSummaryDto, onBack: (
         val myReactions = m.reactions.orEmpty().filter { me != null && me in it.userIds }.map { it.emoji }
         ChatSheet(onDismiss = { actionFor = null }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                PROTO_CHAT_REACTIONS.forEach { e ->
+                PROTO_CHAT_REACTIONS.forEach { (e, art) ->
+                    val on = e in myReactions
                     Box(
-                        Modifier.size(52.dp).clip(CircleShape).background(if (e in myReactions) Ids.colors.surfaceSoft else Ids.colors.chip).pressScaleClickable {
-                            actionFor = null
-                            scope.launch {
-                                try {
-                                    val res = NetworkClient.apiService.toggleReaction(m.id, ToggleReactionRequest(e))
-                                    if (res.success) messages = messages?.map { if (it.id == m.id) it.copy(reactions = res.reactions) else it }
-                                } catch (_: Exception) { Toast.makeText(context, "Couldn't react. Try again.", Toast.LENGTH_SHORT).show() }
-                            }
-                        },
+                        Modifier.size(52.dp)
+                            .clip(RoundedCornerShape(if (on) 12.dp else 26.dp)).background(Ids.colors.chip)
+                            .border(if (on) 2.dp else 1.dp, if (on) Ids.colors.brand else Ids.colors.surfaceSoft, RoundedCornerShape(if (on) 12.dp else 26.dp))
+                            .pressScaleClickable {
+                                actionFor = null
+                                scope.launch {
+                                    try {
+                                        val res = NetworkClient.apiService.toggleReaction(m.id, ToggleReactionRequest(e))
+                                        if (res.success) messages = messages?.map { if (it.id == m.id) it.copy(reactions = res.reactions) else it }
+                                    } catch (_: Exception) { Toast.makeText(context, "Couldn't react. Try again.", Toast.LENGTH_SHORT).show() }
+                                }
+                            },
                         contentAlignment = Alignment.Center,
-                    ) { ReactionOrText(e, 24) }
+                    ) { ItundaArt(art, ItundaArtSet.Proto, 24.dp, fit = true) }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -313,7 +318,7 @@ private fun ChatBubbleRow(otherName: String, m: MessageDto, mine: Boolean, gift:
             Row(
                 Modifier.padding(horizontal = 10.dp).offset(y = (-8).dp).clip(RoundedCornerShape(12.dp)).background(Ids.colors.chip).padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-            ) { m.reactions.orEmpty().forEach { ReactionOrText(it.emoji, 16) } }
+            ) { m.reactions.orEmpty().forEach { g -> PROTO_CHAT_REACTIONS.firstOrNull { it.first == g.emoji }?.let { ItundaArt(it.second, ItundaArtSet.Proto, 16.dp, fit = true) } ?: ReactionOrText(g.emoji, 16) } }
         }
     }
 }
@@ -325,7 +330,7 @@ private fun TimeLabel(text: String) {
 
 @Composable
 private fun SheetAction(label: String, color: Color = Ids.colors.textPrimary, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).pressScaleClickable(onClick = onClick), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().height(52.dp).pressScaleClickable(onClick = onClick), contentAlignment = Alignment.CenterStart) {
         Text(label, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -336,10 +341,13 @@ private fun ChatSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Ids.colors.background)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Ids.colors.background)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
-            ) { content() }
+                    .navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 24.dp),
+            ) {
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 20.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Ids.colors.surfaceSoft))
+                content()
+            }
         }
     }
 }
