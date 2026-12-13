@@ -77,6 +77,7 @@ import java.io.IOException
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun DirectMessagesList(
+    emptyText: String? = null,
     conversations: List<ConversationSummaryDto>?,
     archivedConversations: List<ConversationSummaryDto>?,
     error: String?,
@@ -256,7 +257,9 @@ internal fun DirectMessagesList(
         } else if (visibleList == null) {
             item { SkeletonBlock() }
         } else if (visibleList.isEmpty()) {
-            item {
+            if (emptyText != null && !showArchived) item {
+                Text(emptyText, color = Ids.colors.textSecondary, fontSize = 15.sp, lineHeight = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 48.dp))
+            } else item {
                 EmptyState(
                     if (showArchived) "You haven't archived any chats." else "No conversations yet — start one from Friends, or say hi to someone you already know.",
                     icon = Icons.Outlined.ChatBubbleOutline,

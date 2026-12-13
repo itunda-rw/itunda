@@ -318,7 +318,7 @@ fun TalkTab(
         if (view == TalkView.DIRECT) { Spacer(Modifier.height(4.dp)); ProtoSearchField(chatQuery, { chatQuery = it }); Spacer(Modifier.height(20.dp)) }
         // One chip row (prototype): All / Unread / Calls filter the direct list, Groups / Friends switch view.
         ProtoChips(
-            TalkDirectFilter.entries.map { (TalkView.DIRECT to it) to (if (it == TalkDirectFilter.UNREAD) "Unread · ${conversations.orEmpty().count { c -> c.unreadCount > 0 }}" else it.label) } +
+            TalkDirectFilter.entries.filter { it != TalkDirectFilter.CALLS }.map { (TalkView.DIRECT to it) to (if (it == TalkDirectFilter.UNREAD) "Unread · ${conversations.orEmpty().count { c -> c.unreadCount > 0 }}" else it.label) } +
                 listOf((TalkView.GROUPS to TalkDirectFilter.ALL) to "Groups", (TalkView.FRIENDS to TalkDirectFilter.ALL) to "Friends"),
             view to (if (view == TalkView.DIRECT) directFilter else TalkDirectFilter.ALL),
             { (v, f) -> view = v; directFilter = f },
@@ -343,6 +343,7 @@ fun TalkTab(
                 CallHistoryList(conversations = conversations)
             } else {
                 DirectMessagesList(
+                    emptyText = directFilter.source?.let { "No ${directFilter.label} chats yet. Message a neighbour from a listing to start one." },
                     conversations = conversations?.filter { (directFilter != TalkDirectFilter.UNREAD || it.unreadCount > 0) && (directFilter.source == null || it.source == directFilter.source) && it.otherUserName.contains(chatQuery.trim(), ignoreCase = true) },
                     archivedConversations = archivedConversations,
                     error = conversationsError,
