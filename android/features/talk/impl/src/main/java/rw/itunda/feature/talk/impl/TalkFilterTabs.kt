@@ -155,3 +155,9 @@ private fun CallHistoryRow(call: CallSessionDto, name: String) {
         Text(call.startedAt.take(10), color = Ids.colors.textTertiary, fontSize = 12.sp)
     }
 }
+
+/** Prototype empty state for a filtered chat list: centred secondary text, no icon. */
+@Composable
+internal fun FilterEmptyText(text: String) {
+    androidx.compose.material3.Text(text, color = Ids.colors.textSecondary, fontSize = 15.sp, lineHeight = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 48.dp))
+}
