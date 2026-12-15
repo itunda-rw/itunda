@@ -176,7 +176,7 @@ internal class DemoInterceptor : Interceptor {
         private fun conversations(): String {
             fun ago(min: Long) = java.time.Instant.now().minus(min, java.time.temporal.ChronoUnit.MINUTES).toString()
             fun c(id: String, name: String, preview: String, unread: Int, min: Long, source: String? = null, hood: String? = null, ctx: String? = null) =
-                """{"conversationId":"$id","otherUserId":"u-$id","otherUserName":"$name","lastMessageAt":"${ago(min)}","lastMessagePreview":"$preview","unreadCount":$unread${if (source != null) ",\"source\":\"$source\"" else ""}${if (hood != null) ",\"neighborhood\":\"$hood\"" else ""}${if (ctx != null) ",\"context\":$ctx" else ""}}"""
+                """{"conversationId":"$id","otherUserId":"u-$id","otherUserName":"$name","lastMessageAt":"${ago(min)}","lastMessagePreview":"$preview","unreadCount":$unread${if (source != null) ",\"source\":\"$source\"" else ""}${if (id == "c6") ",\"quiet\":true" else ""}${if (hood != null) ",\"neighborhood\":\"$hood\"" else ""}${if (ctx != null) ",\"context\":$ctx" else ""}}"""
             return "[" + listOf(
                 c("c1", "Patrick H.", "Yes, still available. Can you come on Saturday?", 1, 8, "market", "Kacyiru", """{"label":"Selling","title":"Bicycle, 26 inch","price":"65,000 RWF","art":"bike","temperature":43.3}"""),
                 c("c6", "Kigali Bakery", "Thanks for applying. Can you start tomorrow at 08:00?", 1, 60, "jobs", "Kigali Bakery", """{"label":"Hiring","title":"Bakery helper","price":"4,000 RWF a day","art":"briefcase","temperature":41.2}"""),
