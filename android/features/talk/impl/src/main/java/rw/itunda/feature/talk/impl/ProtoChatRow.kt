@@ -89,17 +89,19 @@ internal fun ProtoChatRow(conversation: ConversationSummaryDto, online: Boolean,
                 Text(conversation.otherUserName, color = Ids.colors.textPrimary, fontSize = 17.sp, lineHeight = 23.8.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text("  ${listOfNotNull(conversation.neighborhood, chatTimeLabel(conversation.lastMessageAt)).joinToString(" · ")}", color = Ids.colors.textTertiary, fontSize = 13.sp, maxLines = 1)
             }
-            Text(
-                conversation.lastMessagePreview ?: "No messages yet",
-                color = if (unread) Ids.colors.textPrimary else Ids.colors.textTertiary,
-                fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = (-0.2).sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (unread) {
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(21.2.dp).clip(CircleShape).background(Ids.colors.brand), contentAlignment = Alignment.Center) {
-                Text("${conversation.unreadCount}", color = Color(0xFF17171C), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    conversation.lastMessagePreview ?: "No messages yet",
+                    color = if (unread) Ids.colors.textPrimary else Ids.colors.textTertiary,
+                    fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = (-0.2).sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                // The prototype keeps the badge's slot reserved on every row, so previews truncate at the same x.
+                Box(Modifier.padding(start = 8.dp).size(21.2.dp), contentAlignment = Alignment.Center) {
+                    if (unread) Box(Modifier.size(if (conversation.quiet) 14.dp else 21.2.dp).clip(CircleShape).background(Ids.colors.brand), contentAlignment = Alignment.Center) {
+                        Text("${conversation.unreadCount}", color = Color(0xFF17171C), fontSize = if (conversation.quiet) 9.sp else 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
