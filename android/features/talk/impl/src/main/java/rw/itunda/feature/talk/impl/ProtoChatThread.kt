@@ -47,6 +47,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -177,7 +180,10 @@ internal fun ProtoChatThreadView(
             Box(Modifier.size(48.dp).pressScaleClickable(onClick = onBack), contentAlignment = Alignment.Center) {
                 ItundaArt("back", ItundaArtSet.Line, 24.dp, tint = Ids.colors.textPrimary)
             }
-            Text(conversation.otherUserName, color = Ids.colors.textPrimary, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, modifier = Modifier.padding(start = 4.dp).weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(start = 4.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(conversation.otherUserName, color = Ids.colors.textPrimary, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                conversation.context?.temperature?.let { Text(String.format(Locale.US, "%.1f°C", it), color = Color(0xFFF08A24), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp)) }
+            }
             Box(Modifier.size(48.dp).pressScaleClickable { convSheet = true }, contentAlignment = Alignment.Center) {
                 Text("⋯", color = Ids.colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             }
@@ -186,6 +192,17 @@ internal fun ProtoChatThreadView(
         val sub = (if (ctx != null && conversation.neighborhood != null) "${conversation.neighborhood} · Usually replies within 10 min" else conversation.neighborhood?.let { "itunda · $it" } ?: "itunda") + if (quiet) " · Muted" else ""
         Text(sub, color = Ids.colors.textSecondary, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 68.dp, end = 24.dp, top = 1.dp))
         if (ctx != null) {
+            conversation.context?.let { c ->
+                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Ids.colors.chip), contentAlignment = Alignment.Center) {
+                        c.art?.let { ItundaArt(it, ItundaArtSet.Color, 30.dp) }
+                    }
+                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                        Text(buildAnnotatedString { c.label?.let { withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("$it ") } }; append(c.title) }, color = Ids.colors.textPrimary, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        c.price?.let { Text(it, color = Ids.colors.textPrimary, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold) }
+                    }
+                }
+            }
             if (conversation.source == "market") {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp).height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEEDFF)).pressScaleClickable { payMode = "money" }.padding(horizontal = 24.dp),
@@ -197,10 +214,10 @@ internal fun ProtoChatThreadView(
             }
             if (ctx.safety != null && conversation.source !in dismissedSafety) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp).clip(RoundedCornerShape(18.dp)).background(Ids.colors.chip).padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp).clip(RoundedCornerShape(14.dp)).background(Ids.colors.chip).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(ctx.safety, color = Ids.colors.textPrimary, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                    Text(ctx.safety, color = Ids.colors.textSecondary, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
                     Box(Modifier.height(44.dp).pressScaleClickable { conversation.source?.let { dismissedSafety.add(it) } }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                         Text("Got it", color = Ids.colors.textBrand, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
