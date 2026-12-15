@@ -95,8 +95,7 @@ internal fun DirectMessagesList(
     archivedLoadingMore: Boolean = false,
     onLoadMore: () -> Unit = {},
     onLoadMoreArchived: () -> Unit = {},
-    // Rendered as the last items of the list (itunda + itunda AI rows; the prototype puts its itunda row last).
-    footer: @Composable () -> Unit = {},
+    onLongPress: (ConversationSummaryDto) -> Unit = {},
 ) {
     var startPhoneNumber by remember { mutableStateOf("") }
     var startError by remember { mutableStateOf<String?>(null) }
@@ -278,7 +277,7 @@ internal fun DirectMessagesList(
                     isArchived = showArchived,
                     onClick = { onOpen(c.conversationId) },
                     onArchiveToggle = { setArchived(c.conversationId, !showArchived) },
-                    onPinToggle = { togglePinnedToTop(c.conversationId, !c.pinnedToTop) },
+                    onPinToggle = { onLongPress(c) },
                     onFavoriteToggle = { toggleFavorite(c.conversationId, !c.favorite) },
                     modifier = Modifier.animateItemPlacement(),
                 )
@@ -314,7 +313,6 @@ internal fun DirectMessagesList(
                 )
             }
         }
-        item { footer() }
     }
 }
 

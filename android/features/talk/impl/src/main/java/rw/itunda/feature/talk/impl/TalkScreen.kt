@@ -89,6 +89,7 @@ fun TalkTab(
     // (N)" toggle has a real count without an extra round-trip when first tapped.
     var archivedConversations by remember { mutableStateOf<List<ConversationSummaryDto>?>(null) }
     var openConversationId by remember { mutableStateOf<String?>(null) }
+    var actionsFor by remember { mutableStateOf<ConversationSummaryDto?>(null) }
     var groups by remember { mutableStateOf<List<GroupSummaryDto>?>(null) }
     var groupsError by remember { mutableStateOf<String?>(null) }
     var openGroupId by remember { mutableStateOf<String?>(null) }
@@ -255,6 +256,11 @@ fun TalkTab(
     // 2026-08-28) -- both are client-side-synthesized entries (no real backend
     // conversation row exists for either, see ServiceChannelService.kt's own doc
     // comment), so they're gated here rather than matched against `conversations`.
+    actionsFor?.let { c ->
+        ConversationActionsPage(c, c.pinnedToTop, c.quiet, onBack = { actionsFor = null }, onChanged = { actionsFor = null; loadConversations(); loadArchivedConversations() })
+        return
+    }
+
     val openConversation = conversations?.find { it.conversationId == openConversationId }
     if (openConversation != null) {
         if (showLinksTab) {
@@ -335,6 +341,7 @@ fun TalkTab(
                     onStarted = { conversationId -> loadConversations(); openConversationId = conversationId },
                     onOpen = { openConversationId = it },
                     onArchiveChanged = { loadConversations(); loadArchivedConversations() },
+                    onLongPress = { actionsFor = it },
                     hasMore = conversationsHasMore,
                     archivedHasMore = archivedHasMore,
                     loadingMore = conversationsLoadingMore,

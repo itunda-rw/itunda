@@ -358,23 +358,27 @@ internal fun ProtoChatThreadView(
     deviceStepUpHost(needsVerify, { needsVerify = false; pendingRetry = null }, { needsVerify = false; pendingRetry?.invoke(); pendingRetry = null })
 
     if (convSheet) {
-        ChatSheet(onDismiss = { convSheet = false }) {
-            Text(conversation.otherUserName, color = Ids.colors.textPrimary, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            SheetAction(if (pinned) "Unpin" else "Pin to top") {
-                convSheet = false
-                val next = !pinned
-                scope.launch { runCatching { NetworkClient.apiService.setConversationPinnedToTop(conversation.conversationId, SetConversationPinnedToTopRequest(next)) }.onSuccess { pinned = next } }
-            }
-            SheetAction(if (quiet) "Unmute" else "Mute notifications") {
-                convSheet = false
-                val next = !quiet
-                scope.launch { runCatching { NetworkClient.apiService.setConversationQuiet(conversation.conversationId, SetConversationQuietRequest(next)) }.onSuccess { quiet = next } }
-            }
-            SheetAction("Archive") {
-                convSheet = false
-                scope.launch { runCatching { NetworkClient.apiService.setConversationArchived(conversation.conversationId, SetConversationArchivedRequest(true)) }.onSuccess { onBack() } }
-            }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { convSheet = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            ConversationActionsPage(
+                conversation = conversation,
+                pinned = pinned,
+                quiet = quiet,
+                onBack = { convSheet = false },
+                onChanged = { archived ->
+                    convSheet = false
+                    if (archived) {
+                        onBack()
+                    } else {
+                        scope.launch {
+                            runCatching { pinned = NetworkClient.apiService.getConversationPinnedToTop(conversation.conversationId).pinned }
+                            runCatching { quiet = NetworkClient.apiService.getConversationQuiet(conversation.conversationId).quiet }
+                        }
+                    }
+                },
+            )
         }
     }
 }
