@@ -189,7 +189,7 @@ internal fun ProtoChatThreadView(
             }
         }
         val ctx = CHAT_CONTEXTS[conversation.source]
-        val sub = (if (ctx != null && conversation.neighborhood != null) "${conversation.neighborhood} · Usually replies within 10 min" else conversation.neighborhood?.let { "itunda · $it" } ?: "itunda") + if (quiet) " · Muted" else ""
+        val sub = if (conversation.source == "orders") "Your order" else if (conversation.source == "help") "Help" else (if (ctx != null && conversation.neighborhood != null) "${conversation.neighborhood} · Usually replies within 10 min" else conversation.neighborhood?.let { "itunda · $it" } ?: "itunda") + if (quiet) " · Muted" else ""
         Text(sub, color = Ids.colors.textSecondary, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 68.dp, end = 24.dp, top = 1.dp))
         if (ctx != null) {
             conversation.context?.let { c ->
@@ -390,7 +390,7 @@ private fun ChatBubbleRow(otherName: String, m: MessageDto, mine: Boolean, gift:
     val time = msgTime(m.sentAt) + (status?.let { " · $it" } ?: "")
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!mine) ChatFace(otherName, 36)
+            if (!mine) ChatFace(otherName, 36, illustrated = false)
             if (mine) TimeLabel(time)
             val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
             if (gift != null) {

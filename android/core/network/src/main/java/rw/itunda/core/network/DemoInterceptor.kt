@@ -183,8 +183,8 @@ internal class DemoInterceptor : Interceptor {
                 c("c7", "Agent Diane", "Yes. You can view it on Saturday morning.", 0, 1500, "homes", "Kimironko", """{"title":"2-bedroom apartment","price":"250,000 RWF a month","art":"house","temperature":43.7}"""),
                 c("c2", "Amina K.", "See you on Friday", 1, 2),
                 c("c3", "Umurenge Savers", "Contributions are due on Friday", 0, 60),
-                c("c4", "Kigali Bakery", "Your order is on the way", 0, 300),
-                c("c5", "itunda support", "Your report was reviewed. Thank you.", 0, 1700),
+                c("c4", "Kigali Bakery", "Your order is on the way", 0, 300, "orders"),
+                c("c5", "itunda support", "Your report was reviewed. Thank you.", 0, 1700, "help"),
             ).joinToString(",") + "]"
         }
 

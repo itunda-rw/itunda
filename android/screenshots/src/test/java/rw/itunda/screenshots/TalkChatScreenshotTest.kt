@@ -64,4 +64,6 @@ class TalkChatScreenshotTest {
     @Test fun jobsLight() = capture(false, "talk-chat-jobs-light", "Kigali Bakery", "Thanks for applying. Can you start tomorrow at 08:00?")
     @Test fun homesLight() = capture(false, "talk-chat-homes-light", "Agent Diane", "Yes. You can view it on Saturday morning.")
     @Test fun groupLight() = capture(false, "talk-chat-group-light", "Umurenge Savers", "Next turn is Eric M. on the 1st")
+    @Test fun orderLight() = capture(false, "talk-chat-order-light", "Kigali Bakery", "Your order is on the way", row = 1)
+    @Test fun supportLight() = capture(false, "talk-chat-support-light", "itunda support", "Your report was reviewed. Thank you.")
 }

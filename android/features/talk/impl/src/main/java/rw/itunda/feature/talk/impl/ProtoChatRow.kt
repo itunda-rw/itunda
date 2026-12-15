@@ -34,8 +34,8 @@ import rw.itunda.core.network.ConversationSummaryDto
 private val chatEmoji = listOf("😄", "🙂", "😎", "😊", "😁")
 
 @Composable
-internal fun ChatFace(name: String, size: Int) {
-    val art = when {
+internal fun ChatFace(name: String, size: Int, illustrated: Boolean = true) {
+    val art = if (!illustrated) null else when {
         name.contains("support", true) || name.equals("itunda", true) -> "color/bell"
         name.contains("savers", true) || name.contains("group", true) -> "color/community"
         name.contains("bakery", true) -> "color/bread"
