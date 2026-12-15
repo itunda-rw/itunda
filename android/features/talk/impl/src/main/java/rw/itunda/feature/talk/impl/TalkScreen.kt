@@ -75,8 +75,6 @@ fun TalkTab(
     // TalkFilterTabs.kt's own doc comment.
     var directFilter by remember { mutableStateOf(TalkDirectFilter.ALL) }
     var chatQuery by remember { mutableStateOf("") }
-    var showServiceChannel by remember { mutableStateOf(false) }
-    var showAiChat by remember { mutableStateOf(false) }
     // Real per-room Links/Settings + input-lock (itunda Talk redesign, 2026-08-28) --
     // see TalkLinksTab.kt/TalkRoomSettings.kt's own doc comments.
     var showLinksTab by remember { mutableStateOf(false) }
@@ -257,21 +255,6 @@ fun TalkTab(
     // 2026-08-28) -- both are client-side-synthesized entries (no real backend
     // conversation row exists for either, see ServiceChannelService.kt's own doc
     // comment), so they're gated here rather than matched against `conversations`.
-    if (showServiceChannel) {
-        // onNavigate is a real, deliberate no-op for now -- this app has no generic
-        // route-string navigator anywhere yet (ItundaTab is a fixed 5-tab enum with
-        // no "Bank" tab at all; see project_itunda_tabs_as_access_points memory), and
-        // a real ctaRoute like "/bank/transactions" doesn't map onto it. Building a
-        // real app-wide deep-link router is a separate, larger piece of work, not
-        // something to fake here as a side effect of the service channel.
-        ServiceChannelThreadView(onBack = { showServiceChannel = false }, onNavigate = {})
-        return
-    }
-    if (showAiChat) {
-        AiChatThreadView(onBack = { showAiChat = false })
-        return
-    }
-
     val openConversation = conversations?.find { it.conversationId == openConversationId }
     if (openConversation != null) {
         if (showLinksTab) {
@@ -358,10 +341,6 @@ fun TalkTab(
                     archivedLoadingMore = archivedLoadingMore,
                     onLoadMore = ::loadMoreConversations,
                     onLoadMoreArchived = ::loadMoreArchivedConversations,
-                    footer = {
-                        SyntheticTalkChannelRow("itunda", "Payments, security, and account updates", onClick = { showServiceChannel = true })
-                        SyntheticTalkChannelRow("itunda AI", "Ask anything -- powered by a self-hosted model", onClick = { showAiChat = true })
-                    },
                 )
             }
         } else {
