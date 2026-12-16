@@ -225,7 +225,7 @@ internal fun HomeRow(glyph: @Composable () -> Unit, title: String, subtitle: Str
 @Composable
 internal fun HomeSectionHeader(title: String, action: String?, onAction: () -> Unit) {
     val p = homePalette()
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = if (action != null) 7.dp else 4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 17.dp, bottom = if (action != null) 7.dp else 4.dp)) {
         Text(title, Modifier.weight(1f).alignByBaseline(), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp, letterSpacing = (-0.4).sp)
         if (action != null) Text(action, Modifier.clickable(onClick = onAction).alignByBaseline(), color = p.pk, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 24.sp)
     }
@@ -244,7 +244,7 @@ internal fun HomePocketRow(icon: @Composable () -> Unit, progress: Float?, name:
                 drawArc(p.barOn, -90f, 360f * progress, false, Offset(size.width / 2 - r, size.height / 2 - r), Size(2 * r, 2 * r), style = Stroke(sw, cap = StrokeCap.Round))
             }
         }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(p.tint), contentAlignment = Alignment.Center) { icon() }
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(if (Ids.colors.background.luminance() >= 0.5f) p.chip else p.tint), contentAlignment = Alignment.Center) { icon() }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -267,7 +267,7 @@ internal fun HomeNavRow(art: String, title: String, subtitle: String, onClick: (
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(p.chip), contentAlignment = Alignment.Center) { ItundaArt(art, ItundaArtSet.Proto, 27.dp) }
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(p.chip), contentAlignment = Alignment.Center) { ItundaArt(art, ItundaArtSet.Proto, 27.dp, fit = true) }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             HText(title, p.text, 17, FontWeight.SemiBold, lh = 24, ls = -0.2f)
@@ -278,12 +278,12 @@ internal fun HomeNavRow(art: String, title: String, subtitle: String, onClick: (
     }
 }
 
-/** Activity row; the earned note sits inline after the amount, exactly as in the prototype. */
+/** Activity row: title + caption left, bare amount right with the earned note stacked under it. */
 @Composable
 internal fun HomeActivityRow(art: String, title: String, subtitle: String, amount: String, earned: String?) {
     val p = homePalette()
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(p.chip), contentAlignment = Alignment.Center) { ItundaArt(art, ItundaArtSet.Proto, 27.dp) }
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(p.chip), contentAlignment = Alignment.Center) { ItundaArt(art, ItundaArtSet.Proto, 27.dp, fit = true) }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             HText(title, p.text, 17, FontWeight.SemiBold, lh = 24, ls = -0.2f)
@@ -291,14 +291,11 @@ internal fun HomeActivityRow(art: String, title: String, subtitle: String, amoun
             HText(subtitle, p.pk, 14, FontWeight.Normal, lh = 21, ls = -0.2f)
         }
         Spacer(Modifier.width(16.dp))
-        Text(
-            buildAnnotatedString {
-                append(amount.substringBefore(" RWF"))
-                withStyle(SpanStyle(color = p.mu, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) { append(" RWF") }
-            },
-            color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 19.6.sp,
-        )
-        if (earned != null) { Spacer(Modifier.width(4.dp)); HText(earned, p.text, 13, FontWeight.Bold, lh = 18) }
+        // Prototype: bare amount (bold 17) with the earned note stacked beneath it, right-aligned.
+        Column(horizontalAlignment = Alignment.End) {
+            Text(amount.substringBefore(" RWF"), color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp, letterSpacing = (-0.2).sp)
+            if (earned != null) HText(earned, p.lk, 13, FontWeight.Medium, lh = 20)
+        }
     }
 }
 

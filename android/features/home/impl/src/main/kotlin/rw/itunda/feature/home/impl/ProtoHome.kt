@@ -99,14 +99,14 @@ if(inviteShown)item{Spacer(Modifier.height(12.dp));HomeInviteBanner(onInvite){in
 item{Spacer(Modifier.height(if(inviteShown)0.dp else 12.dp));HomeCard{HomeSpendingRow(state.spentThisMonth,state.monthName,onOpenSpending);ProtoWeekChart(state.week,state.today)
 state.bill?.let{b->Spacer(Modifier.height(6.dp));HomeRow({ItundaArt("bill",ItundaArtSet.Proto,20.7.dp)},b.title,"Due ${b.due} · ${homeRwf(b.amount)} RWF","Pay",onPayBill);Spacer(Modifier.height(8.dp))}}}
 item{Spacer(Modifier.height(12.dp));HomeCard{HomeRow({ItundaArt("star-solid",ItundaArtSet.Solid,18.dp,tint=Color(0xFFFFC83D))},"${homeRwf(state.earned)} RWF earned","Points and coupons","View",onOpenRewards)}}
-item{Spacer(Modifier.height(12.dp));HomeCard{Spacer(Modifier.height(12.dp));HomeSectionHeader("Pockets","See all",onSavings)
+item{Spacer(Modifier.height(12.dp));HomeCard{HomeSectionHeader("Pockets","See all",onSavings)
 HomePocketRow({ItundaArt("school",ItundaArtSet.Line,22.dp,tint=p.tintFg)},0.4f,"School fees","120,000 RWF",onSavings)
 HomePocketRow({ItundaArt("lock",ItundaArtSet.Proto,13.dp,modifier=Modifier.offset(x=(-6).dp,y=(-4.5).dp))},null,"Emergency fund","50,000 RWF",onSavings);Spacer(Modifier.height(8.dp))}}
-item{Spacer(Modifier.height(12.dp));HomeCard{Spacer(Modifier.height(12.dp));HomeSectionHeader("Around you",null){}
+item{Spacer(Modifier.height(12.dp));HomeCard{HomeSectionHeader("Around you",null){}
 HomeNavRow("market","Kigali Roast","Cafe · open till 20:00 · 3 min walk",onOpenShop)
 HomeNavRow("restaurant","Eats","Free delivery on your first order",onOpenShop)
 HomeNavRow("moto","Home","About 24 min by bus · leave now",onOpenTransit);Spacer(Modifier.height(8.dp))}}
-item{Spacer(Modifier.height(12.dp));HomeCard{Spacer(Modifier.height(12.dp));HomeSectionHeader("Recent activity","See all",onSeeAll)
+item{Spacer(Modifier.height(12.dp));HomeCard{HomeSectionHeader("Recent activity","See all",onSeeAll)
 HomeActivityRow("receive","Amina K.","Received · Yesterday","+25,000 RWF",null)
 HomeActivityRow("transit","Kigali Bus Services","Paid · Tuesday","\u2212300 RWF","+9 earned");Spacer(Modifier.height(8.dp))}}
 item{HomeSettingsButton(onOpenProfile)}
