@@ -386,7 +386,6 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
                                     .padding(horizontal = 14.dp, vertical = 14.dp),
                             ) { Text(if (locating) "…" else "Use my location", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                         }
-                        IdsTextField(value = dropoffAddress, onValueChange = { dropoffAddress = it }, label = "Dropoff address", modifier = Modifier.fillMaxWidth())
                         if (bookmarks.isNotEmpty()) {
                             Text("Saved places", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ids.colors.textSecondary)
                             Row(
