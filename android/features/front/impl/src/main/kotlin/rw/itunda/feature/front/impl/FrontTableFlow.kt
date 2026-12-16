@@ -61,7 +61,7 @@ fun FrontTableFlow(onExit: () -> Unit, initialStep: Int = 0, initialQty: Map<Str
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             when (step) {
-                0 -> { Spacer(Modifier.height(20.dp)); FrontMenuStep(qty) { id, n -> qty = qty + (id to n.coerceAtLeast(0)) } }
+                0 -> { Spacer(Modifier.height(33.dp)); FrontMenuStep(qty) { id, n -> qty = qty + (id to n.coerceAtLeast(0)) } }
                 1 -> FrontBill(subtotal, tipAmount, total, tip, split, { tip = it }, { split = it })
                 else -> FrontPayStep(share)
             }
@@ -87,13 +87,13 @@ private fun FrontBill(subtotal: Int, tipAmount: Int, total: Int, tip: Int, split
             Text(rwf(tipAmount), color = Ids.colors.textPrimary, fontSize = 16.sp)
         }
     }
-    Spacer(Modifier.height(32.dp))
+    Spacer(Modifier.height(44.dp))
     Text("Tip", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 28.dp))
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(23.dp))
     FrontSegments(listOf("No tip", "5%", "10%"), tip, onTip)
-    Spacer(Modifier.height(32.dp))
+    Spacer(Modifier.height(44.dp))
     Text("Split", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 28.dp))
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(23.dp))
     FrontSegments(listOf("Pay all", "÷ 2", "÷ 3", "÷ 4"), split, onSplit)
 }
 
