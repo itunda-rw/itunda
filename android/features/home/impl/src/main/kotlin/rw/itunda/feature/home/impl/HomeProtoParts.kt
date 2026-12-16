@@ -2,6 +2,7 @@ package rw.itunda.feature.home.impl
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.luminance
 import rw.itunda.core.designsystem.theme.Ids
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -55,10 +56,12 @@ internal fun HText(
 @Composable
 internal fun HomeTile(size: Dp, content: @Composable () -> Unit) {
     val p = homePalette()
+    val light = Ids.colors.background.luminance() >= 0.5f
     Box(
         Modifier.size(size).clip(RoundedCornerShape(14.dp)).drawBehind {
             val s = this.size.width
-            drawRect(Brush.linearGradient(listOf(p.tileA, p.tileB), Offset(.1f * s, -.07f * s), Offset(.9f * s, 1.07f * s)))
+            // Settled prototype tiles are flat grey in light mode (the lavender gradient is dark-mode only).
+            if (light) drawRect(p.chip) else drawRect(Brush.linearGradient(listOf(p.tileA, p.tileB), Offset(.1f * s, -.07f * s), Offset(.9f * s, 1.07f * s)))
         },
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -76,11 +79,12 @@ internal fun HomePill(label: String, onClick: () -> Unit) {
 @Composable
 internal fun HomeProtoHeader(hasUnread: Boolean, onBank: () -> Unit, onPay: () -> Unit, onBell: () -> Unit, bellLabel: String) {
     val p = homePalette()
+    val titleColor = if (Ids.colors.background.luminance() < 0.5f) p.bankTitle else Color(0xFF7C8594)
     Row(Modifier.fillMaxWidth().height(78.dp).padding(start = 24.dp, end = 16.dp, top = 24.dp), verticalAlignment = Alignment.Top) {
         Row(Modifier.height(44.dp).offset(y = 2.dp).clickable(onClick = onBank), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(rw.itunda.core.designsystem.R.drawable.itunda_mark), null, Modifier.size(24.dp), tint = p.logo)
+            Icon(painterResource(rw.itunda.core.designsystem.R.drawable.itunda_mark), null, Modifier.size(24.dp), tint = titleColor)
             Spacer(Modifier.width(2.dp))
-            HText("Bank", p.bankTitle, 24, FontWeight.ExtraBold, lh = 28, ls = -0.3f)
+            HText("itunda bank", titleColor, 24, FontWeight.ExtraBold, lh = 28, ls = -0.3f)
             ItundaArt("chev", ItundaArtSet.Line, 16.dp, tint = p.tt)
         }
         Spacer(Modifier.weight(1f))
@@ -165,7 +169,7 @@ internal fun HomeInviteBanner(onInvite: () -> Unit, onDismiss: () -> Unit) {
     val p = homePalette()
     // 88dp item = 70dp card + the 18dp gap below it, so the overhanging "×" stays inside this item's hit bounds.
     Box(Modifier.fillMaxWidth().height(88.dp).zIndex(1f)) {
-    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 18.dp).clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface))
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 7.dp).height(62.dp).clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface))
     Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 14.dp, bottom = 8.dp).clickable(onClick = onInvite), verticalAlignment = Alignment.CenterVertically) {
         HomeTile(48.dp) { ItundaArt("gift", ItundaArtSet.Proto, 15.5.dp) }
         Spacer(Modifier.width(14.dp))
