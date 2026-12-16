@@ -28,7 +28,7 @@ import rw.itunda.core.designsystem.theme.Ids
 @Composable
 internal fun FrontStepHeader(step: Int, title: String, subtitle: String?, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.padding(top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = 19.dp, bottom = 9.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).pressScaleClickable(onClick = onBack), contentAlignment = Alignment.CenterStart) {
                 ItundaArt("back", ItundaArtSet.Line, 24.dp, tint = Ids.colors.textPrimary)
             }
