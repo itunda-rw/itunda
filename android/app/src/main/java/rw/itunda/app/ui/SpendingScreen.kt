@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import rw.itunda.core.designsystem.theme.Ids
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import rw.itunda.core.designsystem.components.IdsButton
@@ -69,52 +73,24 @@ fun SpendingScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(20.dp)) {
             BackTopBar(title = "Spending", onBack = onBack)
         }
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             val current = insight
             if (current == null) {
                 if (error == null) item { SkeletonBlock() }
             } else {
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Total spent, all time", style = MaterialTheme.typography.labelMedium)
-                            Text("${formatMoney(current.totalSpent)} RWF", style = MaterialTheme.typography.headlineMedium)
-                            Text(
-                                "Real, ledger-based -- what every account debit actually paid for.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
+                item { SpendingHero(current.totalSpent) }
                 if (current.categories.isEmpty()) {
                     item { EmptyState("No spending recorded yet — your breakdown will show up here once you use your account.") }
                 } else {
-                    item { Text("By category", style = MaterialTheme.typography.titleMedium) }
-                    val maxAmount = current.categories.maxOf { it.amount }.let { if (it > BigDecimal.ZERO) it else BigDecimal.ONE }
-                    items(current.categories, key = { it.name }) { category ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(category.name, style = MaterialTheme.typography.bodyLarge)
-                                    Text("${formatMoney(category.amount)} RWF", style = MaterialTheme.typography.bodyLarge)
-                                }
-                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
-                                val fraction = (category.amount.toDouble() / maxAmount.toDouble()).coerceIn(0.0, 1.0)
-                                androidx.compose.foundation.layout.Box(
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                ) {
-                                    androidx.compose.foundation.layout.Box(
-                                        modifier = Modifier.fillMaxWidth(fraction.toFloat()).fillMaxHeight()
-                                            .clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary),
-                                    )
-                                }
-                            }
-                        }
+                    item { SpendingShareBar(current.categories) }
+                    item { Text("By category", color = Ids.colors.textPrimary, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp)) }
+                    val total = current.categories.sumOf { it.amount.toDouble() }.takeIf { it > 0 } ?: 1.0
+                    itemsIndexed(current.categories, key = { _, c -> c.name }) { i, category ->
+                        SpendingCategoryRow(i, category, Math.round(category.amount.toDouble() / total * 100).toInt())
                     }
                 }
-                item { BudgetsSection(categories = current.categories) }
+                item { androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp)); BudgetsSection(categories = current.categories) }
             }
         }
     }
