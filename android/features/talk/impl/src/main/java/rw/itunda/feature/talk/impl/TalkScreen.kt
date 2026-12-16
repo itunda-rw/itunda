@@ -305,10 +305,9 @@ fun TalkTab(
         }
         Column(Modifier.padding(horizontal = Ids.layout.screenHorizontal)) {
         if (view == TalkView.DIRECT) { Spacer(Modifier.height(4.dp)); ProtoSearchField(chatQuery, { chatQuery = it }); Spacer(Modifier.height(20.dp)) }
-        // One chip row (prototype): All / Unread / Calls filter the direct list, Groups / Friends switch view.
+        // One chip row (prototype): All / Market / Jobs / Homes / Neighbours / Unread filter the direct list.
         ProtoChips(
-            TalkDirectFilter.entries.filter { it != TalkDirectFilter.CALLS }.map { (TalkView.DIRECT to it) to (if (it == TalkDirectFilter.UNREAD) "Unread · ${conversations.orEmpty().count { c -> c.unreadCount > 0 }}" else it.label) } +
-                listOf((TalkView.GROUPS to TalkDirectFilter.ALL) to "Groups", (TalkView.FRIENDS to TalkDirectFilter.ALL) to "Friends"),
+            TalkDirectFilter.entries.filter { it != TalkDirectFilter.CALLS }.map { (TalkView.DIRECT to it) to (if (it == TalkDirectFilter.UNREAD) "Unread · ${conversations.orEmpty().count { c -> c.unreadCount > 0 }}" else it.label) },
             view to (if (view == TalkView.DIRECT) directFilter else TalkDirectFilter.ALL),
             { (v, f) -> view = v; directFilter = f },
             hasDot = { (_, f) -> f.source != null && conversations.orEmpty().any { c -> c.source == f.source && c.unreadCount > 0 } },
