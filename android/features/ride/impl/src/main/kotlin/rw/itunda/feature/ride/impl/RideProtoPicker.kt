@@ -12,7 +12,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,9 +53,13 @@ private val options = listOf(
 fun RideProtoPicker(pickup: String, dropoff: String, onPlace: (name: String, lat: Double, lng: Double) -> Unit) {
     var option by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Ids.colors.surfaceSoft).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ids.colors.surfaceSoft).padding(horizontal = 20.dp, vertical = 18.dp)) {
             RouteRow(Ids.colors.success, pickup.ifBlank { "KG 11 Ave, Kimironko" })
-            Box(Modifier.padding(start = 5.dp).size(1.dp, 14.dp).background(Ids.colors.divider))
+            Box(
+            Modifier.padding(start = 5.dp).size(2.dp, 20.dp).drawBehind {
+                drawLine(Color(0xFFB0B8C1), Offset(1f, 0f), Offset(1f, size.height), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 5f)))
+            },
+        )
             RouteRow(Ids.colors.danger, dropoff.ifBlank { "Where to?" })
         }
         Spacer(Modifier.height(24.dp))
@@ -70,11 +79,11 @@ fun RideProtoPicker(pickup: String, dropoff: String, onPlace: (name: String, lat
         Spacer(Modifier.height(12.dp))
         options.forEachIndexed { i, o ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (i == option) Ids.colors.surfaceSoft else Ids.colors.background)
-                    .pressScaleClickable { option = i }.padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (i == option) Ids.colors.brand.copy(alpha = 0.14f) else Ids.colors.background)
+                    .pressScaleClickable { option = i }.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(if (i == option) Ids.colors.surface else Ids.colors.surfaceSoft), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Ids.colors.surfaceSoft), contentAlignment = Alignment.Center) {
                     Text(o.emoji, fontSize = 24.sp)
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -90,7 +99,7 @@ fun RideProtoPicker(pickup: String, dropoff: String, onPlace: (name: String, lat
 @Composable
 private fun RouteRow(dot: androidx.compose.ui.graphics.Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-        Text(label, color = Ids.colors.textPrimary, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp))
+        Box(Modifier.size(12.dp).border(2.dp, dot, CircleShape))
+        Text(label, color = Ids.colors.textPrimary, fontSize = 16.sp, modifier = Modifier.padding(start = 20.dp))
     }
 }
