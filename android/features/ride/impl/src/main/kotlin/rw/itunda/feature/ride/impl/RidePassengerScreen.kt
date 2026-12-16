@@ -68,6 +68,7 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
     var pickupLng by remember { mutableStateOf<Double?>(null) }
     var locating by remember { mutableStateOf(false) }
     var dropoffAddress by remember { mutableStateOf("") }
+    var vehicle by remember { mutableStateOf("Moto") }
     var dropoffLat by remember { mutableStateOf("") }
     var dropoffLng by remember { mutableStateOf("") }
     // Real Uber/Kakao T-style saved-places quick-select (2026-08-23) -- itunda
@@ -377,7 +378,7 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
                 // Real fix (flat-design sweep): dropped the Card wrapper -- the
                 // screen's own main content when no ride is active.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RideProtoPicker(pickupAddress, dropoffAddress) { n, la, ln -> dropoffAddress = n; dropoffLat = la.toString(); dropoffLng = ln.toString() }
+                        RideProtoPicker(pickupAddress, dropoffAddress, onOption = { vehicle = it }) { n, la, ln -> dropoffAddress = n; dropoffLat = la.toString(); dropoffLng = ln.toString() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             IdsTextField(value = pickupAddress, onValueChange = { pickupAddress = it }, label = "Pickup", modifier = Modifier.weight(1f))
                             Box(
@@ -443,7 +444,7 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
                                 .pressScaleClickable(enabled = !requesting && pickupLat != null && dropoffAddress.isNotBlank()) { requestRide() }
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text(if (requesting) "Requesting…" else if (scheduleHours.toDoubleOrNull() != null) "Schedule ride" else "Request ride", color = Color.White, fontWeight = FontWeight.Bold) }
+                        ) { Text(if (requesting) "Requesting…" else if (scheduleHours.toDoubleOrNull() != null) "Schedule ride" else "Request ${vehicle.lowercase()}", color = Color.White, fontWeight = FontWeight.Bold) }
                 }
             }
         }

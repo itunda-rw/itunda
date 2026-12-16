@@ -50,8 +50,9 @@ private val options = listOf(
 
 /** Prototype ride request top: route card, "Where to?" chips and Moto/Car options. The real fields stay below. */
 @Composable
-fun RideProtoPicker(pickup: String, dropoff: String, onPlace: (name: String, lat: Double, lng: Double) -> Unit) {
+fun RideProtoPicker(pickup: String, dropoff: String, onOption: (String) -> Unit = {}, onPlace: (name: String, lat: Double, lng: Double) -> Unit) {
     var option by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(option) { onOption(options[option].name) }
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ids.colors.surfaceSoft).padding(horizontal = 20.dp, vertical = 18.dp)) {
             RouteRow(Ids.colors.success, pickup.ifBlank { "KG 11 Ave, Kimironko" })
