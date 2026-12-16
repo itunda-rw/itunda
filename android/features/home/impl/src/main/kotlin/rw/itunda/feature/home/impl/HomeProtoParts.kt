@@ -54,9 +54,9 @@ internal fun HText(
 ) = Text(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, lineHeight = (lh ?: (size * 14 / 10)).sp, letterSpacing = ls.sp)
 
 @Composable
-internal fun HomeTile(size: Dp, content: @Composable () -> Unit) {
+internal fun HomeTile(size: Dp, accent: Boolean = false, content: @Composable () -> Unit) {
     val p = homePalette()
-    val light = Ids.colors.background.luminance() >= 0.5f
+    val light = Ids.colors.background.luminance() >= 0.5f && !accent
     Box(
         Modifier.size(size).clip(RoundedCornerShape(14.dp)).drawBehind {
             val s = this.size.width
@@ -110,7 +110,7 @@ private fun HomeAmountLine(amount: String, lh: Int = 24) {
 private fun HeroRow(glyph: @Composable () -> Unit, amount: Double, label: String, extra: String?, action: String, onOpen: () -> Unit, onAction: () -> Unit) {
     val p = homePalette()
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        HomeTile(36.dp, glyph)
+        HomeTile(36.dp, content = glyph)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             HomeAmountLine(homeRwf(amount))
@@ -169,9 +169,9 @@ internal fun HomeInviteBanner(onInvite: () -> Unit, onDismiss: () -> Unit) {
     val p = homePalette()
     // 88dp item = 70dp card + the 18dp gap below it, so the overhanging "×" stays inside this item's hit bounds.
     Box(Modifier.fillMaxWidth().height(88.dp).zIndex(1f)) {
-    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 7.dp).height(62.dp).clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface))
-    Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 14.dp, bottom = 8.dp).clickable(onClick = onInvite), verticalAlignment = Alignment.CenterVertically) {
-        HomeTile(48.dp) { ItundaArt("gift", ItundaArtSet.Proto, 15.5.dp) }
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp).height(62.dp).clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface))
+    Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 7.dp, bottom = 8.dp).clickable(onClick = onInvite), verticalAlignment = Alignment.CenterVertically) {
+        HomeTile(48.dp, accent = true) { ItundaArt("gift", ItundaArtSet.Proto, 15.5.dp) }
         Spacer(Modifier.width(14.dp))
         Text(
             buildAnnotatedString { append("Invite friends, get "); withStyle(SpanStyle(color = p.lk)) { append("10,000 RWF") } },
@@ -179,7 +179,7 @@ internal fun HomeInviteBanner(onInvite: () -> Unit, onDismiss: () -> Unit) {
         )
     }
     // The prototype's dismiss "×" (button.bx, re-measured 2026-11-23) is a 44dp target at x=328,y=363 -- inline with the banner row.
-    Box(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 18.dp).size(44.dp).clickable(onClick = onDismiss).semantics { contentDescription = "Dismiss" }, contentAlignment = Alignment.Center) {
+    Box(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 18.dp).size(44.dp).clickable(onClick = onDismiss).semantics { contentDescription = "Dismiss" }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(12.dp)) {
             val st = 2.dp.toPx()
             drawLine(p.tt, Offset(0f, 0f), Offset(size.width, size.height), st, StrokeCap.Round)
@@ -211,7 +211,7 @@ internal fun HomeSpendingRow(amount: Double, month: String, onClick: () -> Unit)
 internal fun HomeRow(glyph: @Composable () -> Unit, title: String, subtitle: String, action: String, onAction: () -> Unit) {
     val p = homePalette()
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        HomeTile(36.dp, glyph)
+        HomeTile(36.dp, content = glyph)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             HText(title, p.text, 17, FontWeight.SemiBold, lh = 26, ls = -0.2f)
