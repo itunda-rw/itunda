@@ -189,7 +189,7 @@ internal fun HomeInviteBanner(onInvite: () -> Unit, onDismiss: () -> Unit) {
 @Composable
 internal fun HomeSpendingRow(amount: Double, month: String, onClick: () -> Unit) {
     val p = homePalette()
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 40.dp, end = 40.dp, top = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             HomeAmountLine(homeRwf(amount), 32)
             Text("Spent in $month", color = p.mu, fontSize = 14.sp, lineHeight = 21.sp)
@@ -206,7 +206,7 @@ internal fun HomeSpendingRow(amount: Double, month: String, onClick: () -> Unit)
 @Composable
 internal fun HomeRow(glyph: @Composable () -> Unit, title: String, subtitle: String, action: String, onAction: () -> Unit) {
     val p = homePalette()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         HomeTile(36.dp, glyph)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -221,7 +221,7 @@ internal fun HomeRow(glyph: @Composable () -> Unit, title: String, subtitle: Str
 @Composable
 internal fun HomeSectionHeader(title: String, action: String?, onAction: () -> Unit) {
     val p = homePalette()
-    Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 32.dp, bottom = if (action != null) 7.dp else 4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = if (action != null) 7.dp else 4.dp)) {
         Text(title, Modifier.weight(1f).alignByBaseline(), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp, letterSpacing = (-0.4).sp)
         if (action != null) Text(action, Modifier.clickable(onClick = onAction).alignByBaseline(), color = p.pk, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 24.sp)
     }
@@ -231,7 +231,7 @@ internal fun HomeSectionHeader(title: String, action: String?, onAction: () -> U
 @Composable
 internal fun HomePocketRow(icon: @Composable () -> Unit, progress: Float?, name: String, amount: String, onTopUp: () -> Unit) {
     val p = homePalette()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         // The goal ring sits just outside the 44dp circle (so the circle is clipped, the ring is not).
         Box(Modifier.size(44.dp).drawBehind {
             if (progress != null) {
@@ -260,7 +260,7 @@ internal fun HomePocketRow(icon: @Composable () -> Unit, progress: Float?, name:
 internal fun HomeNavRow(art: String, title: String, subtitle: String, onClick: (() -> Unit)? = null) {
     val p = homePalette()
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 40.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(p.chip), contentAlignment = Alignment.Center) { ItundaArt(art, ItundaArtSet.Proto, 27.dp) }
@@ -278,7 +278,7 @@ internal fun HomeNavRow(art: String, title: String, subtitle: String, onClick: (
 @Composable
 internal fun HomeActivityRow(art: String, title: String, subtitle: String, amount: String, earned: String?) {
     val p = homePalette()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(p.chip), contentAlignment = Alignment.Center) { ItundaArt(art, ItundaArtSet.Proto, 27.dp) }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {

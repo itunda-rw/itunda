@@ -80,7 +80,7 @@ internal fun ProtoWeekChart(days: List<DaySpend>, today: LocalDate = LocalDate.n
 
     fun indexAt(x: Float) = ((x / widthPx) * days.size).toInt().coerceIn(0, days.lastIndex)
 
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 36.dp).padding(top = 10.dp, bottom = 2.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 2.dp)) {
         Row(Modifier.fillMaxWidth().height(29.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.Top) {
             Text(
                 "${String.format(Locale.US, "%,.0f", day.amount)} RWF",
