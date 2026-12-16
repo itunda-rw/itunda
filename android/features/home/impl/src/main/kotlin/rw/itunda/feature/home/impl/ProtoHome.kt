@@ -92,7 +92,7 @@ var inviteShown by androidx.compose.runtime.saveable.rememberSaveable{androidx.c
 val bellLabel=when(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language){"rw"->"Amamenyesha";"fr"->"Notifications";else->"Notifications"}
 // Every vertical gap below is the prototype's measured card spacing: cards sit 12dp apart.
 androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily=rw.itunda.core.designsystem.theme.PretendardFontFamily,lineHeightStyle=androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,androidx.compose.ui.text.style.LineHeightStyle.Trim.None),platformStyle=androidx.compose.ui.text.PlatformTextStyle(includeFontPadding=false))){
-LazyColumn(Modifier.fillMaxSize().background(if(Ids.colors.background.luminance()<0.5f)Ids.colors.background else Ids.colors.surfaceSoft),contentPadding=androidx.compose.foundation.layout.PaddingValues(bottom=96.dp)){
+LazyColumn(Modifier.fillMaxSize().background(homePageColor()),contentPadding=androidx.compose.foundation.layout.PaddingValues(bottom=96.dp)){
 item{HomeProtoHeader(hasUnread,onOpenBank,onOpenPay,onOpenNotifications,bellLabel)}
 item{Spacer(Modifier.height(12.dp));HomeAccountsCard(state.bankBalance,state.payBalance,state.interestDays,onOpenBank,onOpenPay,onSend,onAdd,onBills,onCard,onSavings,onSeeAll)}
 if(inviteShown)item{Spacer(Modifier.height(12.dp));HomeInviteBanner(onInvite){inviteShown=false}}

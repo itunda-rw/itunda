@@ -131,7 +131,7 @@ internal fun HomeAccountsCard(
 ) {
     val p = homePalette()
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface).drawBehind {
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(homeCardColor()).drawBehind {
             val w = size.width
             scale(1f, 0.55f, pivot = Offset(w, 0f)) {
                 drawRect(Brush.radialGradient(listOf(p.glow, p.glow.copy(alpha = 0.55f), Color.Transparent), Offset(w, 0f), 250.dp.toPx()), size = Size(w, size.height / 0.55f))
@@ -169,7 +169,7 @@ internal fun HomeInviteBanner(onInvite: () -> Unit, onDismiss: () -> Unit) {
     val p = homePalette()
     // 88dp item = 70dp card + the 18dp gap below it, so the overhanging "×" stays inside this item's hit bounds.
     Box(Modifier.fillMaxWidth().height(88.dp).zIndex(1f)) {
-    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp).height(62.dp).clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface))
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp).height(62.dp).clip(RoundedCornerShape(24.dp)).background(homeCardColor()))
     Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 7.dp, bottom = 8.dp).clickable(onClick = onInvite), verticalAlignment = Alignment.CenterVertically) {
         HomeTile(48.dp, accent = true) { ItundaArt("gift", ItundaArtSet.Proto, 15.5.dp) }
         Spacer(Modifier.width(14.dp))
@@ -325,5 +325,14 @@ internal fun HomeSettingsButton(onClick: () -> Unit) {
 /** A prototype section card: white (surface) rounded-24 block inset 16dp from the grey page. */
 @Composable
 internal fun HomeCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface), content = content)
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(homeCardColor()), content = content)
 }
+
+/** Prototype `--page` / card pair: light F2F4F6 page + white cards; dark 101013 page + 17171C cards. */
+@Composable
+internal fun homeCardColor(): androidx.compose.ui.graphics.Color =
+    if (Ids.colors.background.luminance() < 0.5f) Ids.colors.background else Ids.colors.surface
+
+@Composable
+internal fun homePageColor(): androidx.compose.ui.graphics.Color =
+    if (Ids.colors.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF101013) else Ids.colors.surfaceSoft
