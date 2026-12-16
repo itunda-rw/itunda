@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,38 +127,52 @@ private fun FrontPayStep(share: Int) {
 
 @Composable
 private fun FrontDone(paid: Int, onMore: () -> Unit, onDone: () -> Unit) {
-    var stars by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().background(Ids.colors.background).padding(horizontal = 28.dp)) {
-        Spacer(Modifier.height(72.dp))
-        Box(Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).background(Ids.colors.brand).padding(14.dp)) { ItundaArt("check", ItundaArtSet.Line, 28.dp, tint = Color.White) }
-        Spacer(Modifier.height(20.dp))
-        Text("${rwf(paid)} paid", color = Ids.colors.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+    var stars by rememberSaveable { mutableIntStateOf(5) }
+    Column(Modifier.fillMaxSize().background(Ids.colors.background).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(28.dp))
+        Box(Modifier.size(96.dp).clip(CircleShape).background(Ids.colors.brand), contentAlignment = Alignment.Center) {
+            ItundaArt("check", ItundaArtSet.Line, 44.dp, tint = Ids.colors.textPrimary)
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("${rwf(paid)} paid", color = Ids.colors.textPrimary, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(4.dp))
         Text("Paid with itunda Pay", color = Ids.colors.textTertiary, fontSize = 15.sp)
         Spacer(Modifier.height(24.dp))
-        FrontDoneRow("Your table", "Table 7")
-        FrontDoneRow("We will bring it to you.", "Order received")
-        FrontDoneRow("Receipt", "In my app")
-        Spacer(Modifier.height(24.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ids.colors.brand.copy(alpha = 0.14f)).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Your table", color = Ids.colors.textTertiary, fontSize = 14.sp)
+            Text("Table 7", color = Ids.colors.textPrimary, fontSize = 48.sp, lineHeight = 56.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+            Text("We will bring it to you.", color = Ids.colors.textPrimary, fontSize = 17.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0..2).forEach { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i == 0) Ids.colors.textBrand else Color.White.copy(alpha = 0.7f))) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Order received", color = Ids.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Ids.colors.surfaceSoft).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Receipt", color = Ids.colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text("In my app", color = Ids.colors.textTertiary, fontSize = 14.sp)
+            }
+            ItundaArt("chev", ItundaArtSet.Line, 18.dp, tint = Ids.colors.textTertiary)
+        }
+        Spacer(Modifier.height(22.dp))
         Text("How was it?", color = Ids.colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-        Row(Modifier.padding(top = 8.dp)) {
-            (1..5).forEach { n -> Text("★", color = if (n <= stars) Color(0xFFFFB800) else Ids.colors.surfaceSoft, fontSize = 36.sp, modifier = Modifier.pressScaleClickable { stars = n }.padding(end = 6.dp)) }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            (1..5).forEach { n -> Text("★", color = if (n <= stars) Color(0xFFFFB800) else Ids.colors.surfaceSoft, fontSize = 40.sp, modifier = Modifier.pressScaleClickable { stars = n }) }
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Ids.colors.surfaceSoft).pressScaleClickable(onClick = onMore), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Ids.colors.brand).pressScaleClickable(onClick = onMore), contentAlignment = Alignment.Center) {
                 Text("Order more", color = Ids.colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Ids.colors.brand).pressScaleClickable(onClick = onDone), contentAlignment = Alignment.Center) {
                 Text("Done", color = Ids.colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
         }
-    }
-}
-
-@Composable
-private fun FrontDoneRow(left: String, right: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(left, color = Ids.colors.textTertiary, fontSize = 15.sp)
-        Text(right, color = Ids.colors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
