@@ -57,7 +57,7 @@ fun FrontEntryPoint(onBack: () -> Unit) {
         return
     }
     Column(Modifier.fillMaxSize().background(Ids.colors.background).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 19.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).pressScaleClickable(onClick = onBack), contentAlignment = Alignment.CenterStart) {
                 ItundaArt("back", ItundaArtSet.Line, 24.dp, tint = Ids.colors.textPrimary)
             }
@@ -68,28 +68,28 @@ fun FrontEntryPoint(onBack: () -> Unit) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(
-                Modifier.width(294.dp).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF8F89FF), Color(0xFFC4C1FF)))).padding(20.dp),
+                Modifier.width(294.dp).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF8F89FF), Color(0xFFC4C1FF)))).padding(20.dp, 25.dp),
             ) {
                 Text("Lunch deal", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(6.dp))
                 Text("Pay with itunda and earn double points", color = Ids.colors.textPrimary, fontSize = 13.sp)
             }
-            Column(Modifier.width(294.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFE3BF)).padding(20.dp)) {
+            Column(Modifier.width(294.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFE3BF)).padding(20.dp, 25.dp)) {
                 Text("New on the menu", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(6.dp))
                 Text("Fresh juice, passion or mango", color = Ids.colors.textPrimary, fontSize = 13.sp)
             }
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(44.dp))
         Text("Choose how to order", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 28.dp))
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OrderModeCard(Modifier.weight(1f), "restaurant", "Eat here", "We bring it to your table", eatHere) { eatHere = true }
             OrderModeCard(Modifier.weight(1f), "bag", "Take away", "Pick up at the counter", !eatHere) { eatHere = false }
         }
         Spacer(Modifier.height(12.dp))
         Row(
-            Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ids.colors.surfaceSoft).pressScaleClickable { inTable = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ids.colors.surfaceSoft).pressScaleClickable { inTable = true }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ItundaArt("qr", ItundaArtSet.Line, 28.dp, tint = Ids.colors.textPrimary)
@@ -100,11 +100,11 @@ fun FrontEntryPoint(onBack: () -> Unit) {
             }
             ItundaArt("chev", ItundaArtSet.Line, 18.dp, tint = Ids.colors.textTertiary)
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(44.dp))
         Text(if (eatHere) "Eat here near you" else "Take away near you", color = Ids.colors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 28.dp))
         Spacer(Modifier.height(8.dp))
         frontPlaces.forEach { p ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Ids.colors.surfaceSoft), contentAlignment = Alignment.Center) {
                     ItundaArt(p.art, ItundaArtSet.Color, 30.dp)
                 }
