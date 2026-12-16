@@ -2,6 +2,7 @@ package rw.itunda.feature.home.impl
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import rw.itunda.core.designsystem.theme.Ids
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,7 +127,7 @@ internal fun HomeAccountsCard(
 ) {
     val p = homePalette()
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).drawBehind {
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface).drawBehind {
             val w = size.width
             scale(1f, 0.55f, pivot = Offset(w, 0f)) {
                 drawRect(Brush.radialGradient(listOf(p.glow, p.glow.copy(alpha = 0.55f), Color.Transparent), Offset(w, 0f), 250.dp.toPx()), size = Size(w, size.height / 0.55f))
@@ -164,7 +165,8 @@ internal fun HomeInviteBanner(onInvite: () -> Unit, onDismiss: () -> Unit) {
     val p = homePalette()
     // 88dp item = 70dp card + the 18dp gap below it, so the overhanging "×" stays inside this item's hit bounds.
     Box(Modifier.fillMaxWidth().height(88.dp).zIndex(1f)) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp).clickable(onClick = onInvite), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 18.dp).clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface))
+    Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 14.dp, bottom = 8.dp).clickable(onClick = onInvite), verticalAlignment = Alignment.CenterVertically) {
         HomeTile(48.dp) { ItundaArt("gift", ItundaArtSet.Proto, 15.5.dp) }
         Spacer(Modifier.width(14.dp))
         Text(
@@ -316,4 +318,11 @@ internal fun HomeSettingsButton(onClick: () -> Unit) {
             HText("Home settings", p.setFg, 16, FontWeight.Medium, lh = 22)
         }
     }
+}
+
+
+/** A prototype section card: white (surface) rounded-24 block inset 16dp from the grey page. */
+@Composable
+internal fun HomeCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ids.colors.surface), content = content)
 }
