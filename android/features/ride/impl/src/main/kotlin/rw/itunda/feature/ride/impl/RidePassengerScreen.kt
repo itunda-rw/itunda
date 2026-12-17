@@ -71,6 +71,13 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
     var vehicle by remember { mutableStateOf("Moto") }
     var dropoffLat by remember { mutableStateOf("") }
     var dropoffLng by remember { mutableStateOf("") }
+    var estimatedFare by remember { mutableStateOf<java.math.BigDecimal?>(null) }
+    LaunchedEffect(pickupLat, pickupLng, dropoffLat, dropoffLng) {
+        val pLat = pickupLat; val pLng = pickupLng; val dLat = dropoffLat.toDoubleOrNull(); val dLng = dropoffLng.toDoubleOrNull()
+        estimatedFare = if (pLat != null && pLng != null && dLat != null && dLng != null) {
+            try { rw.itunda.core.network.NetworkClient.rideEstimateApi.estimateFare(pLat, pLng, dLat, dLng).estimatedFare } catch (_: Exception) { null }
+        } else null
+    }
     // Real Uber/Kakao T-style saved-places quick-select (2026-08-23) -- itunda
     // already has a real, backend-synced "map bookmarks" feature (the Maps tab's own
     // star/save, folders/colors and all -- MapsService.addBookmark/getMyBookmarks),
@@ -444,7 +451,7 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
                                 .pressScaleClickable(enabled = !requesting && pickupLat != null && dropoffAddress.isNotBlank()) { requestRide() }
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text(if (requesting) "Requesting…" else if (scheduleHours.toDoubleOrNull() != null) "Schedule ride" else "Request ${vehicle.lowercase()}", color = Color.White, fontWeight = FontWeight.Bold) }
+                        ) { Text(if (requesting) "Requesting…" else if (scheduleHours.toDoubleOrNull() != null) "Schedule ride" else "Request ${vehicle.lowercase()}" + (estimatedFare?.let { " · ${java.text.NumberFormat.getIntegerInstance().format(it)} RWF" } ?: ""), color = Color.White, fontWeight = FontWeight.Bold) }
                 }
             }
         }

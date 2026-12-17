@@ -233,6 +233,7 @@ object NetworkClient {
     val hoodApi: HoodApi by lazy { retrofit.create(HoodApi::class.java) }
     val talkApi: TalkApi by lazy { retrofit.create(TalkApi::class.java) }
     val spendingApi: SpendingApi by lazy { retrofit.create(SpendingApi::class.java) }
+    val rideEstimateApi: RideEstimateApi by lazy { retrofit.create(RideEstimateApi::class.java) }
 
     // Real WebSocket live-transport (2026-07-18) -- see
     // rw.itunda.app.websocket.MessagingWebSocketHandler's own doc comment for the real
