@@ -60,7 +60,12 @@ fun SpendingScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     var insight by remember { mutableStateOf<SpendingInsightResponse?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var report by remember { mutableStateOf<rw.itunda.core.network.MonthlySpendingReportResponse?>(null) }
+    var thisMonth by remember { mutableStateOf(true) }
 
+    LaunchedEffect(Unit) {
+        report = try { NetworkClient.spendingApi.getMonthlySpendingReport() } catch (_: Exception) { null }
+    }
     LaunchedEffect(Unit) {
         try {
             insight = NetworkClient.apiService.getSpendingInsight()
@@ -79,15 +84,39 @@ fun SpendingScreen(onBack: () -> Unit) {
             if (current == null) {
                 if (error == null) item { SkeletonBlock() }
             } else {
-                item { SpendingHero(current.totalSpent) }
-                if (current.categories.isEmpty()) {
-                    item { EmptyState("No spending recorded yet — your breakdown will show up here once you use your account.") }
+                val rep = report
+                if (rep != null) {
+                    item { SpendingMonthToggle(thisMonth) { thisMonth = it } }
+                    val rows = rep.categories.map { c ->
+                        if (thisMonth) SpendingRowData(c.name, c.currentAmount, c.currentAmount.subtract(c.previousAmount))
+                        else SpendingRowData(c.name, c.previousAmount, null)
+                    }.filter { it.amount.signum() > 0 }.sortedByDescending { it.amount }
+                    val total = if (thisMonth) rep.currentTotal else rep.previousTotal
+                    val diff = rep.currentTotal.subtract(rep.previousTotal)
+                    val today = java.time.LocalDate.now()
+                    val days = if (thisMonth) today.dayOfMonth else today.minusMonths(1).lengthOfMonth()
+                    val change = if (thisMonth && rep.previousTotal.signum() > 0 && diff.signum() != 0) {
+                        "${if (diff.signum() > 0) "▲" else "▼"} ${formatMoney(diff.abs())} RWF" + (rep.percentChange?.let { " (${kotlin.math.abs(it)}%)" } ?: "") + " ${if (diff.signum() > 0) "more" else "less"} than last month"
+                    } else null
+                    item { SpendingHero(if (thisMonth) "Spent this month" else "Spent last month", total, change, diff.signum() > 0, if (total.signum() > 0) total.divide(BigDecimal(days), 0, java.math.RoundingMode.HALF_UP) else null) }
+                    if (rows.isEmpty()) {
+                        item { EmptyState("No spending recorded for this month.") }
+                    } else {
+                        item { SpendingShareBar(rows) }
+                        item { Text("By category", color = Ids.colors.textPrimary, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp)) }
+                        val sum = rows.sumOf { it.amount.toDouble() }.takeIf { it > 0 } ?: 1.0
+                        itemsIndexed(rows, key = { _, r -> r.name }) { i, r -> SpendingCategoryRow(i, r, Math.round(r.amount.toDouble() / sum * 100).toInt()) }
+                    }
                 } else {
-                    item { SpendingShareBar(current.categories) }
-                    item { Text("By category", color = Ids.colors.textPrimary, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp)) }
-                    val total = current.categories.sumOf { it.amount.toDouble() }.takeIf { it > 0 } ?: 1.0
-                    itemsIndexed(current.categories, key = { _, c -> c.name }) { i, category ->
-                        SpendingCategoryRow(i, category, Math.round(category.amount.toDouble() / total * 100).toInt())
+                    item { SpendingHero("Spent so far", current.totalSpent, null, false, null) }
+                    if (current.categories.isEmpty()) {
+                        item { EmptyState("No spending recorded yet — your breakdown will show up here once you use your account.") }
+                    } else {
+                        val rows = current.categories.map { SpendingRowData(it.name, it.amount, null) }
+                        item { SpendingShareBar(rows) }
+                        item { Text("By category", color = Ids.colors.textPrimary, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp)) }
+                        val sum = rows.sumOf { it.amount.toDouble() }.takeIf { it > 0 } ?: 1.0
+                        itemsIndexed(rows, key = { _, r -> r.name }) { i, r -> SpendingCategoryRow(i, r, Math.round(r.amount.toDouble() / sum * 100).toInt()) }
                     }
                 }
                 item { androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp)); BudgetsSection(categories = current.categories) }

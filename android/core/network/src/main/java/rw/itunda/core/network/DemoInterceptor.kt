@@ -79,6 +79,13 @@ internal class DemoInterceptor : Interceptor {
                 """{"success":true,"totalSpent":184300,"categories":[
                     {"name":"Food","amount":62400},{"name":"Transport","amount":38900},
                     {"name":"Shopping","amount":51200},{"name":"Bills","amount":31800}]}"""
+            path == "api/v1/account/spending/monthly-report" ->
+                """{"success":true,"currentTotal":312000,"previousTotal":303000,"percentChange":3,"categories":[
+                    {"name":"Food","currentAmount":128000,"previousAmount":141000,"percentChange":-9},
+                    {"name":"Shopping","currentAmount":61000,"previousAmount":48000,"percentChange":27},
+                    {"name":"Transport","currentAmount":54000,"previousAmount":52000,"percentChange":4},
+                    {"name":"Bills","currentAmount":43000,"previousAmount":43000,"percentChange":0},
+                    {"name":"Other","currentAmount":26000,"previousAmount":19000,"percentChange":37}]}"""
             path == "api/v1/account/transactions" || path.endsWith("/transactions") ->
                 """{"success":true,"transactions":${transactions()}}"""
             path == "api/v1/discover" ->
