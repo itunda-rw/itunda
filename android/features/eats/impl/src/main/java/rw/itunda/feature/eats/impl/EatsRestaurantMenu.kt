@@ -2,12 +2,13 @@ package rw.itunda.feature.eats.impl
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.horizontalScroll
 import java.util.Locale
 import rw.itunda.core.designsystem.components.pressScaleClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RestaurantMenu
@@ -32,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -44,7 +47,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import rw.itunda.core.designsystem.components.BackTopBar
+import kotlinx.coroutines.launch
 import rw.itunda.core.designsystem.components.EmptyState
 import rw.itunda.core.designsystem.components.StatusBadge
 import rw.itunda.core.designsystem.components.IdsTextField
@@ -61,32 +64,29 @@ import rw.itunda.core.network.ShoppingMerchantDto
 
 
 @Composable
-internal fun RestaurantMenuView(
+@OptIn(ExperimentalFoundationApi::class)
+fun RestaurantMenuView(
     restaurant: ShoppingMerchantDto,
     menu: List<MerchantProductDto>?,
     cart: SnapshotStateMap<String, EatsCartLine>,
     onBack: () -> Unit,
     onCheckout: () -> Unit,
+    isPickup: Boolean = false,
+    onModeChange: (EatsCheckoutMode) -> Unit = {},
+    onGroupOrder: () -> Unit = {},
+    onItemPreferences: (String) -> Unit = {},
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
-    // Real menu-options selection UI (2026-07-21, v1: required single-select only) --
-    // ports bank-mfe's own MenuView 1:1. Only one item's option panel is expanded at a
-    // time, matching this file's own established "inline-card-replaces-trigger"
-    // convention (no modal-overlay pattern exists anywhere in this app).
-    var expandedProductId by remember { mutableStateOf<String?>(null) }
-    // Real optional/multi-select menu option groups (itunda Eats redesign,
-    // 2026-08-28) -- the backend has always supported 4 real group combinations
-    // (required x multiSelect, see MenuOptionGroup.kt's own doc comment), but this
-    // UI only ever rendered required-single-select radios. groupId -> the real
-    // selected choiceIds for that group (0 or 1 for a single-select group, 0+ for
-    // multiSelect) -- eatsCartKey/eatsLineUnitPrice/eatsOptionsSummary already
-    // operate on a plain choiceIds list with no single-choice assumption, so this
-    // is a real UI-layer fix, not a pricing/cart-model change.
-    val pendingChoices = remember { mutableStateMapOf<String, List<String>>() }
+    var selectedTab by remember { mutableStateOf("Menu") }
+    var selectedItemForDetails by remember { mutableStateOf<MerchantProductDto?>(null) }
+    var menuSearch by remember { mutableStateOf("") }
+    var selectedMenuCategory by remember { mutableStateOf("Popular") }
+    val menuScrollState = rememberScrollState()
+    val menuScope = rememberCoroutineScope()
+    val sectionRequesters = remember { EATS_MENU_CATEGORIES.associateWith { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
     val cartCount = cart.values.sumOf { it.quantity }
-    // Real cart-bar subtotal + savings breakdown (2026-08-28) -- the fixed bottom
-    // bar previously only showed the item count. Purely a client-side sum over
-    // cart data already fetched -- no new backend call.
     val cartSubtotal = cart.values.filter { it.quantity > 0 }.sumOf { line ->
         val item = menu?.find { it.id == line.productId }
         if (item != null) eatsLineUnitPrice(item, line.choiceIds) * line.quantity else 0.0
@@ -97,194 +97,232 @@ internal fun RestaurantMenuView(
     }
 
     fun setSimpleQty(productId: String, qty: Int) {
-        val key = eatsCartKey(productId, emptyList())
-        cart[key] = EatsCartLine(productId, maxOf(0, qty))
+        val productLines = cart.entries.filter { it.value.productId == productId }
+        val currentQuantity = productLines.sumOf { it.value.quantity }
+        val difference = maxOf(0, qty) - currentQuantity
+        if (difference > 0) {
+            val key = eatsCartKey(productId, emptyList())
+            cart[key] = EatsCartLine(productId, (cart[key]?.quantity ?: 0) + difference)
+        } else if (difference < 0) {
+            var remaining = -difference
+            productLines.asReversed().forEach { entry ->
+                if (remaining > 0) {
+                    val removed = minOf(entry.value.quantity, remaining)
+                    val nextQuantity = entry.value.quantity - removed
+                    if (nextQuantity == 0) cart.remove(entry.key)
+                    else cart[entry.key] = entry.value.copy(quantity = nextQuantity)
+                    remaining -= removed
+                }
+            }
+        }
     }
 
-    fun toggleExpand(productId: String) {
-        pendingChoices.clear()
-        expandedProductId = if (expandedProductId == productId) null else productId
+    val p = eatsPrototypePalette()
+    val menuProducts = menu.orEmpty()
+    val visibleSections = if (menuSearch.isBlank()) {
+        eatsMenuSections(menuProducts)
+    } else {
+        val results = menuProducts.filter {
+            it.name.contains(menuSearch, ignoreCase = true) || it.description.orEmpty().contains(menuSearch, ignoreCase = true)
+        }
+        if (results.isEmpty()) emptyList() else listOf("Results" to results)
     }
 
-    fun addConfiguredToCart(item: MerchantProductDto) {
-        val groups = item.optionGroups
-        if (groups.any { it.required && pendingChoices[it.id].isNullOrEmpty() }) return
-        val choiceIds = groups.flatMap { pendingChoices[it.id] ?: emptyList() }
-        val key = eatsCartKey(item.id, choiceIds)
-        cart[key] = EatsCartLine(item.id, (cart[key]?.quantity ?: 0) + 1, choiceIds)
-        pendingChoices.clear()
-        expandedProductId = null
-    }
-
-    Column(modifier = Modifier.fillMaxSize().padding(vertical = Ids.layout.screenVertical)) {
-        BackTopBar(restaurant.businessName, onBack)
-        RestaurantRatingBadge(restaurant.merchantId)
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
-            if (menu == null) {
-                item { SkeletonBlock(height = 72.dp) }
-            } else if (menu.isEmpty()) {
-                item { EmptyState("This restaurant hasn't added menu items yet — check back soon.", icon = Icons.Outlined.RestaurantMenu) }
-            } else {
-                items(menu, key = { it.id }) { p ->
-                    val hasOptions = p.optionGroups.isNotEmpty()
-                    val simpleKey = eatsCartKey(p.id, emptyList())
-                    val simpleQty = if (hasOptions) 0 else (cart[simpleKey]?.quantity ?: 0)
-                    val isExpanded = expandedProductId == p.id
-                    val allGroupsChosen = p.optionGroups.all { !it.required || !pendingChoices[it.id].isNullOrEmpty() }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Ids.layout.cardCornerRadius)).background(Ids.colors.surface).padding(16.dp),
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            // Real Coupang Eats-style photo-forward menu card (2026-08-12,
-                            // direct user screenshot) -- the real reference shows every
-                            // menu item as a photo card with a real discount badge, not a
-                            // plain text row. Uses MerchantProductDto's own already-real
-                            // imageUrl/discountPercent/originalPrice fields (Shop's own
-                            // Deals rail already relies on the same fields), no new
-                            // backend data needed.
-                            Box {
-                                MenuItemThumb(p.imageUrl, size = 64.dp)
-                                val discountPercent = p.discountPercent
-                                if (discountPercent != null && discountPercent > 0) {
-                                    StatusBadge("$discountPercent%", tint = Ids.colors.danger, modifier = Modifier.align(Alignment.TopStart).padding(2.dp))
-                                } else if (p.isBestSeller) {
-                                    // Real "Best seller" badge (2026-08-28) -- a genuine,
-                                    // derived signal (real gross order count per product,
-                                    // see backend ShoppingController.bestSellerProductIds'
-                                    // own doc comment), not fabricated marketing copy.
-                                    StatusBadge("Best seller", tint = Ids.colors.brand, modifier = Modifier.align(Alignment.TopStart).padding(2.dp))
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(p.background)) {
+        Column(Modifier.fillMaxSize().padding(bottom = Ids.layout.screenVertical)) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(menuScrollState),
+            ) {
+                EatsRestaurantHero(
+                    name = restaurant.businessName,
+                    onBack = onBack,
+                    category = restaurant.category,
+                    photoUrl = restaurant.photoUrl,
+                    isFavorite = isFavorite,
+                    onToggleFavorite = onToggleFavorite,
+                )
+                EatsRestaurantSummaryDetails(restaurant, isPickup)
+                Row(
+                    Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EatsModeSwitch(
+                        isPickup,
+                        { pickup -> onModeChange(if (pickup) EatsCheckoutMode.PICKUP else EatsCheckoutMode.DELIVERY) },
+                        Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Group order",
+                        color = p.primary,
+                        fontSize = 16.sp,
+                        lineHeight = 22.4.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).pressScaleClickable(onClick = onGroupOrder),
+                    )
+                    Text("›", color = p.secondary, fontSize = 22.sp, modifier = Modifier.pressScaleClickable(onClick = onGroupOrder))
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf("Menu", "Info", "Reviews").forEach { tab ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.height(48.dp).pressScaleClickable { selectedTab = tab },
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
+                            Text(
+                                tab,
+                                color = if (selectedTab == tab) p.primary else p.secondary,
+                                fontSize = 16.sp,
+                                lineHeight = 22.4.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                            Box(
+                                Modifier.width(30.dp).height(2.dp)
+                                    .background(if (selectedTab == tab) p.primary else Color.Transparent, RoundedCornerShape(1.dp)),
+                            )
+                        }
+                    }
+                }
+                when (selectedTab) {
+                    "Info" -> {
+                        val prototype = restaurant.toEatsPrototypeRestaurant()
+                        val details = listOfNotNull(
+                            "Category" to (restaurant.category ?: "Restaurant"),
+                            restaurant.openingHours?.let { "Opening hours" to it },
+                            restaurant.phoneNumber?.let { "Phone" to it },
+                            "Distance" to String.format(Locale.US, "%.1f km", restaurant.distanceKm ?: prototype.distanceKm),
+                            "Minimum order" to String.format(Locale.US, "%,d RWF", restaurant.minOrderAmount?.toInt() ?: prototype.minOrderRwf),
+                        )
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text("About this restaurant", color = p.primary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(prototype.subtitle, color = p.secondary, fontSize = 14.sp, lineHeight = 19.6.sp)
+                            details.forEach { (label, value) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(label, color = p.secondary, fontSize = 12.sp, lineHeight = 16.8.sp)
+                                    Text(value, color = p.primary, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(p.name, color = Ids.colors.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(String.format(Locale.US, "%,.0f RWF", p.price), color = Ids.colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    val originalPrice = p.originalPrice
-                                    if (originalPrice != null && originalPrice > p.price) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            String.format(Locale.US, "%,.0f RWF", originalPrice),
-                                            color = Ids.colors.textTertiary,
-                                            fontSize = 11.sp,
-                                            textDecoration = TextDecoration.LineThrough,
+                        }
+                    }
+                    "Reviews" -> {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                            RestaurantRatingBadge(restaurant.merchantId, initiallyExpanded = true)
+                        }
+                    }
+                    else -> {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp)) {
+                            EatsMenuSearchField(menuSearch) { menuSearch = it }
+                        }
+                        if (menu != null && menu.isNotEmpty() && menuSearch.isBlank()) {
+                            EatsMenuCategoryRail(selectedMenuCategory) { category ->
+                                selectedMenuCategory = category
+                                menuScope.launch { sectionRequesters[category]?.bringIntoView() }
+                            }
+                        }
+                        when {
+                            menu == null -> SkeletonBlock(height = 72.dp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+                            menu.isEmpty() -> EmptyState("This restaurant hasn't added menu items yet — check back soon.", icon = Icons.Outlined.RestaurantMenu)
+                            visibleSections.isEmpty() -> EmptyState("No menu items match your search.", icon = Icons.Outlined.RestaurantMenu)
+                            else -> visibleSections.forEach { (category, products) ->
+                                val requester = sectionRequesters[category]
+                                Column(
+                                    Modifier.fillMaxWidth().then(
+                                        if (requester != null) Modifier.bringIntoViewRequester(requester) else Modifier,
+                                    ),
+                                ) {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(52.7.dp).padding(start = 24.dp),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        Text(category, color = p.primary, fontSize = 19.sp, lineHeight = 24.7.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
+                                    }
+                                    products.forEach { product ->
+                                        val itemQuantity = cart.values.filter { it.productId == product.id }.sumOf { it.quantity }
+                                        EatsMenuItemRow(
+                                            name = product.name,
+                                            description = product.description,
+                                            price = String.format(Locale.US, "%,.0f RWF", product.price),
+                                            originalPrice = product.originalPrice?.takeIf { it > product.price }?.let { String.format(Locale.US, "%,.0f RWF", it) },
+                                            imageUrl = product.imageUrl,
+                                            qty = itemQuantity,
+                                            optionsHint = null,
+                                            onOpenDetails = { selectedItemForDetails = product },
+                                            art = eatsMenuItemArt(product.name),
+                                            onAdd = { setSimpleQty(product.id, itemQuantity + 1) },
+                                            onMinus = { if (itemQuantity > 0) setSimpleQty(product.id, itemQuantity - 1) },
                                         )
                                     }
                                 }
-                                if (hasOptions) {
-                                    Text("Options required", color = Ids.colors.textSecondary, fontSize = 11.sp)
-                                }
-                            }
-                            if (hasOptions) {
-                                Box(
-                                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Ids.colors.surfaceSoft).pressScaleClickable { toggleExpand(p.id) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                                ) {
-                                    Text(if (isExpanded) "Close" else "Choose options", color = Ids.colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
-                            } else {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    QtyButton("-") { if (simpleQty > 0) setSimpleQty(p.id, simpleQty - 1) }
-                                    Text(simpleQty.toString(), modifier = Modifier.width(28.dp), textAlign = TextAlign.Center, color = Ids.colors.textPrimary, fontWeight = FontWeight.Bold)
-                                    QtyButton("+") { setSimpleQty(p.id, simpleQty + 1) }
-                                }
                             }
                         }
-                        if (hasOptions && isExpanded) {
-                            Column(modifier = Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                p.optionGroups.forEach { group ->
-                                    val selectedIds = pendingChoices[group.id] ?: emptyList()
-                                    // Real optional/multi-select labels (2026-08-28) -- honest
-                                    // about what this group actually requires, matching its own
-                                    // real required/multiSelect flags rather than always
-                                    // claiming "choose 1".
-                                    val groupHint = if (group.multiSelect) {
-                                        if (group.required) "choose at least 1" else "choose any (optional)"
-                                    } else {
-                                        if (group.required) "choose 1" else "choose 1 (optional)"
-                                    }
-                                    Column {
-                                        Row {
-                                            Text(group.name, color = Ids.colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("· $groupHint", color = Ids.colors.textTertiary, fontSize = 13.sp)
-                                        }
-                                        Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            group.choices.forEach { choice ->
-                                                val selected = choice.id in selectedIds
-                                                fun toggle() {
-                                                    pendingChoices[group.id] = if (group.multiSelect) {
-                                                        if (selected) selectedIds - choice.id else selectedIds + choice.id
-                                                    } else {
-                                                        // Single-select: re-tapping the current choice
-                                                        // clears it when the group is optional (a real
-                                                        // "none of these"), never for a required group.
-                                                        if (selected && !group.required) emptyList() else listOf(choice.id)
-                                                    }
-                                                }
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.fillMaxWidth().pressScaleClickable { toggle() },
-                                                ) {
-                                                    if (group.multiSelect) {
-                                                        androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = { toggle() })
-                                                    } else {
-                                                        androidx.compose.material3.RadioButton(selected = selected, onClick = { toggle() })
-                                                    }
-                                                    Text(
-                                                        choice.name + if (choice.priceDelta > 0) String.format(Locale.US, " (+%,.0f RWF)", choice.priceDelta) else "",
-                                                        color = Ids.colors.textPrimary, fontSize = 13.sp,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (allGroupsChosen) Ids.colors.brand else Ids.colors.textTertiary)
-                                        .pressScaleClickable(enabled = allGroupsChosen) { addConfiguredToCart(p) }
-                                        .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) { Text("Add to cart", color = Color.White, fontWeight = FontWeight.Bold) }
+                        cart.values.filter { it.quantity > 0 }.lastOrNull()?.let { lastLine ->
+                            EatsFrequentlyOrderedWith(productId = lastLine.productId) { item ->
+                                val currentQuantity = cart.values.filter { it.productId == item.id }.sumOf { it.quantity }
+                                setSimpleQty(item.id, currentQuantity + 1)
                             }
                         }
                     }
                 }
             }
-        }
-        // Real "frequently ordered together" cross-sell (itunda Eats redesign,
-        // 2026-08-28) -- keyed off the most recently added cart line. See
-        // EatsFrequentlyOrderedWith's own doc comment.
-        cart.values.filter { it.quantity > 0 }.lastOrNull()?.let { lastLine ->
-            EatsFrequentlyOrderedWith(productId = lastLine.productId) { item ->
-                setSimpleQty(item.id, (cart[eatsCartKey(item.id, emptyList())]?.quantity ?: 0) + 1)
-            }
-        }
-        if (cartCount > 0) {
-            Box(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ids.colors.brand).pressScaleClickable(onClick = onCheckout).padding(horizontal = 20.dp, vertical = 16.dp),
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Checkout ($cartCount item${if (cartCount == 1) "" else "s"})", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                    // Real computed subtotal + savings (2026-08-28) -- see
-                    // cartSubtotal's own doc comment just above.
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        if (cartOriginalSubtotal > cartSubtotal) {
-                            Text(
-                                String.format(Locale.US, "%,.0f RWF", cartOriginalSubtotal), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp,
-                                textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, modifier = Modifier.padding(end = 6.dp),
-                            )
+            if (cartCount > 0) {
+                Box(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)
+                        .clip(RoundedCornerShape(16.dp)).background(p.brandFill)
+                        .pressScaleClickable(onClick = onCheckout).padding(horizontal = 20.dp, vertical = 16.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = p.brandOn, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Checkout ($cartCount item${if (cartCount == 1) "" else "s"})", color = p.brandOn, fontWeight = FontWeight.Bold)
                         }
-                        Text(String.format(Locale.US, "%,.0f RWF", cartSubtotal), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            if (cartOriginalSubtotal > cartSubtotal) {
+                                Text(
+                                    String.format(Locale.US, "%,.0f RWF", cartOriginalSubtotal),
+                                    color = p.brandOn.copy(alpha = 0.7f),
+                                    fontSize = 12.sp,
+                                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                )
+                            }
+                            Text(String.format(Locale.US, "%,.0f RWF", cartSubtotal), color = p.brandOn, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
                     }
                 }
             }
+        }
+        selectedItemForDetails?.let { item ->
+            EatsMenuItemSheet(
+                name = item.name,
+                description = item.description,
+                price = item.price,
+                optionGroups = item.eatsOptionGroups(),
+                art = eatsMenuItemArt(item.name),
+                onDismiss = { selectedItemForDetails = null },
+                onAdd = { quantity, choiceIds, preferences ->
+                    val normalizedChoiceIds = choiceIds.sorted()
+                    val key = eatsCartKey(item.id, normalizedChoiceIds)
+                    cart[key] = EatsCartLine(item.id, (cart[key]?.quantity ?: 0) + quantity, normalizedChoiceIds)
+                    if (preferences.isNotEmpty()) {
+                        onItemPreferences(item.name + ": " + preferences.joinToString(", "))
+                    }
+                    selectedItemForDetails = null
+                },
+            )
         }
     }
 }

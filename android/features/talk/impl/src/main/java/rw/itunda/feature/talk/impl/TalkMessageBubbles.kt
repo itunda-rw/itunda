@@ -60,13 +60,13 @@ import java.io.IOException
 internal val QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢")
 
 @Composable
-internal fun MessageReactionsRow(reactions: List<ReactionGroupDto>, currentUserId: String?, isMine: Boolean, onToggle: (String) -> Unit) {
+internal fun MessageReactionsRow(reactions: List<ReactionGroupDto>?, currentUserId: String?, isMine: Boolean, onToggle: (String) -> Unit) {
     var pickerOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
     ) {
-        reactions.filter { it.userIds.isNotEmpty() }.forEach { r ->
+        reactions.orEmpty().filter { it.userIds.isNotEmpty() }.forEach { r ->
             val mine = currentUserId != null && r.userIds.contains(currentUserId)
             Row(
                 verticalAlignment = Alignment.CenterVertically,

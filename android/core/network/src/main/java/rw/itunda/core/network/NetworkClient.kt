@@ -204,7 +204,17 @@ object NetworkClient {
         }
     }
 
+    // Demo mode (see DemoInterceptor): set from the app's BuildConfig.DEMO_MODE before the
+    // first request. Checked per request so it can sit first in the chain without
+    // rebuilding the client.
+    @Volatile var demoMode: Boolean = false
+    // Deterministic v1038 two-order fixture used only by the Android screenshot suite.
+    @Volatile var demoEatsOrdersFixture: Boolean = false
+
+    private val demoInterceptor = DemoInterceptor()
+
     private val okHttpClient = OkHttpClient.Builder()
+        .addInterceptor { chain -> if (demoMode) demoInterceptor.intercept(chain) else chain.proceed(chain.request()) }
         .addInterceptor(diagnosticLoggingInterceptor)
         .addInterceptor(authInterceptor)
         .authenticator(refreshAuthenticator)
@@ -222,6 +232,8 @@ object NetworkClient {
     val authApi: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
     val hoodApi: HoodApi by lazy { retrofit.create(HoodApi::class.java) }
     val talkApi: TalkApi by lazy { retrofit.create(TalkApi::class.java) }
+    val spendingApi: SpendingApi by lazy { retrofit.create(SpendingApi::class.java) }
+    val rideEstimateApi: RideEstimateApi by lazy { retrofit.create(RideEstimateApi::class.java) }
 
     // Real WebSocket live-transport (2026-07-18) -- see
     // rw.itunda.app.websocket.MessagingWebSocketHandler's own doc comment for the real

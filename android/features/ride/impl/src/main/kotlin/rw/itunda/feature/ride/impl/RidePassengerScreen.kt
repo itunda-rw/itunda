@@ -68,8 +68,16 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
     var pickupLng by remember { mutableStateOf<Double?>(null) }
     var locating by remember { mutableStateOf(false) }
     var dropoffAddress by remember { mutableStateOf("") }
+    var vehicle by remember { mutableStateOf("Moto") }
     var dropoffLat by remember { mutableStateOf("") }
     var dropoffLng by remember { mutableStateOf("") }
+    var estimatedFare by remember { mutableStateOf<java.math.BigDecimal?>(null) }
+    LaunchedEffect(pickupLat, pickupLng, dropoffLat, dropoffLng) {
+        val pLat = pickupLat; val pLng = pickupLng; val dLat = dropoffLat.toDoubleOrNull(); val dLng = dropoffLng.toDoubleOrNull()
+        estimatedFare = if (pLat != null && pLng != null && dLat != null && dLng != null) {
+            try { rw.itunda.core.network.NetworkClient.rideEstimateApi.estimateFare(pLat, pLng, dLat, dLng).estimatedFare } catch (_: Exception) { null }
+        } else null
+    }
     // Real Uber/Kakao T-style saved-places quick-select (2026-08-23) -- itunda
     // already has a real, backend-synced "map bookmarks" feature (the Maps tab's own
     // star/save, folders/colors and all -- MapsService.addBookmark/getMyBookmarks),
@@ -377,7 +385,7 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
                 // Real fix (flat-design sweep): dropped the Card wrapper -- the
                 // screen's own main content when no ride is active.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Request a ride", color = Ids.colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        RideProtoPicker(pickupAddress, dropoffAddress, onOption = { vehicle = it }) { n, la, ln -> dropoffAddress = n; dropoffLat = la.toString(); dropoffLng = ln.toString() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             IdsTextField(value = pickupAddress, onValueChange = { pickupAddress = it }, label = "Pickup", modifier = Modifier.weight(1f))
                             Box(
@@ -385,11 +393,6 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
                                     .pressScaleClickable(enabled = !locating) { requestLocation() }
                                     .padding(horizontal = 14.dp, vertical = 14.dp),
                             ) { Text(if (locating) "…" else "Use my location", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                        }
-                        IdsTextField(value = dropoffAddress, onValueChange = { dropoffAddress = it }, label = "Dropoff address", modifier = Modifier.fillMaxWidth())
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            IdsTextField(value = dropoffLat, onValueChange = { dropoffLat = it }, label = "Dropoff latitude", modifier = Modifier.weight(1f))
-                            IdsTextField(value = dropoffLng, onValueChange = { dropoffLng = it }, label = "Dropoff longitude", modifier = Modifier.weight(1f))
                         }
                         if (bookmarks.isNotEmpty()) {
                             Text("Saved places", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ids.colors.textSecondary)
@@ -448,7 +451,7 @@ internal fun RidePassengerContent(onReportIssue: (String) -> Unit = {}) {
                                 .pressScaleClickable(enabled = !requesting && pickupLat != null && dropoffAddress.isNotBlank()) { requestRide() }
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text(if (requesting) "Requesting…" else if (scheduleHours.toDoubleOrNull() != null) "Schedule ride" else "Request ride", color = Color.White, fontWeight = FontWeight.Bold) }
+                        ) { Text(if (requesting) "Requesting…" else if (scheduleHours.toDoubleOrNull() != null) "Schedule ride" else "Request ${vehicle.lowercase()}" + (estimatedFare?.let { " · ${java.text.NumberFormat.getIntegerInstance().format(it)} RWF" } ?: ""), color = Color.White, fontWeight = FontWeight.Bold) }
                 }
             }
         }
