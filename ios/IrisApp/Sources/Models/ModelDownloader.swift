@@ -75,6 +75,7 @@ struct ModelDownloader: Sendable {
             (bytes, response) = try await URLSession.shared.bytes(for: request)
         }
         guard let finalHTTP = response as? HTTPURLResponse,
+              finalHTTP.url?.host?.lowercased() == model.sourceHost.lowercased(),
               finalHTTP.statusCode == (offset > 0 ? 206 : 200) else {
             throw ModelDownloadError.invalidResponse
         }
