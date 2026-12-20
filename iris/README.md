@@ -18,7 +18,7 @@ The first standalone application targets are registered:
 - Android: `:irisapp`, application ID `rw.itunda.iris`, minimum Android API 26.
 - iOS: `IrisApp`, bundle ID `rw.itunda.iris`.
 
-Both currently contain a minimal welcome screen and reuse the existing Itunda design system. The local inference engine, memory store, model manager, voice pipeline and tool execution layer are not implemented yet.
+Both currently contain a minimal welcome screen and reuse the existing Itunda design system. The native local-inference contracts and explicit unavailable implementations are now present on both platforms. A real inference runtime/model, memory store, model manager, voice pipeline and validated tool execution layer are not implemented yet. See [AI-RUNTIME.md](AI-RUNTIME.md).
 
 ## Planned Iris-owned subsystems
 
