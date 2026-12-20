@@ -38,5 +38,5 @@ For a real iPhone performance test, integrate this package into a temporary iOS 
 
 - These are integration spikes, not production Iris adapters.
 - No model binary is committed. Place a compatible `.litertlm` file in app-private storage and pass its path/URL.
-- Dependency resolution, compilation and device execution still need to be verified in CI and on physical devices. No build success is claimed.
+- A dedicated GitHub Actions workflow now compiles both isolated spikes on changes to this folder. The first workflow run has not yet reported a result. Physical-device execution and performance still require real Android and iPhone hardware; no build or device success is claimed.
 - The production app's provider-neutral `LocalInferenceEngine` contract remains unchanged.
