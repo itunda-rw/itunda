@@ -38,6 +38,9 @@ class LocalConversationStore(context: Context) {
         }
     }
 
+    @Synchronized fun append(message: StoredConversationMessage): List<StoredConversationMessage> =
+        (load() + message).also { replace(it) }
+
     @Synchronized fun replace(messages: List<StoredConversationMessage>) {
         val array = JSONArray()
         messages.forEach { m -> array.put(JSONObject().put("id", m.id).put("role", m.role).put("content", m.content).put("createdAt", m.createdAtEpochMillis)) }
