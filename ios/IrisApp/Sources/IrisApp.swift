@@ -6,6 +6,7 @@ private struct ChatLine: Identifiable {
     let fromUser: Bool
 }
 
+@main
 struct IrisApp: App {
     var body: some Scene {
         WindowGroup {
