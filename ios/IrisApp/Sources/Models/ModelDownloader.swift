@@ -104,7 +104,7 @@ struct ModelDownloader: Sendable {
         }
         if offset > 0 {
             guard let range = finalHTTP.value(forHTTPHeaderField: "Content-Range"),
-                  Self.validContentRange(range, offset: offset, total: model.sizeBytes) else {
+                  isValidModelContentRange(range, offset: offset, total: model.sizeBytes) else {
                 throw ModelDownloadError.invalidResponse
             }
         }
@@ -145,13 +145,15 @@ struct ModelDownloader: Sendable {
         return installed
     }
 
-    private static func validContentRange(_ value: String, offset: Int64, total: Int64) -> Bool {
-        let fields = value.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: " ")
-        guard fields.count == 2, fields[0] == "bytes" else { return false }
-        let rangeAndTotal = fields[1].components(separatedBy: "/")
-        guard rangeAndTotal.count == 2, let declaredTotal = Int64(rangeAndTotal[1]) else { return false }
-        let bounds = rangeAndTotal[0].components(separatedBy: "-")
-        guard bounds.count == 2, let start = Int64(bounds[0]), let end = Int64(bounds[1]) else { return false }
-        return start == offset && end == total - 1 && declaredTotal == total
-    }
 }
+
+func isValidModelContentRange(_ value: String, offset: Int64, total: Int64) -> Bool {
+    guard offset >= 0, total > 0, offset < total else { return false }
+    let fields = value.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: " ")
+    guard fields.count == 2, fields[0] == "bytes" else { return false }
+    let rangeAndTotal = fields[1].components(separatedBy: "/")
+    guard rangeAndTotal.count == 2, let declaredTotal = Int64(rangeAndTotal[1]) else { return false }
+    let bounds = rangeAndTotal[0].components(separatedBy: "-")
+    guard bounds.count == 2, let start = Int64(bounds[0]), let end = Int64(bounds[1]) else { return false }
+    return start == offset && end == total - 1 && declaredTotal == total
+}}
