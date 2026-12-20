@@ -331,6 +331,34 @@ final class LocalConversationStoreTests: XCTestCase {
         XCTAssertEqual(Set(restored.map(\.id)), Set(messages.map(\.id)))
     }
 
+
+    func testFailedAtomicWritePreservesPreviousEncryptedHistory() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            deleteKey(keyTag)
+        }
+        let originalStore = try LocalConversationStore(applicationSupportDirectory: directory, keyTag: keyTag)
+        let original = StoredConversationMessage(role: "user", content: "Original", createdAt: Date(timeIntervalSince1970: 100))
+        try await originalStore.replace([original])
+        let file = directory.appendingPathComponent("Iris/Private/conversations.enc")
+        let before = try Data(contentsOf: file)
+
+        let failingStore = try LocalConversationStore(
+            applicationSupportDirectory: directory,
+            keyTag: keyTag,
+            fileWriter: { _, _ in throw CocoaError(.fileWriteUnknown) }
+        )
+        do {
+            try await failingStore.replace([StoredConversationMessage(role: "user", content: "Replacement")])
+            XCTFail("A failed atomic write must be surfaced.")
+        } catch { }
+
+        XCTAssertEqual(try Data(contentsOf: file), before)
+        XCTAssertEqual(try await originalStore.load(), [original])
+    }
+
     private func deleteKey(_ tag: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
