@@ -384,13 +384,17 @@ final class LocalSemanticMemoryStoreTests: XCTestCase {
         let preference = SavedMemory(category: "preference", content: "Prefers concise answers", createdAt: Date(timeIntervalSince1970: 110), updatedAt: Date(timeIntervalSince1970: 110))
 
         _ = try await store.save(profile)
-        XCTAssertEqual(try await store.save(preference).count, 2)
+        let afterPreference = try await store.save(preference)
+        XCTAssertEqual(afterPreference.count, 2)
         let edited = SavedMemory(id: profile.id, category: profile.category, content: "Lives in Suwon", createdAt: profile.createdAt, updatedAt: Date(timeIntervalSince1970: 120))
         let afterEdit = try await store.save(edited)
         XCTAssertEqual(afterEdit.count, 2)
-        XCTAssertEqual(try await store.list().first(where: { $0.id == profile.id })?.content, "Lives in Suwon")
-        XCTAssertEqual(try await store.delete(profile.id), [preference])
-        XCTAssertEqual(try await store.list(), [preference])
+        let listed = try await store.list()
+        XCTAssertEqual(listed.first(where: { $0.id == profile.id })?.content, "Lives in Suwon")
+        let afterDelete = try await store.delete(profile.id)
+        XCTAssertEqual(afterDelete, [preference])
+        let finalList = try await store.list()
+        XCTAssertEqual(finalList, [preference])
     }
 
     func testRejectsUnsupportedCategoryAndInvalidContent() {
