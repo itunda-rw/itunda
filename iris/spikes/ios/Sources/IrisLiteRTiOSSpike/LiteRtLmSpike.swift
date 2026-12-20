@@ -1,7 +1,63 @@
 import Foundation
 import LiteRTLM
 
-/// Isolated iOS spike. The caller supplies a local model URL.
+public enum SpikeMessageRole: String, Sendable {
+    case system
+    case user
+    case assistant
+    case tool
+}
+
+public struct SpikeConversationMessage: Sendable {
+    public let role: SpikeMessageRole
+    public let content: String
+
+    public init(role: SpikeMessageRole, content: String) {
+        self.role = role
+        self.content = content
+    }
+}
+
+public struct SpikeGenerationOptions: Sendable {
+    public let temperature: Float
+    public let topP: Float
+    public let maxOutputTokens: Int
+
+    public init(temperature: Float = 0.7, topP: Float = 0.9, maxOutputTokens: Int = 512) {
+        self.temperature = temperature
+        self.topP = topP
+        self.maxOutputTokens = maxOutputTokens
+    }
+}
+
+public struct SpikeGenerationRequest: Sendable {
+    public let messages: [SpikeConversationMessage]
+    public let options: SpikeGenerationOptions
+
+    public init(messages: [SpikeConversationMessage], options: SpikeGenerationOptions = .init()) {
+        self.messages = messages
+        self.options = options
+    }
+}
+
+public enum LiteRtLmSpikeError: LocalizedError {
+    case modelFileMissing
+    case invalidRequest(String)
+    case modelRequestedTools
+
+    public var errorDescription: String? {
+        switch self {
+        case .modelFileMissing:
+            return "The local model file does not exist."
+        case .invalidRequest(let reason):
+            return reason
+        case .modelRequestedTools:
+            return "The model proposed a tool call. Iris policy must validate and confirm it before any execution."
+        }
+    }
+}
+
+/// Isolated iOS spike. The caller supplies a verified model URL in app-private storage.
 public actor LiteRtLmSpike {
     private var engine: Engine?
     private var conversation: Conversation?
@@ -11,37 +67,103 @@ public actor LiteRtLmSpike {
     public func load(modelURL: URL) async throws {
         guard modelURL.isFileURL,
               FileManager.default.fileExists(atPath: modelURL.path) else {
-            throw CocoaError(.fileNoSuchFile)
+            throw LiteRtLmSpikeError.modelFileMissing
         }
 
         let config = try EngineConfig(modelPath: modelURL.path, backend: .cpu())
         let nextEngine = Engine(engineConfig: config)
         try await nextEngine.initialize()
-
-        let nextConversation = try await nextEngine.createConversation(
-            with: ConversationConfig(
-                tools: [],
-                automaticToolCalling: false
-            )
-        )
         engine = nextEngine
-        conversation = nextConversation
+        conversation = nil
     }
 
     public func streamReply(
-        to prompt: String,
-        onText: @Sendable @escaping (String) -> Void
+        _ request: SpikeGenerationRequest,
+        onText: @Sendable @escaping (String) -> Void,
+        onToolCalls: @Sendable @escaping ([ToolCall]) -> Void = { _ in }
     ) async throws {
-        guard let conversation else { throw CocoaError(.notReady) }
-        for try await chunk in conversation.sendMessageStream(
-            Message(prompt),
-            maxOutputTokens: 256
+        try Self.validate(request)
+        guard let engine else { throw CocoaError(.notReady) }
+
+        // The last user turn is sent exactly once below; all earlier turns seed history.
+        let history = request.messages.dropLast().map(Self.makeRuntimeMessage)
+        let sampler = try SamplerConfig(
+            topK: 40,
+            topP: request.options.topP,
+            temperature: request.options.temperature
+        )
+        let nextConversation = try await engine.createConversation(
+            with: ConversationConfig(
+                initialMessages: Array(history),
+                tools: [],
+                samplerConfig: sampler,
+                automaticToolCalling: false
+            )
+        )
+        conversation = nextConversation
+
+        let lastMessage = request.messages[request.messages.count - 1]
+        let userMessage = Message(lastMessage.content, role: .user)
+        for try await chunk in nextConversation.sendMessageStream(
+            userMessage,
+            maxOutputTokens: request.options.maxOutputTokens
         ) {
-            if !chunk.text.isEmpty { onText(chunk.text) }
+            if !chunk.toolCalls.isEmpty {
+                onToolCalls(chunk.toolCalls)
+                throw LiteRtLmSpikeError.modelRequestedTools
+            }
+            let text = chunk.toString
+            if !text.isEmpty { onText(text) }
         }
     }
 
     public func cancel() async throws {
         try await conversation?.cancel()
+    }
+
+    private static func makeRuntimeMessage(_ message: SpikeConversationMessage) -> Message {
+        let role: Role
+        switch message.role {
+        case .system: role = .system
+        case .user: role = .user
+        case .assistant: role = .model
+        case .tool: role = .tool
+        }
+        return Message(message.content, role: role)
+    }
+
+    private static func validate(_ request: SpikeGenerationRequest) throws {
+        guard !request.messages.isEmpty, request.messages.count <= 64 else {
+            throw LiteRtLmSpikeError.invalidRequest("A request must contain 1–64 messages.")
+        }
+        guard request.messages.last?.role == .user else {
+            throw LiteRtLmSpikeError.invalidRequest("The final message must be a user message.")
+        }
+        guard request.options.temperature.isFinite,
+              (0...2).contains(request.options.temperature) else {
+            throw LiteRtLmSpikeError.invalidRequest("Temperature must be finite and between 0 and 2.")
+        }
+        guard request.options.topP.isFinite,
+              (0...1).contains(request.options.topP) else {
+            throw LiteRtLmSpikeError.invalidRequest("Top-p must be finite and between 0 and 1.")
+        }
+        guard (1...2_048).contains(request.options.maxOutputTokens) else {
+            throw LiteRtLmSpikeError.invalidRequest("Output token limit must be between 1 and 2,048.")
+        }
+
+        var totalCharacters = 0
+        for message in request.messages {
+            let count = message.content.utf16.count
+            guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw LiteRtLmSpikeError.invalidRequest("Messages cannot be blank.")
+            }
+            guard count <= 16_000 else {
+                throw LiteRtLmSpikeError.invalidRequest("A message exceeds the 16,000 character limit.")
+            }
+            totalCharacters += count
+            guard totalCharacters <= 64_000 else {
+                throw LiteRtLmSpikeError.invalidRequest("The conversation exceeds the 64,000 character limit.")
+            }
+        }
     }
 }
