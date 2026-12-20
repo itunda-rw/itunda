@@ -356,7 +356,8 @@ final class LocalConversationStoreTests: XCTestCase {
         } catch { }
 
         XCTAssertEqual(try Data(contentsOf: file), before)
-        XCTAssertEqual(try await originalStore.load(), [original])
+        let restored = try await originalStore.load()
+        XCTAssertEqual(restored, [original])
     }
 
     private func deleteKey(_ tag: String) {
