@@ -15,16 +15,27 @@ Both native apps now have an encrypted conversation-history store, wired into th
 
 Platform references: [Android Keystore](https://developer.android.com/privacy-and-security/keystore), [Apple CryptoKit](https://developer.apple.com/documentation/cryptokit), [Apple Keychain key storage](https://developer.apple.com/documentation/security/storing-keys-in-the-keychain).
 
+## User-controlled semantic memory foundation
+
+Semantic memories are stored separately from raw conversation history in a second encrypted, app-private file.
+
+- Android uses a dedicated AES-256-GCM key in Android Keystore; iOS uses a dedicated AES-GCM key in Keychain with this-device-only accessibility.
+- Records have a stable ID, a constrained category (profile, preference, goal, relationship, or other), a short text value, and creation/update timestamps.
+- The store supports list, save/upsert (the edit path), delete-by-ID, and clear. The app must call save only after a user explicitly approves the exact memory.
+- Empty content, unsupported categories, and content longer than 500 characters are rejected. Reads fail closed if the encryption key is missing; they do not silently generate a replacement key.
+- The store has no model-driven extraction, background learning, embedding index, cloud sync, or UI integration yet. Conversation text is not automatically promoted into semantic memory.
+- Android and iOS tests cover save/edit/list/delete, validation, and missing-key preservation. Tests are committed but have not been executed.
+
 ## Limitations
 
-- This is encrypted conversation history, not semantic memory, embeddings, summarization or retrieval.
+- Semantic memory is now a separate encrypted storage foundation, but it is not yet integrated into the chat UI or retrieval pipeline. There are no embeddings, summarization or automatic extraction.
 - No app-level lock or biometric reauthentication policy is implemented.
 - Key rotation, migration, backup and recovery behavior need device tests and explicit design.
 - Fake-key Android tests and isolated-Keychain iOS tests cover encrypted round trips/appends, AES-GCM tamper rejection, and missing-key fail-closed behavior that preserves existing ciphertext. Both platforms have concurrent-append tests that issue 40 overlapping appends and assert that no message is lost.
 - Both platforms now inject the atomic file-writing boundary in tests. A simulated write/promotion failure verifies that the previous encrypted file remains byte-for-byte intact and can still be decrypted. Android also cleans up a partial temporary file when its writer fails. These tests are committed but have not been executed.
-- Key rotation and migration still need coverage.
+- Key rotation and migration still need coverage for both encrypted stores.
 - History is currently a single encrypted file; large histories will need pagination or a transactional encrypted database.
 
 ## Next
 
-Run the native tests on Android and iOS, then design the user-controlled memory layer separately from raw conversation history. Memory extraction should be explicit, reviewable and deletable, with no cloud sync.
+Run the native tests on Android and iOS, then add a review-and-manage screen for saved memories. Any future memory suggestions must show the exact proposed text and require user approval before saving.
