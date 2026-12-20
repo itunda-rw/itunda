@@ -62,12 +62,15 @@ public struct SpikeRuntimeStatus: Sendable {
 
 public enum LiteRtLmSpikeError: LocalizedError {
     case modelFileMissing
+    case runtimeUnavailable
     case invalidRequest(String)
 
     public var errorDescription: String? {
         switch self {
         case .modelFileMissing:
             return "The local model file does not exist."
+        case .runtimeUnavailable:
+            return "No local model is loaded."
         case .invalidRequest(let reason):
             return reason
         }
@@ -98,7 +101,7 @@ public actor LiteRtLmSpike {
         do {
             let config = try EngineConfig(modelPath: modelURL.path, backend: .cpu())
             let nextEngine = Engine(engineConfig: config)
-            try nextEngine.initialize()
+            try await nextEngine.initialize()
             engine = nextEngine
             loadedModelPath = modelURL.path
             runtimeStatus = SpikeRuntimeStatus(state: .ready, modelPath: modelURL.path, detail: nil)
@@ -123,7 +126,7 @@ public actor LiteRtLmSpike {
         onToolCalls: @Sendable @escaping ([SpikeToolCall]) -> Void = { _ in }
     ) async throws {
         try Self.validate(request)
-        guard let engine else { throw CocoaError(.notReady) }
+        guard let engine else { throw LiteRtLmSpikeError.runtimeUnavailable }
 
         // The last user turn is sent exactly once below; all earlier turns seed history.
         let history = request.messages.dropLast().map(Self.makeRuntimeMessage)
@@ -132,7 +135,7 @@ public actor LiteRtLmSpike {
             topP: request.options.topP,
             temperature: request.options.temperature
         )
-        let nextConversation = try engine.createConversation(
+        let nextConversation = try await engine.createConversation(
             with: ConversationConfig(
                 initialMessages: Array(history),
                 tools: [],
