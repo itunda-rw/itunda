@@ -7,7 +7,7 @@ import org.junit.Test
 class LocalMemoryContextBuilderTest {
     private fun memory(id: String, category: String, content: String, updated: Long = 100L) =
         SavedMemory(id = id, category = category, content = content,
-            createdAtEpochMillis = 50L, updatedAtEpochMillis = updated)
+            createdAtEpochMillis = 1L, updatedAtEpochMillis = updated)
 
     @Test fun returnsOnlyRelevantApprovedMemoriesInRankOrder() {
         val memories = listOf(
