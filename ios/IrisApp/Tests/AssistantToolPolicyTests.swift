@@ -550,3 +550,41 @@ final class GenerationRequestValidatorTests: XCTestCase {
         ))
     }
 }
+
+
+final class ModelContentRangeTests: XCTestCase {
+    func testAcceptsExactResumeRange() {
+        XCTAssertTrue(isValidModelContentRange("bytes 100-999/1000", offset: 100, total: 1000))
+    }
+
+    func testRejectsWrongStartEndOrTotal() {
+        let invalid = [
+            "bytes 99-999/1000",
+            "bytes 100-998/1000",
+            "bytes 100-999/1001",
+            "bytes 100-999/*"
+        ]
+        for value in invalid {
+            XCTAssertFalse(isValidModelContentRange(value, offset: 100, total: 1000), value)
+        }
+    }
+
+    func testRejectsMalformedAndOverflowingValues() {
+        let invalid = [
+            "100-999/1000",
+            "bytes 100-999/1000 extra",
+            "bytes -1-999/1000",
+            "bytes 100-999/9223372036854775808",
+            "bytes 100-999/1000, bytes 1000-1999/2000"
+        ]
+        for value in invalid {
+            XCTAssertFalse(isValidModelContentRange(value, offset: 100, total: 1000), value)
+        }
+    }
+
+    func testRejectsInvalidBounds() {
+        XCTAssertFalse(isValidModelContentRange("bytes 0-999/1000", offset: -1, total: 1000))
+        XCTAssertFalse(isValidModelContentRange("bytes 0-999/1000", offset: 1000, total: 1000))
+        XCTAssertFalse(isValidModelContentRange("bytes 0-0/0", offset: 0, total: 0))
+    }
+}
