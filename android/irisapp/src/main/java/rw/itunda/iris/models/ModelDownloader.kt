@@ -15,8 +15,10 @@ data class DownloadProgress(val receivedBytes: Long, val totalBytes: Long) {
 class ModelDownloader(private val storage: ModelStorage) {
     suspend fun downloadAndInstall(
         model: ModelDescriptor,
+        licenseAccepted: Boolean,
         onProgress: (DownloadProgress) -> Unit = {},
     ): InstalledModel = withContext(Dispatchers.IO) {
+        require(licenseAccepted) { "The model license must be reviewed and accepted before download." }
         require(model.sourceUrl.startsWith("https://")) { "Model source must use HTTPS." }
         val source = URL(model.sourceUrl)
         require(source.host.equals(model.sourceHost, ignoreCase = true)) { "Model source host is not approved." }
