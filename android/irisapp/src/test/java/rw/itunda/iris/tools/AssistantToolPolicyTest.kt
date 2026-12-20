@@ -3,6 +3,7 @@ package rw.itunda.iris.tools
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.UUID
 
 class AssistantToolPolicyTest {
     @Test fun rejectsUnknownTools() {
