@@ -44,6 +44,7 @@ import rw.itunda.iris.memory.StoredConversationMessage
 import rw.itunda.iris.models.EmptyModelCatalog
 import rw.itunda.iris.models.ModelStorage
 import rw.itunda.iris.tools.LocalReminderScheduler
+import rw.itunda.iris.tools.ReminderRecord
 import rw.itunda.iris.tools.PreparedReminder
 import java.util.UUID
 import java.time.Instant
@@ -76,13 +77,16 @@ private fun IrisChatScreen() {
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
     var showModels by remember { mutableStateOf(false) }
     var showReminderEditor by remember { mutableStateOf(false) }
+    var showReminderManager by remember { mutableStateOf(false) }
+    var reminderRecords by remember { mutableStateOf(emptyList<ReminderRecord>()) }
     var reminderTitle by remember { mutableStateOf("") }
     var reminderDateTime by remember { mutableLongStateOf(System.currentTimeMillis() + 5 * 60 * 1000L) }
     var pendingReminder by remember { mutableStateOf<PreparedReminder?>(null) }
     val reminderScheduler = remember { LocalReminderScheduler(context) }
+    fun refreshReminders() { reminderRecords = runCatching { reminderScheduler.reminders().sortedBy { it.dueAtEpochMillis } }.getOrDefault(emptyList()) }
     fun scheduleConfirmed(reminder: PreparedReminder) {
         runCatching { reminderScheduler.schedule(reminder, userConfirmed = true) }
-            .onSuccess { persistenceStatus = "Reminder scheduled on this device." }
+            .onSuccess { persistenceStatus = "Reminder scheduled on this device."; refreshReminders() }
             .onFailure { persistenceStatus = it.message ?: "Could not schedule reminder." }
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -117,6 +121,34 @@ private fun IrisChatScreen() {
         }.onFailure {
             persistenceStatus = "Could not open encrypted history. Sending is disabled to protect existing data."
         }
+    }
+
+    LaunchedEffect(reminderScheduler) { refreshReminders() }
+
+    if (showReminderManager) {
+        AlertDialog(
+            onDismissRequest = { showReminderManager = false },
+            title = { Text("Your reminders") },
+            text = {
+                if (reminderRecords.isEmpty()) Text("No upcoming reminders are saved on this device.")
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(reminderRecords, key = { it.id.toString() }) { record ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(record.title, style = MaterialTheme.typography.titleSmall)
+                                Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(record.dueAtEpochMillis)), style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = {
+                                    runCatching { reminderScheduler.cancel(record.id) }
+                                        .onSuccess { persistenceStatus = "Reminder cancelled."; refreshReminders() }
+                                        .onFailure { persistenceStatus = it.message ?: "Could not cancel reminder." }
+                                }) { Text("Cancel reminder") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showReminderManager = false }) { Text("Done") } },
+        )
     }
 
     if (showReminderEditor) {
@@ -227,6 +259,7 @@ private fun IrisChatScreen() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!showModels) {
+                    TextButton(onClick = { refreshReminders(); showReminderManager = true }) { Text("My reminders") }
                     TextButton(onClick = {
                         reminderTitle = ""
                         reminderDateTime = System.currentTimeMillis() + 5 * 60 * 1000L
