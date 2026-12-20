@@ -249,7 +249,7 @@ final class LocalReminderSchedulerTests: XCTestCase {
 final class LocalConversationStoreTests: XCTestCase {
     func testEncryptedHistoryRoundTripsAndAppends() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        let keyTag = "rw.itunda.iris.tests.\(UUID().uuidString)"
         defer {
             try? FileManager.default.removeItem(at: directory)
             deleteKey(keyTag)
@@ -269,7 +269,7 @@ final class LocalConversationStoreTests: XCTestCase {
 
     func testTamperedCiphertextIsRejected() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        let keyTag = "rw.itunda.iris.tests.\(UUID().uuidString)"
         defer {
             try? FileManager.default.removeItem(at: directory)
             deleteKey(keyTag)
@@ -289,7 +289,7 @@ final class LocalConversationStoreTests: XCTestCase {
 
     func testMissingKeyFailsClosedAndPreservesCiphertext() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        let keyTag = "rw.itunda.iris.tests.\(UUID().uuidString)"
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try LocalConversationStore(applicationSupportDirectory: directory, keyTag: keyTag)
         try await store.replace([StoredConversationMessage(role: "user", content: "Keep me")])
