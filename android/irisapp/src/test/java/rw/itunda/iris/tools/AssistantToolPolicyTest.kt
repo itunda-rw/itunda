@@ -103,6 +103,15 @@ class LocalReminderSchedulerTest {
         assertTrue(backend.saved.isEmpty())
     }
 
+    @Test fun doesNotInstallAlarmWhenInitialPersistenceFails() {
+        val backend = FakeReminderBackend().apply { failSave = true }
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            LocalReminderScheduler(backend, Unit).schedule(future, true)
+        }
+        assertTrue(backend.scheduled.isEmpty())
+        assertTrue(backend.saved.isEmpty())
+    }
+
     @Test fun rollsBackSavedRecordWhenAlarmInstallationFails() {
         val backend = FakeReminderBackend().apply { failScheduling = true }
         org.junit.Assert.assertThrows(IllegalStateException::class.java) {
@@ -138,6 +147,16 @@ class LocalReminderSchedulerTest {
         assertTrue(backend.saved.containsKey(newId))
         assertTrue(!backend.saved.containsKey(oldId))
         assertEquals(listOf(newId, oldId), backend.operationOrder)
+    }
+
+    @Test fun failedReplacementAlarmLeavesOldReminderAndAlarmIntact() {
+        val backend = FakeReminderBackend().apply { failScheduling = true }
+        val oldId = backend.addExisting()
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            LocalReminderScheduler(backend, Unit).reschedule(oldId, future, true)
+        }
+        assertTrue(backend.saved.containsKey(oldId))
+        assertTrue(backend.cancelled.isEmpty())
     }
 
     @Test fun failedReplacementPersistenceKeepsOldReminderAndCancelsNewAlarm() {
