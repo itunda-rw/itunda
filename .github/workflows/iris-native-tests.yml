@@ -49,8 +49,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: yarn
-          cache-dependency-path: packages/saronite/yarn.lock
+          package-manager-cache: false
       - name: Enable Corepack
         run: corepack enable
       - name: Install Saronite workspace dependencies
