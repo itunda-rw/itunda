@@ -34,7 +34,7 @@ jobs:
         run: gradle --no-daemon :spike:assembleDebug
 
   ios-spike:
-    name: iOS LiteRT-LM Swift package compile
+    name: iOS LiteRT-LM Swift package tests
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -44,4 +44,4 @@ jobs:
         working-directory: iris/spikes/ios
         run: |
           swift package resolve
-          swift build
+          swift test
