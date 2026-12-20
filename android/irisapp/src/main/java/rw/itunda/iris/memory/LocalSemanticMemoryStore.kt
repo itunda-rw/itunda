@@ -41,12 +41,12 @@ object SemanticMemoryRules {
 /** Separate encrypted file and key: only explicit user save/edit/delete actions call this store. */
 class LocalSemanticMemoryStore private constructor(
     private val file: File,
-    private val keyProvider: () -> SecretKey,
+    private val keyProvider: (Boolean) -> SecretKey,
     private val writer: AtomicConversationFileWriter,
 ) {
     constructor(context: Context) : this(
         File(context.filesDir, "private/semantic-memories.enc"),
-        { SemanticMemoryKeyProvider.get(createIfMissing = true) },
+        { createIfMissing -> SemanticMemoryKeyProvider.get(createIfMissing) },
         AtomicConversationFileWriter { target, bytes ->
             val temporary = File(target.parentFile, "${target.name}.tmp")
             try {
@@ -61,7 +61,7 @@ class LocalSemanticMemoryStore private constructor(
         },
     ) { file.parentFile?.mkdirs() }
 
-    internal constructor(file: File, keyProvider: () -> SecretKey, writer: AtomicConversationFileWriter, testOnly: Unit) :
+    internal constructor(file: File, keyProvider: (Boolean) -> SecretKey, writer: AtomicConversationFileWriter, testOnly: Unit) :
         this(file, keyProvider, writer)
 
     @Synchronized fun list(): List<SavedMemory> {
@@ -71,7 +71,7 @@ class LocalSemanticMemoryStore private constructor(
             "Encrypted semantic memory file is invalid."
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, bytes.copyOfRange(MAGIC.size, MAGIC.size + NONCE_SIZE)))
+        cipher.init(Cipher.DECRYPT_MODE, keyProvider(false), GCMParameterSpec(128, bytes.copyOfRange(MAGIC.size, MAGIC.size + NONCE_SIZE)))
         cipher.updateAAD(MAGIC)
         val plain = cipher.doFinal(bytes.copyOfRange(MAGIC.size + NONCE_SIZE, bytes.size))
         val array = JSONArray(String(plain, StandardCharsets.UTF_8))
@@ -118,7 +118,7 @@ class LocalSemanticMemoryStore private constructor(
                 .put("updatedAt", memory.updatedAtEpochMillis))
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
+        cipher.init(Cipher.ENCRYPT_MODE, keyProvider(true))
         cipher.updateAAD(MAGIC)
         val encrypted = cipher.doFinal(array.toString().toByteArray(StandardCharsets.UTF_8))
         val output = ByteBuffer.allocate(MAGIC.size + cipher.iv.size + encrypted.size)
