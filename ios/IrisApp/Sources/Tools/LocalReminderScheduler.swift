@@ -27,7 +27,7 @@ actor LocalReminderScheduler {
         let request = UNNotificationRequest(identifier: id.uuidString, content: content, trigger: trigger)
         try await center.add(request)
 
-        var saved = loadRecords()
+        var saved = try loadRecords()
         saved.append(ReminderRecord(id: id, title: reminder.title, dueAt: reminder.dueAt))
         do {
             try saveRecords(saved)
@@ -72,20 +72,21 @@ actor LocalReminderScheduler {
             throw error
         }
         center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
+        center.removeDeliveredNotifications(withIdentifiers: [id.uuidString])
         return replacementID
     }
 
     func cancel(_ id: UUID) async throws {
-        try saveRecords(loadRecords().filter { $0.id != id })
+        try saveRecords(try loadRecords().filter { $0.id != id })
         center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
+        center.removeDeliveredNotifications(withIdentifiers: [id.uuidString])
     }
 
-    func reminders() -> [ReminderRecord] { loadRecords() }
+    func reminders() throws -> [ReminderRecord] { try loadRecords() }
 
-    private func loadRecords() -> [ReminderRecord] {
-        guard let data = UserDefaults.standard.data(forKey: storageKey),
-              let records = try? JSONDecoder().decode([ReminderRecord].self, from: data) else { return [] }
-        return records
+    private func loadRecords() throws -> [ReminderRecord] {
+        guard let data = UserDefaults.standard.data(forKey: storageKey) else { return [] }
+        return try JSONDecoder().decode([ReminderRecord].self, from: data)
     }
 
     private func saveRecords(_ records: [ReminderRecord]) throws {
