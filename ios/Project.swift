@@ -436,6 +436,27 @@ allTargets.append(
     )
 )
 
+// Standalone Iris personal assistant (2026-12-21). A separate native iOS app
+// product in the shared Tuist project, independent of ItundaApp and its backend.
+// It intentionally starts with only the shared design system; local inference,
+// memory and device capabilities will be introduced behind Iris-owned interfaces.
+allTargets.append(
+    Target.target(
+        name: "IrisApp",
+        destinations: .iOS,
+        product: .app,
+        bundleId: "rw.itunda.iris",
+        infoPlist: .extendingDefault(with: [
+            "CFBundleDisplayName": "Iris",
+            "UILaunchScreen": [:],
+        ]),
+        sources: ["IrisApp/Sources/**"],
+        dependencies: [
+            .target(name: "CoreDesignSystem"),
+        ]
+    )
+)
+
 // Added 2026-07-11 to actually check accessibility focus order (docs/
 // ACCESSIBILITY.md's one remaining open item) against the app's real accessibility
 // tree via XCUITest -- the same underlying tree VoiceOver reads -- rather than
