@@ -7,8 +7,9 @@ These are isolated native proof-of-concept projects. They are intentionally outs
 - Independent Gradle build under this folder.
 - Kotlin Gradle Plugin 2.3.0 and Android Gradle Plugin 8.13.2, isolated from the repository's Kotlin 2.1.20 build.
 - Exact LiteRT-LM Android dependency: 0.21.0.
-- The spike accepts an already-installed local model path and streams response chunks.
-- No model download, network request, or tool is configured.
+- The spike accepts an already-installed local model path, maps system/user/assistant/tool history, applies bounded sampling options, and streams only non-empty text chunks.
+- Automatic tool execution is explicitly disabled. If a model proposes a tool call, the spike fails closed instead of executing or silently discarding it.
+- The spike is still not a production adapter: request validation, cancellation, runtime status, and app lifecycle integration remain to be completed.
 
 Run on a machine with Android SDK and a compatible JDK:
 
