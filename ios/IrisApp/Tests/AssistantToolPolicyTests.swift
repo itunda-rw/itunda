@@ -195,6 +195,23 @@ final class LocalReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(backend.removedDelivered, [id])
     }
 
+    func testCancelPersistenceFailureKeepsNotificationIntact() async {
+        let id = UUID()
+        let backend = FakeReminderNotificationBackend()
+        let store = FakeReminderRecordStore()
+        store.records = [ReminderRecord(id: id, title: "Old", dueAt: Date(timeIntervalSince1970: 4_000_000_000))]
+        store.failSave = true
+        let scheduler = LocalReminderScheduler(backend: backend, store: store)
+
+        do {
+            try await scheduler.cancel(id)
+            XCTFail("Expected persistence failure.")
+        } catch { }
+        XCTAssertEqual(store.records.map(\\.id), [id])
+        XCTAssertTrue(backend.removedPending.isEmpty)
+        XCTAssertTrue(backend.removedDelivered.isEmpty)
+    }
+
     private func futureReminder() -> PreparedReminder {
         PreparedReminder(title: "Call home", dueAt: Date(timeIntervalSinceNow: 86_400))
     }
