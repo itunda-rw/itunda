@@ -21,6 +21,7 @@ data class SavedMemory(
     val content: String,
     val createdAtEpochMillis: Long = System.currentTimeMillis(),
     val updatedAtEpochMillis: Long = createdAtEpochMillis,
+    val useForPersonalization: Boolean = true,
 )
 
 object SemanticMemoryRules {
@@ -84,6 +85,7 @@ class LocalSemanticMemoryStore private constructor(
                     content = item.getString("content"),
                     createdAtEpochMillis = item.getLong("createdAt"),
                     updatedAtEpochMillis = item.getLong("updatedAt"),
+                    useForPersonalization = item.optBoolean("useForPersonalization", true),
                 ).also(SemanticMemoryRules::validate))
             }
         }
@@ -115,7 +117,8 @@ class LocalSemanticMemoryStore private constructor(
                 .put("category", memory.category)
                 .put("content", memory.content)
                 .put("createdAt", memory.createdAtEpochMillis)
-                .put("updatedAt", memory.updatedAtEpochMillis))
+                .put("updatedAt", memory.updatedAtEpochMillis)
+                .put("useForPersonalization", memory.useForPersonalization))
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, keyProvider(true))
