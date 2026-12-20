@@ -82,11 +82,16 @@ private fun IrisChatScreen() {
     var reminderTitle by remember { mutableStateOf("") }
     var reminderDateTime by remember { mutableLongStateOf(System.currentTimeMillis() + 5 * 60 * 1000L) }
     var pendingReminder by remember { mutableStateOf<PreparedReminder?>(null) }
+    var editingReminderId by remember { mutableStateOf<UUID?>(null) }
     val reminderScheduler = remember { LocalReminderScheduler(context) }
     fun refreshReminders() { reminderRecords = runCatching { reminderScheduler.reminders().sortedBy { it.dueAtEpochMillis } }.getOrDefault(emptyList()) }
     fun scheduleConfirmed(reminder: PreparedReminder) {
-        runCatching { reminderScheduler.schedule(reminder, userConfirmed = true) }
-            .onSuccess { persistenceStatus = "Reminder scheduled on this device."; refreshReminders() }
+        runCatching {
+            val editingId = editingReminderId
+            if (editingId != null) reminderScheduler.reschedule(editingId, reminder, userConfirmed = true)
+            else reminderScheduler.schedule(reminder, userConfirmed = true)
+        }
+            .onSuccess { persistenceStatus = if (editingReminderId != null) "Reminder updated." else "Reminder scheduled on this device."; editingReminderId = null; refreshReminders() }
             .onFailure { persistenceStatus = it.message ?: "Could not schedule reminder." }
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -137,11 +142,20 @@ private fun IrisChatScreen() {
                             Column(Modifier.padding(12.dp)) {
                                 Text(record.title, style = MaterialTheme.typography.titleSmall)
                                 Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(record.dueAtEpochMillis)), style = MaterialTheme.typography.bodySmall)
-                                TextButton(onClick = {
+                                Row {
+                                    TextButton(onClick = {
+                                        editingReminderId = record.id
+                                        reminderTitle = record.title
+                                        reminderDateTime = record.dueAtEpochMillis
+                                        showReminderManager = false
+                                        showReminderEditor = true
+                                    }) { Text("Reschedule") }
+                                    TextButton(onClick = {
                                     runCatching { reminderScheduler.cancel(record.id) }
                                         .onSuccess { persistenceStatus = "Reminder cancelled."; refreshReminders() }
                                         .onFailure { persistenceStatus = it.message ?: "Could not cancel reminder." }
-                                }) { Text("Cancel reminder") }
+                                    }) { Text("Cancel reminder") }
+                                }
                             }
                         }
                     }
@@ -154,7 +168,7 @@ private fun IrisChatScreen() {
     if (showReminderEditor) {
         AlertDialog(
             onDismissRequest = { showReminderEditor = false },
-            title = { Text("New reminder") },
+            title = { Text(if (editingReminderId == null) "New reminder" else "Reschedule reminder") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -220,7 +234,7 @@ private fun IrisChatScreen() {
                     } else {
                         persistenceStatus = if (title.isEmpty()) "Enter a reminder title." else "Choose a future date and time."
                     }
-                }) { Text("Confirm & schedule") }
+                }) { Text(if (editingReminderId == null) "Confirm & schedule" else "Confirm new time") }
             },
             dismissButton = { TextButton(onClick = { showReminderEditor = false }) { Text("Cancel") } },
         )
@@ -261,6 +275,7 @@ private fun IrisChatScreen() {
                 if (!showModels) {
                     TextButton(onClick = { refreshReminders(); showReminderManager = true }) { Text("My reminders") }
                     TextButton(onClick = {
+                        editingReminderId = null
                         reminderTitle = ""
                         reminderDateTime = System.currentTimeMillis() + 5 * 60 * 1000L
                         showReminderEditor = true
