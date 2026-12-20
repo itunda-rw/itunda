@@ -24,10 +24,10 @@ enum GenerationRequestValidator {
             guard !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ValidationError.blankMessage
             }
-            guard message.content.count <= maxMessageCharacters else {
+            guard message.content.utf16.count <= maxMessageCharacters else {
                 throw ValidationError.messageTooLarge
             }
-            total += message.content.count
+            total += message.content.utf16.count
             guard total <= maxTotalCharacters else { throw ValidationError.conversationTooLarge }
         }
     }
