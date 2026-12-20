@@ -134,18 +134,20 @@ public actor LiteRtLmSpike {
         try await conversation?.cancel()
     }
 
-    private static func makeRuntimeMessage(_ message: SpikeConversationMessage) -> Message {
-        let role: Role
-        switch message.role {
-        case .system: role = .system
-        case .user: role = .user
-        case .assistant: role = .model
-        case .tool: role = .tool
+    static func runtimeRole(for role: SpikeMessageRole) -> Role {
+        switch role {
+        case .system: return .system
+        case .user: return .user
+        case .assistant: return .model
+        case .tool: return .tool
         }
-        return Message(message.content, role: role)
     }
 
-    private static func validate(_ request: SpikeGenerationRequest) throws {
+    static func makeRuntimeMessage(_ message: SpikeConversationMessage) -> Message {
+        Message(message.content, role: runtimeRole(for: message.role))
+    }
+
+    static func validate(_ request: SpikeGenerationRequest) throws {
         guard !request.messages.isEmpty, request.messages.count <= 64 else {
             throw LiteRtLmSpikeError.invalidRequest("A request must contain 1–64 messages.")
         }
