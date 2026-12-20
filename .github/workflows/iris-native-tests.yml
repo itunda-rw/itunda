@@ -1,0 +1,116 @@
+name: Iris native app tests
+
+on:
+  push:
+    branches: [iris-standalone]
+    paths:
+      - "android/irisapp/**"
+      - "android/core/designsystem/**"
+      - "android/settings.gradle.kts"
+      - "android/build.gradle.kts"
+      - "android/gradle/**"
+      - "ios/IrisApp/**"
+      - "ios/Core/DesignSystem/**"
+      - "ios/Project.swift"
+      - "ios/Podfile"
+      - "ios/Podfile.lock"
+      - "packages/saronite/**"
+      - ".github/workflows/iris-native-tests.yml"
+  pull_request:
+    paths:
+      - "android/irisapp/**"
+      - "android/core/designsystem/**"
+      - "android/settings.gradle.kts"
+      - "android/build.gradle.kts"
+      - "android/gradle/**"
+      - "ios/IrisApp/**"
+      - "ios/Core/DesignSystem/**"
+      - "ios/Project.swift"
+      - "ios/Podfile"
+      - "ios/Podfile.lock"
+      - "packages/saronite/**"
+      - ".github/workflows/iris-native-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iris-native-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android Iris unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: yarn
+          cache-dependency-path: packages/saronite/yarn.lock
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install Saronite workspace dependencies
+        working-directory: packages/saronite
+        run: yarn install --no-immutable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+      - name: Run Iris Android unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :irisapp:testDebugUnitTest
+
+  ios:
+    name: iOS Iris unit tests
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install Saronite dependencies
+        working-directory: packages/saronite
+        run: yarn install --no-immutable
+      - name: Install mise
+        run: |
+          curl https://mise.run | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Generate Saronite iOS Brick codegen
+        working-directory: packages/saronite/host-app
+        run: |
+          rm -rf ../../../ios/.brick
+          node ../node_modules/.bin/brick-codegen --platform ios --output-ios ../../../ios/.brick --projectRoot .
+      - name: Install pinned Tuist
+        run: |
+          mise install tuist@3.42.3
+          mise exec tuist@3.42.3 -- tuist version
+      - name: Generate Xcode project
+        working-directory: ios
+        run: mise exec tuist@3.42.3 -- tuist generate --no-open
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+      - name: Run Iris iOS unit tests
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Shutdown|Booted/ {print $2; exit}')"
+          if [ -z "$DEVICE_ID" ]; then
+            echo "No available iPhone Simulator found"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcodebuild -workspace Itunda.xcworkspace -scheme IrisApp -destination "id=$DEVICE_ID" -derivedDataPath .iris-ci-derived-data CODE_SIGNING_ALLOWED=NO test
