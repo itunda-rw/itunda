@@ -519,3 +519,34 @@ final class LocalMemoryGenerationRequestBuilderTests: XCTestCase {
         XCTAssertEqual(request.messages.map(\.content), conversation.map(\.content))
     }
 }
+
+
+final class GenerationRequestValidatorTests: XCTestCase {
+    func testAcceptsBoundedRequest() throws {
+        let request = GenerationRequest(messages: [ConversationMessage(role: .user, content: "Hello Iris")])
+        XCTAssertNoThrow(try GenerationRequestValidator.validate(request))
+    }
+
+    func testRejectsEmptyBlankAndOversizedRequests() {
+        XCTAssertThrowsError(try GenerationRequestValidator.validate(GenerationRequest(messages: [])))
+        XCTAssertThrowsError(try GenerationRequestValidator.validate(
+            GenerationRequest(messages: [ConversationMessage(role: .user, content: "  ")])
+        ))
+        XCTAssertThrowsError(try GenerationRequestValidator.validate(
+            GenerationRequest(messages: [ConversationMessage(role: .user, content: String(repeating: "x", count: 16_001))])
+        ))
+    }
+
+    func testRejectsUnsafeGenerationOptions() {
+        let message = [ConversationMessage(role: .user, content: "Hello")]
+        XCTAssertThrowsError(try GenerationRequestValidator.validate(
+            GenerationRequest(messages: message, options: GenerationOptions(temperature: .nan))
+        ))
+        XCTAssertThrowsError(try GenerationRequestValidator.validate(
+            GenerationRequest(messages: message, options: GenerationOptions(topP: 1.1))
+        ))
+        XCTAssertThrowsError(try GenerationRequestValidator.validate(
+            GenerationRequest(messages: message, options: GenerationOptions(maxOutputTokens: 2_049))
+        ))
+    }
+}
