@@ -23,83 +23,74 @@ import java.util.UUID
  * Schedules local reminders only after explicit confirmation. Confirmed reminders are
  * persisted before the alarm is installed so Android can restore them after reboot.
  */
-class LocalReminderScheduler(private val context: Context) {
+internal interface ReminderSchedulerBackend {
+    fun hasNotificationPermission(): Boolean
+    fun records(): List<ReminderRecord>
+    fun save(record: ReminderRecord): Boolean
+    fun replace(oldId: UUID, replacement: ReminderRecord): Boolean
+    fun remove(id: UUID): Boolean
+    fun schedule(record: ReminderRecord)
+    fun cancel(id: UUID)
+}
+
+class LocalReminderScheduler private constructor(
+    private val backend: ReminderSchedulerBackend,
+) {
+    constructor(context: Context) : this(AndroidReminderSchedulerBackend(context))
+
+    internal constructor(backend: ReminderSchedulerBackend, testOnly: Unit = Unit) : this(backend)
+
     fun schedule(reminder: PreparedReminder, userConfirmed: Boolean): UUID {
         val dueAt = ReminderScheduleRules.validate(reminder, userConfirmed, System.currentTimeMillis())
-        check(hasNotificationPermission()) { "Notification permission is not granted." }
-        val id = UUID.randomUUID()
-        val record = ReminderRecord(id, reminder.title, dueAt)
-        check(ReminderStore(context).put(record)) { "Could not persist the reminder." }
+        check(backend.hasNotificationPermission()) { "Notification permission is not granted." }
+        val record = ReminderRecord(UUID.randomUUID(), reminder.title, dueAt)
+        check(backend.save(record)) { "Could not persist the reminder." }
         try {
-            scheduleAlarm(context, record)
+            backend.schedule(record)
         } catch (error: Exception) {
-            ReminderStore(context).remove(id)
+            backend.remove(record.id)
             throw error
         }
-        return id
+        return record.id
     }
 
     fun reschedule(id: UUID, reminder: PreparedReminder, userConfirmed: Boolean): UUID {
         val dueAt = ReminderScheduleRules.validate(reminder, userConfirmed, System.currentTimeMillis())
-        check(hasNotificationPermission()) { "Notification permission is not granted." }
-
-        val store = ReminderStore(context)
-        val previous = store.all().firstOrNull { it.id == id }
+        check(backend.hasNotificationPermission()) { "Notification permission is not granted." }
+        val previous = backend.records().firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("The reminder no longer exists.")
         val replacement = ReminderRecord(UUID.randomUUID(), reminder.title, dueAt)
-
-        // Keep the previous alarm and record intact until the replacement alarm is installed.
-        scheduleAlarm(context, replacement)
-        if (!store.replace(id, replacement)) {
-            cancelAlarm(context, replacement.id)
+        backend.schedule(replacement)
+        if (!backend.replace(id, replacement)) {
+            backend.cancel(replacement.id)
             error("Could not update the saved reminder.")
         }
-        cancelAlarm(context, previous.id)
+        backend.cancel(previous.id)
         return replacement.id
     }
 
     fun cancel(id: UUID) {
-        val store = ReminderStore(context)
-        check(store.remove(id)) { "Could not remove the saved reminder." }
-        cancelAlarm(context, id)
+        check(backend.remove(id)) { "Could not remove the saved reminder." }
+        backend.cancel(id)
     }
 
-    fun reminders(): List<ReminderRecord> = ReminderStore(context).all()
+    fun reminders(): List<ReminderRecord> = backend.records()
+}
 
-    private fun hasNotificationPermission(): Boolean =
+private class AndroidReminderSchedulerBackend(private val context: Context) : ReminderSchedulerBackend {
+    override fun hasNotificationPermission(): Boolean =
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    companion object {
-        const val CHANNEL_ID = "iris_local_reminders"
-        const val EXTRA_ID = "iris.reminder.id"
-        const val EXTRA_TITLE = "iris.reminder.title"
-
-        internal fun scheduleAlarm(context: Context, record: ReminderRecord) {
-            val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
-                putExtra(EXTRA_ID, record.id.toString())
-                putExtra(EXTRA_TITLE, record.title)
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context, record.id.hashCode(), intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val alarmManager = context.getSystemService(AlarmManager::class.java)
-                ?: error("Alarm service is unavailable.")
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, record.dueAtEpochMillis, pendingIntent)
-        }
-
-        internal fun cancelAlarm(context: Context, id: UUID) {
-            val intent = Intent(context, ReminderAlarmReceiver::class.java)
-            val pendingIntent = PendingIntent.getBroadcast(
-                context, id.hashCode(), intent,
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-            ) ?: return
-            context.getSystemService(AlarmManager::class.java)?.cancel(pendingIntent)
-            pendingIntent.cancel()
-        }
-    }
+    override fun records(): List<ReminderRecord> = ReminderStore(context).all()
+    override fun save(record: ReminderRecord): Boolean = ReminderStore(context).put(record)
+    override fun replace(oldId: UUID, replacement: ReminderRecord): Boolean =
+        ReminderStore(context).replace(oldId, replacement)
+    override fun remove(id: UUID): Boolean = ReminderStore(context).remove(id)
+    override fun schedule(record: ReminderRecord) = LocalReminderScheduler.scheduleAlarm(context, record)
+    override fun cancel(id: UUID) = LocalReminderScheduler.cancelAlarm(context, id)
 }
+
 
 internal object ReminderScheduleRules {
     fun validate(reminder: PreparedReminder, userConfirmed: Boolean, nowMillis: Long): Long {
