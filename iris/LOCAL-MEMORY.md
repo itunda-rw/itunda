@@ -20,9 +20,11 @@ Platform references: [Android Keystore](https://developer.android.com/privacy-an
 - This is encrypted conversation history, not semantic memory, embeddings, summarization or retrieval.
 - No app-level lock or biometric reauthentication policy is implemented.
 - Key rotation, migration, backup and recovery behavior need device tests and explicit design.
-- Fake-key Android tests and isolated-Keychain iOS tests cover encrypted round trips/appends, AES-GCM tamper rejection, and missing-key fail-closed behavior that preserves existing ciphertext. Both platforms now also have concurrent-append tests that issue 40 overlapping appends and assert that no message is lost. The tests are committed but have not been executed. Fault-injected interrupted-write recovery, key rotation and migration still need coverage.
+- Fake-key Android tests and isolated-Keychain iOS tests cover encrypted round trips/appends, AES-GCM tamper rejection, and missing-key fail-closed behavior that preserves existing ciphertext. Both platforms have concurrent-append tests that issue 40 overlapping appends and assert that no message is lost.
+- Both platforms now inject the atomic file-writing boundary in tests. A simulated write/promotion failure verifies that the previous encrypted file remains byte-for-byte intact and can still be decrypted. Android also cleans up a partial temporary file when its writer fails. These tests are committed but have not been executed.
+- Key rotation and migration still need coverage.
 - History is currently a single encrypted file; large histories will need pagination or a transactional encrypted database.
 
 ## Next
 
-Run the native tests on Android and iOS, add fault-injected interrupted-write recovery coverage, then design the user-controlled memory layer separately from raw conversation history. Memory extraction should be explicit, reviewable and deletable, with no cloud sync.
+Run the native tests on Android and iOS, then design the user-controlled memory layer separately from raw conversation history. Memory extraction should be explicit, reviewable and deletable, with no cloud sync.
