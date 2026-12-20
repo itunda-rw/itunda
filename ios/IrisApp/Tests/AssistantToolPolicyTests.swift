@@ -115,3 +115,94 @@ final class ReminderScheduleRulesTests: XCTestCase {
         )
     }
 }
+
+
+final class LocalReminderSchedulerTests: XCTestCase {
+    func testPermissionDenialDoesNotCreateNotification() async {
+        let backend = FakeReminderNotificationBackend()
+        backend.allowed = false
+        backend.requestResult = false
+        let store = FakeReminderRecordStore()
+        let scheduler = LocalReminderScheduler(backend: backend, store: store)
+
+        do {
+            _ = try await scheduler.schedule(futureReminder(), userConfirmed: true)
+            XCTFail("Expected permission denial.")
+        } catch {
+            XCTAssertEqual(error as? ReminderSchedulingError, .permissionDenied)
+        }
+        XCTAssertTrue(backend.added.isEmpty)
+        XCTAssertTrue(store.records.isEmpty)
+    }
+
+    func testStoreFailureRollsBackNewNotification() async {
+        let backend = FakeReminderNotificationBackend()
+        let store = FakeReminderRecordStore()
+        store.failSave = true
+        let scheduler = LocalReminderScheduler(backend: backend, store: store)
+
+        do {
+            _ = try await scheduler.schedule(futureReminder(), userConfirmed: true)
+            XCTFail("Expected persistence failure.")
+        } catch { }
+        XCTAssertEqual(backend.added.count, 1)
+        XCTAssertEqual(backend.removedPending, backend.added)
+    }
+
+    func testRescheduleKeepsOldReminderWhenReplacementPersistenceFails() async {
+        let oldID = UUID()
+        let backend = FakeReminderNotificationBackend()
+        let store = FakeReminderRecordStore()
+        store.records = [ReminderRecord(id: oldID, title: "Old", dueAt: Date(timeIntervalSince1970: 4_000_000_000))]
+        store.failSave = true
+        let scheduler = LocalReminderScheduler(backend: backend, store: store)
+
+        do {
+            _ = try await scheduler.reschedule(oldID, with: futureReminder(), userConfirmed: true)
+            XCTFail("Expected persistence failure.")
+        } catch { }
+        XCTAssertEqual(store.records.map(\.id), [oldID])
+        XCTAssertEqual(backend.added.count, 1)
+        XCTAssertEqual(backend.removedPending, backend.added)
+    }
+
+    func testCancelPersistsRemovalBeforeRemovingNotification() async throws {
+        let id = UUID()
+        let backend = FakeReminderNotificationBackend()
+        let store = FakeReminderRecordStore()
+        store.records = [ReminderRecord(id: id, title: "Old", dueAt: Date(timeIntervalSince1970: 4_000_000_000))]
+        let scheduler = LocalReminderScheduler(backend: backend, store: store)
+
+        try await scheduler.cancel(id)
+        XCTAssertTrue(store.records.isEmpty)
+        XCTAssertEqual(backend.removedPending, [id])
+        XCTAssertEqual(backend.removedDelivered, [id])
+    }
+
+    private func futureReminder() -> PreparedReminder {
+        PreparedReminder(title: "Call home", dueAt: Date(timeIntervalSinceNow: 86_400))
+    }
+
+    private final class FakeReminderRecordStore: ReminderRecordStore, @unchecked Sendable {
+        var records: [ReminderRecord] = []
+        var failSave = false
+        func load() throws -> [ReminderRecord] { records }
+        func save(_ records: [ReminderRecord]) throws {
+            if failSave { throw ReminderSchedulingError.invalidDate }
+            self.records = records
+        }
+    }
+
+    private final class FakeReminderNotificationBackend: ReminderSchedulerBackend, @unchecked Sendable {
+        var allowed = true
+        var requestResult = true
+        var added: [UUID] = []
+        var removedPending: [UUID] = []
+        var removedDelivered: [UUID] = []
+        func authorizationGranted() async -> Bool { allowed }
+        func requestAuthorization() async throws -> Bool { requestResult }
+        func add(_ reminder: PreparedReminder, id: UUID) async throws { added.append(id) }
+        func removePending(_ id: UUID) async { removedPending.append(id) }
+        func removeDelivered(_ id: UUID) async { removedDelivered.append(id) }
+    }
+}
