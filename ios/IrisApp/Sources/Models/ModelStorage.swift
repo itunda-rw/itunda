@@ -24,7 +24,6 @@ enum ModelStorageError: LocalizedError {
     }
 }
 
-/// Local-only model storage. It does not download files or contact a server.
 struct ModelStorage: Sendable {
     private let directory: URL
 
@@ -74,26 +73,16 @@ struct ModelStorage: Sendable {
         }
 
         let destination = directory.appendingPathComponent(model.fileName)
-        let staging = directory.appendingPathComponent("\(model.fileName).verified")
-        try? FileManager.default.removeItem(at: staging)
-        try FileManager.default.copyItem(at: temporaryFile, to: staging)
         do {
             if FileManager.default.fileExists(atPath: destination.path) {
-                _ = try FileManager.default.replaceItemAt(destination, withItemAt: staging)
+                _ = try FileManager.default.replaceItemAt(destination, withItemAt: temporaryFile)
             } else {
-                try FileManager.default.moveItem(at: staging, to: destination)
+                try FileManager.default.moveItem(at: temporaryFile, to: destination)
             }
         } catch {
             throw ModelStorageError.cannotFinalize
         }
         return InstalledModel(id: model.id, fileURL: destination, sizeBytes: model.sizeBytes, sha256: digest)
-    }
-
-    func delete(_ model: ModelDescriptor) throws {
-        let url = directory.appendingPathComponent(model.fileName)
-        if FileManager.default.fileExists(atPath: url.path) {
-            try FileManager.default.removeItem(at: url)
-        }
     }
 
     private static func sha256(_ url: URL) throws -> String {
