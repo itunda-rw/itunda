@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +35,7 @@ internal fun SemanticMemoryManager(onDismiss: () -> Unit) {
     var memories by remember { mutableStateOf(emptyList<SavedMemory>()) }
     var content by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("preference") }
+    var useForPersonalization by remember { mutableStateOf(true) }
     var editing by remember { mutableStateOf<SavedMemory?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<SavedMemory?>(null) }
@@ -68,6 +70,7 @@ internal fun SemanticMemoryManager(onDismiss: () -> Unit) {
                                             editing = memory
                                             content = memory.content
                                             category = memory.category
+                                            useForPersonalization = memory.useForPersonalization
                                             showEditor = true
                                         }) { Text("Edit") }
                                         TextButton(onClick = { deleteTarget = memory }) { Text("Delete") }
@@ -84,6 +87,7 @@ internal fun SemanticMemoryManager(onDismiss: () -> Unit) {
                         editing = null
                         content = ""
                         category = "preference"
+                        useForPersonalization = true
                         showEditor = true
                     }) { Text("Add memory") }
                     TextButton(onClick = onDismiss) { Text("Done") }
@@ -106,6 +110,13 @@ internal fun SemanticMemoryManager(onDismiss: () -> Unit) {
                         supportingText = { Text("profile, preference, goal, relationship, other") },
                         singleLine = true,
                     )
+                    Row(horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Use in Iris responses", style = MaterialTheme.typography.bodyMedium)
+                            Text("Turn off to keep this memory saved but exclude it from AI context.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = useForPersonalization, onCheckedChange = { useForPersonalization = it })
+                    }
                     OutlinedTextField(
                         value = content,
                         onValueChange = { if (it.length <= 500) content = it },
@@ -128,6 +139,7 @@ internal fun SemanticMemoryManager(onDismiss: () -> Unit) {
                             content = content.trim(),
                             createdAtEpochMillis = previous?.createdAtEpochMillis ?: now,
                             updatedAtEpochMillis = now,
+                            useForPersonalization = useForPersonalization,
                         )
                         scope.launch {
                             runCatching { withContext(Dispatchers.IO) { store.save(memory) } }
