@@ -44,3 +44,15 @@ The model catalogue intentionally remains empty until those checks are complete.
 5. Add encrypted local conversation storage and user-controlled memory.
 6. Add the deterministic tool registry and permission/confirmation gates.
 7. Benchmark representative physical devices for memory pressure, load time, time-to-first-token, generation speed, thermal behavior, battery use, language quality and tool-call reliability.
+
+
+## Download resume validation hardening
+
+The Android and iOS resumable downloaders now validate the complete HTTP `Content-Range` tuple before appending resumed bytes:
+
+- Returned range start must equal the existing partial-file length.
+- Returned range end must equal the final expected byte offset.
+- Declared representation size must equal the catalogue's exact expected model size.
+- A malformed, truncated or mismatched range is rejected before any response bytes are appended.
+
+The existing full-file size and SHA-256 checks remain mandatory before a model can be promoted into installed storage. This does not replace device testing of redirect behavior, interruption recovery, storage exhaustion and atomic promotion.
