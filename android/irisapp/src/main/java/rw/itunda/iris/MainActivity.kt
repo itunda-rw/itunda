@@ -64,6 +64,7 @@ private fun IrisChatScreen() {
     var showModels by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var persistenceStatus by remember { mutableStateOf("Opening encrypted history…") }
+    var historyReady by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf<StoredConversationMessage>() }
     val availableModels = remember { catalog.availableModels() }
 
@@ -81,8 +82,9 @@ private fun IrisChatScreen() {
             messages.clear()
             messages.addAll(restored)
             persistenceStatus = "Encrypted on-device history"
+            historyReady = true
         }.onFailure {
-            persistenceStatus = "Could not open encrypted history. Existing data was not overwritten."
+            persistenceStatus = "Could not open encrypted history. Sending is disabled to protect existing data."
         }
     }
 
@@ -183,7 +185,7 @@ private fun IrisChatScreen() {
                             }
                         }
                     },
-                    enabled = input.isNotBlank(),
+                    enabled = input.isNotBlank() && historyReady,
                 ) { Text("Send") }
             }
         } else {
