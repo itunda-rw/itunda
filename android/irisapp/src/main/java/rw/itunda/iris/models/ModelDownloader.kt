@@ -32,34 +32,34 @@ class ModelDownloader(private val storage: ModelStorage) {
         val partial = storage.partialFile(model)
         require(partial.length() <= model.sizeBytes) { "Partial model exceeds expected size." }
         var offset = partial.length()
-        val job = coroutineContext[ kotlinx.coroutines.Job ]
+        val job = coroutineContext[kotlinx.coroutines.Job]
         var connection: HttpURLConnection? = null
         try {
-            connection = open(source, offset)
-            var code = connection.responseCode
+            var active = open(source, offset).also { connection = it }
+            var code = active.responseCode
             if (offset > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
                 partial.delete()
                 offset = 0
-                connection.disconnect()
-                connection = open(source, 0)
-                code = connection.responseCode
+                active.disconnect()
+                active = open(source, 0).also { connection = it }
+                code = active.responseCode
             }
             require(code == HttpURLConnection.HTTP_OK ||
                 (offset > 0 && code == HttpURLConnection.HTTP_PARTIAL)) {
                 "Model server returned HTTP $code."
             }
             val expectedRemaining = model.sizeBytes - offset
-            val declared = connection.getHeaderFieldLong("Content-Length", -1L)
+            val declared = active.getHeaderFieldLong("Content-Length", -1L)
             require(declared < 0 || declared == expectedRemaining) {
                 "Model server returned an unexpected content length."
             }
             if (offset > 0) {
-                val range = connection.getHeaderField("Content-Range") ?: ""
+                val range = active.getHeaderField("Content-Range") ?: ""
                 require(range.startsWith("bytes $offset-")) { "Invalid partial-content range." }
             }
 
             FileOutputStream(partial, offset > 0).buffered(64 * 1024).use { output ->
-                connection.inputStream.buffered(64 * 1024).use { input ->
+                active.inputStream.buffered(64 * 1024).use { input ->
                     val buffer = ByteArray(64 * 1024)
                     var received = offset
                     while (true) {
