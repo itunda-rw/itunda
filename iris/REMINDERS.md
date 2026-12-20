@@ -22,7 +22,7 @@
 - If Android notification permission is revoked after scheduling, the alarm record is consumed at delivery but no notification is shown.
 - iOS notification authorization can be denied or changed in Settings. The UI must present that state clearly.
 - Time-zone presentation and daylight-saving behavior need a deliberate product decision; the tool contract currently accepts an absolute timestamp.
-- Unit tests now cover deterministic reminder validation on both platforms: explicit confirmation, title constraints, and past/future timestamps. Scheduler integration cases—permission denial, cancellation, replacement rollback, persistence failure, duplicate requests, reboot/relaunch and notification delivery—still need injected platform fakes and device-level testing. No build or test run has been recorded for this branch.
+- Unit tests cover deterministic reminder validation on both platforms: explicit confirmation, title constraints, and past/future timestamps. Scheduler dependencies are now injectable on Android and iOS. Added fake-backed tests cover Android permission denial, alarm-install rollback, cancellation ordering, replacement rollback, and iOS permission denial, persistence rollback, replacement rollback, and cancellation. These tests are committed but have not been executed. Duplicate requests, reboot/relaunch, notification delivery and real platform permission transitions still need device-level testing.
 
 ## Safety
 
