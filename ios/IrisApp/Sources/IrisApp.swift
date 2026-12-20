@@ -11,6 +11,7 @@ private struct IrisChatView: View {
     @State private var input = ""
     @State private var messages: [StoredConversationMessage] = []
     @State private var showingModels = false
+    @State private var showingMemoryManager = false
     @State private var showingClearConfirmation = false
     @State private var runtimeStatus = "Checking local runtime…"
     @State private var storageStatus = "Checking app storage…"
@@ -38,6 +39,8 @@ private struct IrisChatView: View {
                 }
                 Spacer()
                 if !showingModels {
+                    Button("Memories") { showingMemoryManager = true }
+                        .buttonStyle(.bordered)
                     Button("My reminders") { refreshReminders(); showingReminderManager = true }
                         .buttonStyle(.bordered)
                     Button("Reminder") {
@@ -113,6 +116,9 @@ private struct IrisChatView: View {
         }
         .padding(20)
         .task { await loadLocalState(); refreshReminders() }
+        .sheet(isPresented: $showingMemoryManager) {
+            SemanticMemoryManagerView()
+        }
         .sheet(isPresented: $showingReminderManager) {
             NavigationStack {
                 List {
