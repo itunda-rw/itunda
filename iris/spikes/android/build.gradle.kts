@@ -1,6 +1,6 @@
 plugins {
-    // Match Iris production's Android Gradle Plugin and Kotlin toolchain.
-    // This makes the spike a real dependency-compatibility gate before production integration.
-    id("com.android.library") version "8.12.0" apply false
-    id("org.jetbrains.kotlin.android") version "2.1.20" apply false
+    // Keep the runtime spike isolated from the repository's Kotlin 2.1.20 toolchain.
+    // LiteRT-LM 0.21.0 publishes Kotlin 2.4 metadata and requires a newer compiler.
+    id("com.android.library") version "8.13.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.3.0" apply false
 }
