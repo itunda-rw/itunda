@@ -137,15 +137,20 @@ private class ReminderStore(context: Context) {
     }
 
     @Synchronized
-    fun replace(oldId: UUID, replacement: ReminderRecord): Boolean = try {
-        val current = all()
-        if (current.none { it.id == oldId }) return false
-        preferences.edit().putString(
-            KEY_RECORDS,
-            encode(current.filterNot { it.id == oldId || it.id == replacement.id } + replacement),
-        ).commit()
-    } catch (_: Exception) {
-        false
+    fun replace(oldId: UUID, replacement: ReminderRecord): Boolean {
+        return try {
+            val current = all()
+            if (current.none { it.id == oldId }) {
+                false
+            } else {
+                preferences.edit().putString(
+                    KEY_RECORDS,
+                    encode(current.filterNot { it.id == oldId || it.id == replacement.id } + replacement),
+                ).commit()
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Synchronized
