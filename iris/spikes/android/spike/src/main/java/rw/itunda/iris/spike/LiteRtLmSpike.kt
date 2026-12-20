@@ -13,6 +13,8 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** Isolated runtime adapter. The caller supplies a checksum-verified app-private model path. */
@@ -35,6 +37,7 @@ class LiteRtLmSpike {
         data object Completed : Event
     }
 
+    private val lifecycleMutex = Mutex()
     private var engine: Engine? = null
     @Volatile private var activeConversation: Conversation? = null
     @Volatile private var currentStatus = Status(State.MODEL_NOT_INSTALLED)
@@ -42,7 +45,7 @@ class LiteRtLmSpike {
 
     fun status(): Status = currentStatus
 
-    suspend fun load(modelPath: String) = withContext(Dispatchers.IO) {
+    suspend fun load(modelPath: String) = lifecycleMutex.withLock { withContext(Dispatchers.IO) {
         check(activeConversation == null) { "Cannot replace a model during generation." }
         require(modelPath.isNotBlank()) { "A local model path is required." }
         val file = File(modelPath)
@@ -61,9 +64,9 @@ class LiteRtLmSpike {
             currentStatus = Status(State.FAILED, modelPath, error.message)
             throw error
         }
-    }
+    } }
 
-    suspend fun unload() = withContext(Dispatchers.IO) {
+    suspend fun unload() = lifecycleMutex.withLock { withContext(Dispatchers.IO) {
         check(activeConversation == null) { "Cancel and finish generation before unloading." }
         val current = engine
         engine = null
@@ -75,9 +78,9 @@ class LiteRtLmSpike {
             currentStatus = Status(State.FAILED, detail = error.message)
             throw error
         }
-    }
+    } }
 
-    suspend fun generate(request: Request, onEvent: (Event) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun generate(request: Request, onEvent: (Event) -> Unit) = lifecycleMutex.withLock { withContext(Dispatchers.IO) {
         validate(request)
         val currentEngine = checkNotNull(engine) { "No local model is loaded." }
         check(activeConversation == null) { "A generation is already active." }
@@ -127,7 +130,7 @@ class LiteRtLmSpike {
                 currentStatus = Status(State.READY, loadedPath)
             }
         }
-    }
+    } }
 
     suspend fun cancelActiveGeneration() = withContext(Dispatchers.IO) {
         activeConversation?.cancel()
