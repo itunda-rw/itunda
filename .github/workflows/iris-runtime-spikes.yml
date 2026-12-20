@@ -79,5 +79,36 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
+          emulator-boot-timeout: 600
           working-directory: iris/spikes/android-reflection
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
+          script: |
+            set -Eeuo pipefail
+
+            dump_emulator_diagnostics() {
+              echo "::group::Android emulator diagnostics"
+              adb devices -l || true
+              adb shell getprop sys.boot_completed || true
+              adb shell getprop ro.build.version.sdk || true
+              adb shell getprop init.svc.bootanim || true
+              adb logcat -d -t 2000 || true
+              echo "::endgroup::"
+            }
+            trap 'status=$?; if [ "$status" -ne 0 ]; then dump_emulator_diagnostics; fi; exit "$status"' EXIT
+
+            echo "Checking that the emulator action handed us a booted device..."
+            adb wait-for-device
+            booted=false
+            for attempt in $(seq 1 60); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ]; then
+                booted=true
+                break
+              fi
+              sleep 5
+            done
+            if [ "$booted" != true ]; then
+              echo "::error::Emulator did not report sys.boot_completed=1 within 5 minutes."
+              exit 1
+            fi
+
+            echo "Emulator is ready. Running instrumentation with an independent 8-minute limit..."
+            timeout --signal=TERM --kill-after=30s 8m gradle --no-daemon :app:connectedDebugAndroidTest
