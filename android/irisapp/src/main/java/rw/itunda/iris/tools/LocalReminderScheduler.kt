@@ -25,10 +25,8 @@ import java.util.UUID
  */
 class LocalReminderScheduler(private val context: Context) {
     fun schedule(reminder: PreparedReminder, userConfirmed: Boolean): UUID {
-        check(userConfirmed) { "User confirmation is required before scheduling a reminder." }
+        val dueAt = ReminderScheduleRules.validate(reminder, userConfirmed, System.currentTimeMillis())
         check(hasNotificationPermission()) { "Notification permission is not granted." }
-        val dueAt = Instant.parse(reminder.dueAt).toEpochMilli()
-        require(dueAt > System.currentTimeMillis()) { "Reminder time must be in the future." }
         val id = UUID.randomUUID()
         val record = ReminderRecord(id, reminder.title, dueAt)
         check(ReminderStore(context).put(record)) { "Could not persist the reminder." }
@@ -42,10 +40,8 @@ class LocalReminderScheduler(private val context: Context) {
     }
 
     fun reschedule(id: UUID, reminder: PreparedReminder, userConfirmed: Boolean): UUID {
-        check(userConfirmed) { "User confirmation is required before rescheduling a reminder." }
+        val dueAt = ReminderScheduleRules.validate(reminder, userConfirmed, System.currentTimeMillis())
         check(hasNotificationPermission()) { "Notification permission is not granted." }
-        val dueAt = Instant.parse(reminder.dueAt).toEpochMilli()
-        require(dueAt > System.currentTimeMillis()) { "Reminder time must be in the future." }
 
         val store = ReminderStore(context)
         val previous = store.all().firstOrNull { it.id == id }
@@ -102,6 +98,18 @@ class LocalReminderScheduler(private val context: Context) {
             context.getSystemService(AlarmManager::class.java)?.cancel(pendingIntent)
             pendingIntent.cancel()
         }
+    }
+}
+
+internal object ReminderScheduleRules {
+    fun validate(reminder: PreparedReminder, userConfirmed: Boolean, nowMillis: Long): Long {
+        check(userConfirmed) { "User confirmation is required before scheduling a reminder." }
+        require(reminder.title.isNotBlank() && reminder.title.length <= 120) {
+            "A reminder title must contain 1–120 characters."
+        }
+        val dueAt = Instant.parse(reminder.dueAt).toEpochMilli()
+        require(dueAt > nowMillis) { "Reminder time must be in the future." }
+        return dueAt
     }
 }
 
