@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.UnavailableLocalInferenceEngine
@@ -59,6 +60,7 @@ private fun IrisChatScreen() {
     val storage = remember { ModelStorage(context) }
     val conversationStore = remember { LocalConversationStore(context) }
     var input by remember { mutableStateOf("") }
+    var persistenceJob by remember { mutableStateOf<Job?>(null) }
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
     var showModels by remember { mutableStateOf(false) }
@@ -96,7 +98,9 @@ private fun IrisChatScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     showClearConfirmation = false
-                    scope.launch {
+                    val previous = persistenceJob
+                    persistenceJob = scope.launch {
+                        previous?.join()
                         runCatching { withContext(Dispatchers.IO) { conversationStore.clear() } }
                             .onSuccess {
                                 messages.clear()
@@ -177,7 +181,9 @@ private fun IrisChatScreen() {
                             )
                             messages.add(pending)
                             input = ""
-                            scope.launch {
+                            val previous = persistenceJob
+                            persistenceJob = scope.launch {
+                                previous?.join()
                                 runCatching { withContext(Dispatchers.IO) { conversationStore.append(pending) } }
                                     .onSuccess { persisted ->
                                         messages.clear()
