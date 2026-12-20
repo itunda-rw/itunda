@@ -76,6 +76,7 @@ private fun IrisChatScreen() {
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
     var showModels by remember { mutableStateOf(false) }
+    var showMemoryManager by remember { mutableStateOf(false) }
     var showReminderEditor by remember { mutableStateOf(false) }
     var showReminderManager by remember { mutableStateOf(false) }
     var reminderRecords by remember { mutableStateOf(emptyList<ReminderRecord>()) }
@@ -129,6 +130,8 @@ private fun IrisChatScreen() {
     }
 
     LaunchedEffect(reminderScheduler) { refreshReminders() }
+
+    if (showMemoryManager) SemanticMemoryManager(onDismiss = { showMemoryManager = false })
 
     if (showReminderManager) {
         AlertDialog(
@@ -273,6 +276,7 @@ private fun IrisChatScreen() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!showModels) {
+                    TextButton(onClick = { showMemoryManager = true }) { Text("Memories") }
                     TextButton(onClick = { refreshReminders(); showReminderManager = true }) { Text("My reminders") }
                     TextButton(onClick = {
                         editingReminderId = null
