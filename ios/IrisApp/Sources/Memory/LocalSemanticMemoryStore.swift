@@ -8,19 +8,36 @@ struct SavedMemory: Codable, Identifiable, Sendable, Equatable {
     let content: String
     let createdAt: Date
     let updatedAt: Date
+    let useForPersonalization: Bool
 
     init(
         id: UUID = UUID(),
         category: String,
         content: String,
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        useForPersonalization: Bool = true
     ) {
         self.id = id
         self.category = category
         self.content = content
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.useForPersonalization = useForPersonalization
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, category, content, createdAt, updatedAt, useForPersonalization
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        category = try values.decode(String.self, forKey: .category)
+        content = try values.decode(String.self, forKey: .content)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        useForPersonalization = try values.decodeIfPresent(Bool.self, forKey: .useForPersonalization) ?? true
     }
 }
 
