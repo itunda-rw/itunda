@@ -109,9 +109,6 @@ class LiteRtLmSpike {
                         argumentsJson = JSONObject(call.arguments).toString(),
                     ))
                 }
-                check(chunk.toolCalls.isEmpty()) {
-                    "The model proposed tool calls; Iris policy must review them before execution."
-                }
                 val text = chunk.toString()
                 if (text.isNotEmpty()) onEvent(Event.TextDelta(text))
             }
