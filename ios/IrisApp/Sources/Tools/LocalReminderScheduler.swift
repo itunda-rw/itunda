@@ -7,8 +7,7 @@ actor LocalReminderScheduler {
     private let storageKey = "iris.local.reminders.v1"
 
     func schedule(_ reminder: PreparedReminder, userConfirmed: Bool) async throws -> UUID {
-        guard userConfirmed else { throw ReminderSchedulingError.confirmationRequired }
-        guard reminder.dueAt > Date() else { throw ReminderSchedulingError.invalidDate }
+        try ReminderScheduleRules.validate(reminder, userConfirmed: userConfirmed, now: Date())
 
         let settings = await center.notificationSettings()
         var authorized = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
@@ -40,15 +39,17 @@ actor LocalReminderScheduler {
     }
 
     func reschedule(_ id: UUID, with reminder: PreparedReminder, userConfirmed: Bool) async throws -> UUID {
-        guard userConfirmed else { throw ReminderSchedulingError.confirmationRequired }
-        guard reminder.dueAt > Date() else { throw ReminderSchedulingError.invalidDate }
+        try ReminderScheduleRules.validate(reminder, userConfirmed: userConfirmed, now: Date())
         var saved = loadRecords()
         guard saved.contains(where: { $0.id == id }) else {
             throw ReminderSchedulingError.reminderNotFound
         }
 
         let settings = await center.notificationSettings()
-        let authorized = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        var authorized = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        if !authorized {
+            authorized = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
         guard authorized else { throw ReminderSchedulingError.permissionDenied }
 
         let replacementID = UUID()
@@ -92,6 +93,17 @@ actor LocalReminderScheduler {
     }
 }
 
+enum ReminderScheduleRules {
+    static func validate(_ reminder: PreparedReminder, userConfirmed: Bool, now: Date) throws {
+        guard userConfirmed else { throw ReminderSchedulingError.confirmationRequired }
+        let title = reminder.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title.count <= 120 else {
+            throw ReminderSchedulingError.invalidTitle
+        }
+        guard reminder.dueAt > now else { throw ReminderSchedulingError.invalidDate }
+    }
+}
+
 struct ReminderRecord: Codable, Identifiable, Sendable {
     let id: UUID
     let title: String
@@ -101,6 +113,7 @@ struct ReminderRecord: Codable, Identifiable, Sendable {
 enum ReminderSchedulingError: LocalizedError {
     case confirmationRequired
     case invalidDate
+    case invalidTitle
     case permissionDenied
     case reminderNotFound
 
@@ -108,6 +121,7 @@ enum ReminderSchedulingError: LocalizedError {
         switch self {
         case .confirmationRequired: return "Confirm this reminder before scheduling it."
         case .invalidDate: return "Reminder time must be in the future."
+        case .invalidTitle: return "A reminder title must contain 1–120 characters."
         case .permissionDenied: return "Notification permission was not granted."
         case .reminderNotFound: return "The reminder no longer exists."
         }
