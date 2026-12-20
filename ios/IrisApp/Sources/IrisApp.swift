@@ -1,26 +1,21 @@
 import SwiftUI
 
-private struct ChatLine: Identifiable {
-    let id = UUID()
-    let text: String
-    let fromUser: Bool
-}
-
 @main
 struct IrisApp: App {
     var body: some Scene {
-        WindowGroup {
-            IrisChatView()
-        }
+        WindowGroup { IrisChatView() }
     }
 }
 
 private struct IrisChatView: View {
     @State private var input = ""
-    @State private var messages: [ChatLine] = []
+    @State private var messages: [StoredConversationMessage] = []
     @State private var showingModels = false
+    @State private var showingClearConfirmation = false
     @State private var runtimeStatus = "Checking local runtime…"
     @State private var storageStatus = "Checking app storage…"
+    @State private var persistenceStatus = "Opening encrypted history…"
+    @State private var conversationStore: LocalConversationStore?
     private let catalog = EmptyModelCatalog()
 
     var body: some View {
@@ -31,20 +26,20 @@ private struct IrisChatView: View {
                     Text("Your personal assistant").foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(showingModels ? "Chat" : "Models") {
-                    showingModels.toggle()
+                if !showingModels && !messages.isEmpty {
+                    Button("Clear") { showingClearConfirmation = true }
+                        .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
+                Button(showingModels ? "Chat" : "Models") { showingModels.toggle() }
+                    .buttonStyle(.bordered)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(showingModels ? "On-device model manager" : "Private on-device AI")
-                    .font(.headline)
+                Text(showingModels ? "On-device model manager" : "Private on-device AI").font(.headline)
                 Text(showingModels
-                     ? "\(catalog.availableModels().count) approved models available. A model is offered only after its artifact, license, compatibility and checksum have been verified."
+                     ? "\(catalog.availableModels().count) approved models available. No unverified model can be installed."
                      : runtimeStatus)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
@@ -54,8 +49,7 @@ private struct IrisChatView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Approved model catalogue: \(catalog.availableModels().count)")
                     Text(storageStatus)
-                    Text("The native downloader and checksum verifier are implemented, but the catalogue is intentionally empty. No unverified model will be offered.")
-                    Text("Once a model is approved, Iris will ask you to review its license before downloading it.")
+                    Text("The catalogue is intentionally empty until a specific model artifact, license, compatibility and checksum are verified.")
                     Spacer()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,29 +58,31 @@ private struct IrisChatView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         if messages.isEmpty {
-                            Text("Ask Iris to help plan your day, find information, or organize tasks. Your conversations will stay on this device.")
+                            Text("Ask Iris to help plan your day, find information, or organize tasks. Your encrypted conversation history stays on this device.")
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, 8)
                         }
                         ForEach(messages) { message in
                             HStack {
-                                if message.fromUser { Spacer(minLength: 40) }
-                                Text(message.text)
+                                if message.role == "user" { Spacer(minLength: 40) }
+                                Text(message.content)
                                     .padding(12)
                                     .background(
-                                        message.fromUser ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.12),
+                                        message.role == "user" ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.12),
                                         in: RoundedRectangle(cornerRadius: 14)
                                     )
-                                if !message.fromUser { Spacer(minLength: 40) }
+                                if message.role != "user" { Spacer(minLength: 40) }
                             }
                         }
                     }
                 }
+                Text(persistenceStatus)
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Message Iris…", text: $input, axis: .vertical)
-                        .textFieldStyle(.roundedBorder)
-                        .lineLimit(1...4)
+                        .textFieldStyle(.roundedBorder).lineLimit(1...4)
                     Button("Send", action: send)
                         .buttonStyle(.borderedProminent)
                         .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -94,15 +90,24 @@ private struct IrisChatView: View {
             }
         }
         .padding(20)
-        .task { refreshLocalStatus() }
+        .task { await loadLocalState() }
+        .confirmationDialog(
+            "Clear conversation history?",
+            isPresented: $showingClearConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Clear history", role: .destructive) { clearHistory() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes the encrypted conversation history stored on this device.")
+        }
     }
 
-    private func refreshLocalStatus() {
+    @MainActor
+    private func loadLocalState() async {
         let status = UnavailableLocalInferenceEngine()
-        Task {
-            let current = await status.status()
-            runtimeStatus = current.detail ?? current.state.rawValue
-        }
+        let current = await status.status()
+        runtimeStatus = current.detail ?? current.state.rawValue
         do {
             let storage = try ModelStorage()
             let bytes = try storage.availableBytes()
@@ -110,12 +115,46 @@ private struct IrisChatView: View {
         } catch {
             storageStatus = "Storage information is currently unavailable."
         }
+        do {
+            let store = try LocalConversationStore()
+            conversationStore = store
+            messages = try await store.load()
+            persistenceStatus = "Encrypted on-device history"
+        } catch {
+            persistenceStatus = "Could not open encrypted history. Existing data was not overwritten."
+        }
     }
 
     private func send() {
         let prompt = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return }
-        messages.append(ChatLine(text: prompt, fromUser: true))
+        let updated = messages + [StoredConversationMessage(role: "user", content: prompt)]
+        messages = updated
         input = ""
+        guard let store = conversationStore else {
+            persistenceStatus = "Message is visible, but encrypted storage is unavailable."
+            return
+        }
+        Task {
+            do {
+                try await store.replace(updated)
+                persistenceStatus = "Encrypted on-device history"
+            } catch {
+                persistenceStatus = "Message is visible, but could not be saved securely."
+            }
+        }
+    }
+
+    private func clearHistory() {
+        guard let store = conversationStore else { return }
+        Task {
+            do {
+                try await store.clear()
+                messages = []
+                persistenceStatus = "Encrypted history cleared"
+            } catch {
+                persistenceStatus = "Could not clear encrypted history."
+            }
+        }
     }
 }
