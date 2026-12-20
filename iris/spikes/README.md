@@ -1,0 +1,41 @@
+# Iris runtime integration spikes
+
+These are isolated native proof-of-concept projects. They are intentionally outside the main Itunda Android Gradle build and iOS Tuist project so runtime/compiler experiments cannot destabilize Itunda's other apps.
+
+## Android
+
+- Independent Gradle build under this folder.
+- Kotlin Gradle Plugin 2.3.0 and Android Gradle Plugin 8.13.2, isolated from the repository's Kotlin 2.1.20 build.
+- Exact LiteRT-LM Android dependency: 0.21.0.
+- The spike accepts an already-installed local model path and streams response chunks.
+- No model download, network request, or tool is configured.
+
+Run on a machine with Android SDK and a compatible JDK:
+
+```sh
+cd iris/spikes/android
+gradle :spike:assembleDebug
+```
+
+## iOS
+
+- Independent Swift Package under this folder.
+- Exact LiteRT-LM package version: 0.21.0.
+- The spike loads a local model URL, streams text and supports cancellation.
+- Automatic tool execution is explicitly disabled; no tools are registered.
+
+Run on a Mac with Xcode 15+:
+
+```sh
+cd iris/spikes/ios
+swift build
+```
+
+For a real iPhone performance test, integrate this package into a temporary iOS host app and run on physical hardware. Simulator performance is not representative.
+
+## Important limitations
+
+- These are integration spikes, not production Iris adapters.
+- No model binary is committed. Place a compatible `.litertlm` file in app-private storage and pass its path/URL.
+- Dependency resolution, compilation and device execution still need to be verified in CI and on physical devices. No build success is claimed.
+- The production app's provider-neutral `LocalInferenceEngine` contract remains unchanged.
