@@ -24,7 +24,8 @@ class LocalConversationStore private constructor(
     constructor(context: Context) : this(
         File(context.filesDir, "private/conversations.enc"),
         { AndroidConversationKeyProvider.get(createIfMissing = true) },
-    ) : this(file, { AndroidConversationKeyProvider.get(createIfMissing = true) }, true) {
+        true,
+    ) {
         file.parentFile?.mkdirs()
     }
 
@@ -76,7 +77,6 @@ class LocalConversationStore private constructor(
 
 
     private companion object {
-        const val KEY_ALIAS = "iris.local.conversations.v1"
         val MAGIC = byteArrayOf(0x49, 0x52, 0x49, 0x53, 0x01)
         const val HEADER_SIZE = 5
         const val NONCE_SIZE = 12
