@@ -28,7 +28,7 @@ enum LocalConversationStoreError: LocalizedError {
     }
 }
 
-struct LocalConversationStore: Sendable {
+actor LocalConversationStore {
     private let fileURL: URL
     private let keyTag = "rw.itunda.iris.local-conversations.v1"
 
