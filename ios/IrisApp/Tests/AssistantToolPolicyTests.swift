@@ -178,7 +178,7 @@ final class LocalReminderSchedulerTests: XCTestCase {
             _ = try await scheduler.reschedule(oldID, with: futureReminder(), userConfirmed: true)
             XCTFail("Expected notification registration failure.")
         } catch { }
-        XCTAssertEqual(store.records.map(\\.id), [oldID])
+        XCTAssertEqual(store.records.map(\.id), [oldID])
         XCTAssertTrue(backend.removedPending.isEmpty)
     }
 
