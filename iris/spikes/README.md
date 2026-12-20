@@ -10,6 +10,7 @@ These are isolated native proof-of-concept projects. They are intentionally outs
 - The spike accepts an already-installed local model path, maps system/user/assistant/tool history, applies bounded sampling options, and streams only non-empty text chunks.
 - Automatic tool execution is explicitly disabled. If a model proposes a tool call, the spike fails closed instead of executing or silently discarding it.
 - The Android spike now has explicit model load/unload, runtime status, serialized lifecycle/generation operations, active-generation cancellation, and text/tool/completion events. It remains isolated from the production app and does not yet implement the production interface types.
+- The reflection-only compatibility app compiles with the production Kotlin 2.1.20 toolchain and declares LiteRT-LM as a runtime-only dependency. Its instrumentation test initializes the LiteRT-LM `Engine` class in the target process; it does not load a model or prove JNI inference.
 
 Run on a machine with Android SDK and a compatible JDK:
 
@@ -35,9 +36,10 @@ swift test
 
 For a real iPhone performance test, integrate this package into a temporary iOS host app and run on physical hardware. Simulator performance is not representative.
 
-## Important limitations
+## CI status and limitations
 
-- These are integration spikes, not production Iris adapters.
-- No model binary is committed. Place a compatible `.litertlm` file in app-private storage and pass its path/URL.
-- GitHub Actions run #25 successfully compiled the isolated Android spike and passed the iOS Swift package tests. Run #40 also passed the isolated Android spike compile and compiled/packaged the reflection-only Android consumer app using production Kotlin 2.1.20 with LiteRT-LM as a runtime-only dependency. This does not initialize LiteRT-LM or prove runtime compatibility; emulator/device smoke testing is still required. The iOS job in run #40 was queued when last checked. Physical-device execution and performance still require real Android and iPhone hardware.
-- Both spikes cover the lifecycle shape expected by Iris (load, unload, status, generate, cancel) while remaining isolated from production app dependencies. Run #25 verified the isolated Android compile and iOS package tests. They do not yet conform directly to the production `LocalInferenceEngine` types, and no physical-device test has been completed.
+- Workflow run [#44](https://github.com/itunda-rw/itunda/actions/runs/50675578498) passed the isolated Android LiteRT-LM compile, the iOS Swift package tests, and the Android Kotlin 2.1.20 reflection-app compile/package step.
+- The Android emulator portion of run #44 failed before launching the test. The log shows the emulator process exited with: `Software CPU emulation (-accel off) is not supported`. GitHub-hosted Linux runners lack KVM, so the workflow now sets `ANDROID_I_WANT_MY_TCG=yes` to explicitly opt into QEMU TCG software CPU emulation. This is a CI infrastructure correction, not a runtime compatibility result; the corrected workflow still needs a successful rerun.
+- No model binary is committed. A real `Engine.initialize()` test needs a verified, licensed, compatible local model artifact. Class loading is not a substitute for model initialization or inference.
+- Physical-device execution and performance still require real Android and iPhone hardware.
+- These are integration spikes, not production Iris adapters. They do not yet conform directly to the production `LocalInferenceEngine` types.
