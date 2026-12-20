@@ -19,11 +19,12 @@ data class StoredConversationMessage(val id: String, val role: String, val conte
 class LocalConversationStore private constructor(
     private val file: File,
     private val keyProvider: () -> SecretKey,
+    private val keyProviderIsProduction: Boolean = false,
 ) {
     constructor(context: Context) : this(
         File(context.filesDir, "private/conversations.enc"),
-        { AndroidConversationKeyProvider.get() },
-    ) {
+        { AndroidConversationKeyProvider.get(createIfMissing = true) },
+    ) : this(file, { AndroidConversationKeyProvider.get(createIfMissing = true) }, true) {
         file.parentFile?.mkdirs()
     }
 
@@ -36,7 +37,7 @@ class LocalConversationStore private constructor(
         require(bytes.copyOfRange(0, HEADER_SIZE).contentEquals(MAGIC)) { "Unsupported conversation store format." }
         val nonce = bytes.copyOfRange(HEADER_SIZE, HEADER_SIZE + NONCE_SIZE)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, nonce))
+        cipher.init(Cipher.DECRYPT_MODE, if (keyProviderIsProduction) AndroidConversationKeyProvider.get(createIfMissing = false) else keyProvider(), GCMParameterSpec(128, nonce))
         cipher.updateAAD(MAGIC)
         val plaintext = cipher.doFinal(bytes.copyOfRange(HEADER_SIZE + NONCE_SIZE, bytes.size))
         val array = JSONArray(String(plaintext, StandardCharsets.UTF_8))
@@ -55,7 +56,7 @@ class LocalConversationStore private constructor(
         val array = JSONArray()
         messages.forEach { m -> array.put(JSONObject().put("id", m.id).put("role", m.role).put("content", m.content).put("createdAt", m.createdAtEpochMillis)) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
+        cipher.init(Cipher.ENCRYPT_MODE, if (keyProviderIsProduction) AndroidConversationKeyProvider.get(createIfMissing = true) else keyProvider())
         cipher.updateAAD(MAGIC)
         val encrypted = cipher.doFinal(array.toString().toByteArray(StandardCharsets.UTF_8))
         val output = ByteBuffer.allocate(HEADER_SIZE + cipher.iv.size + encrypted.size).put(MAGIC).put(cipher.iv).put(encrypted).array()
@@ -87,9 +88,10 @@ class LocalConversationStore private constructor(
 private object AndroidConversationKeyProvider {
     private const val KEY_ALIAS = "iris.local.conversations.v1"
 
-    fun get(): SecretKey {
+    fun get(createIfMissing: Boolean): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        if (!createIfMissing) throw IllegalStateException("Local conversation encryption key is missing.")
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
