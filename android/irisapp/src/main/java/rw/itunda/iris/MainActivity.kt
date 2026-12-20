@@ -47,10 +47,7 @@ import rw.itunda.iris.tools.LocalReminderScheduler
 import rw.itunda.iris.tools.PreparedReminder
 import java.util.UUID
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Calendar
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -138,6 +135,7 @@ private fun IrisChatScreen() {
                         java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
                     ).format(java.util.Date(reminderDateTime))
                     Text("Scheduled for: $formatted")
+                    Text("Iris uses a local notification on this device. Android may ask permission before scheduling; no reminder is created unless you confirm here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             val calendar = Calendar.getInstance().apply { timeInMillis = reminderDateTime }
