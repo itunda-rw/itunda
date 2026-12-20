@@ -84,7 +84,7 @@ actor LocalReminderScheduler {
     func reminders() throws -> [ReminderRecord] { try store.load() }
 }
 
-private struct IOSReminderSchedulerBackend: ReminderSchedulerBackend {
+private struct IOSReminderSchedulerBackend: ReminderSchedulerBackend, @unchecked Sendable {
     let center: UNUserNotificationCenter
 
     func authorizationGranted() async -> Bool {
@@ -125,7 +125,7 @@ private struct UserDefaultsReminderRecordStore: ReminderRecordStore {
     }
 
     func save(_ records: [ReminderRecord]) throws {
-        try UserDefaults.standard.setThrowing(try JSONEncoder().encode(records), forKey: storageKey)
+        UserDefaults.standard.set(try JSONEncoder().encode(records), forKey: storageKey)
     }
 }
 
