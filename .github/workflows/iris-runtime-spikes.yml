@@ -66,3 +66,12 @@ jobs:
       - name: Compile and package reflection-only app with production Kotlin
         working-directory: iris/spikes/android-reflection
         run: gradle --no-daemon :app:assembleDebug
+
+      - name: Initialize LiteRT-LM Engine on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          working-directory: iris/spikes/android-reflection
+          script: gradle --no-daemon :app:connectedDebugAndroidTest
