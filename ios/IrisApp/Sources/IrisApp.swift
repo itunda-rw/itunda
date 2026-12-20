@@ -183,7 +183,7 @@ private struct IrisChatView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showingReminderEditor = false }
+                        Button("Cancel") { showingReminderEditor = false; editingReminderID = nil }
                     }
                 }
             }
@@ -191,7 +191,7 @@ private struct IrisChatView: View {
         }
         .alert("Schedule this reminder?", isPresented: $showingReminderReview) {
             Button(editingReminderID == nil ? "Confirm & schedule" : "Confirm new time") { schedulePreparedReminder() }
-            Button("Cancel", role: .cancel) { preparedReminder = nil }
+            Button("Cancel", role: .cancel) { preparedReminder = nil; editingReminderID = nil }
         } message: {
             if let reminder = preparedReminder {
                 Text("\(reminder.title)\n\(reminder.dueAt.formatted(date: .complete, time: .shortened))")
