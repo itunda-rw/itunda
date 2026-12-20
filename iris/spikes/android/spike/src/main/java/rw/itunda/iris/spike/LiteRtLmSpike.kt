@@ -30,8 +30,18 @@ class LiteRtLmSpike {
         options: SamplingOptions = SamplingOptions(),
     ): Flow<String> = flow {
         require(modelPath.isNotBlank()) { "A local model path is required." }
-        require(messages.isNotEmpty()) { "At least one conversation message is required." }
-        require(messages.all { it.text.isNotBlank() }) { "Conversation messages cannot be blank." }
+        require(messages.isNotEmpty() && messages.size <= 64) {
+            "A generation request must contain between 1 and 64 messages."
+        }
+        require(messages.last().role == Role.USER) {
+            "The final conversation message must be from the user."
+        }
+        require(messages.all { it.text.isNotBlank() && it.text.length <= 16_000 }) {
+            "Messages must be non-blank and no longer than 16,000 characters."
+        }
+        require(messages.sumOf { it.text.length } <= 64_000) {
+            "The conversation exceeds the 64,000 character limit."
+        }
         require(options.temperature.isFinite() && options.temperature in 0f..2f) {
             "Temperature must be between 0 and 2."
         }
@@ -57,7 +67,7 @@ class LiteRtLmSpike {
         Engine(config).use { engine ->
             engine.initialize()
             val conversationConfig = ConversationConfig(
-                initialMessages = initialMessages,
+                initialMessages = initialMessages.dropLast(1),
                 samplerConfig = SamplerConfig(
                     topK = 40,
                     topP = options.topP.toDouble(),
@@ -68,7 +78,7 @@ class LiteRtLmSpike {
                 automaticToolCalling = false,
             )
             engine.createConversation(conversationConfig).use { conversation ->
-                conversation.sendMessageStream(Message.user("Continue the conversation."))
+                conversation.sendMessageStream(Message.user(messages.last().text))
                     .collect { chunk ->
                         // LiteRT-LM's streaming Flow emits Message chunks. The final
                         // end-of-turn message is content-less and should not reach the UI.
