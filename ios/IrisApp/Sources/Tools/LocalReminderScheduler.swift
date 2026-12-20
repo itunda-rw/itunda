@@ -2,37 +2,48 @@ import Foundation
 import UserNotifications
 
 /// Schedules local notifications only after explicit native-UI confirmation.
+protocol ReminderSchedulerBackend: Sendable {
+    func authorizationGranted() async -> Bool
+    func requestAuthorization() async throws -> Bool
+    func add(_ reminder: PreparedReminder, id: UUID) async throws
+    func removePending(_ id: UUID) async
+    func removeDelivered(_ id: UUID) async
+}
+
+protocol ReminderRecordStore: Sendable {
+    func load() throws -> [ReminderRecord]
+    func save(_ records: [ReminderRecord]) throws
+}
+
 actor LocalReminderScheduler {
-    private let center = UNUserNotificationCenter.current()
-    private let storageKey = "iris.local.reminders.v1"
+    private let backend: any ReminderSchedulerBackend
+    private let store: any ReminderRecordStore
+
+    init() {
+        self.backend = IOSReminderSchedulerBackend(center: .current())
+        self.store = UserDefaultsReminderRecordStore(storageKey: "iris.local.reminders.v1")
+    }
+
+    init(backend: any ReminderSchedulerBackend, store: any ReminderRecordStore) {
+        self.backend = backend
+        self.store = store
+    }
 
     func schedule(_ reminder: PreparedReminder, userConfirmed: Bool) async throws -> UUID {
         try ReminderScheduleRules.validate(reminder, userConfirmed: userConfirmed, now: Date())
-
-        let settings = await center.notificationSettings()
-        var authorized = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        if !authorized {
-            authorized = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        var saved = try store.load()
+        if !(await backend.authorizationGranted()) {
+            guard try await backend.requestAuthorization() else {
+                throw ReminderSchedulingError.permissionDenied
+            }
         }
-        guard authorized else { throw ReminderSchedulingError.permissionDenied }
-        var saved = try loadRecords()
-
         let id = UUID()
-        let content = UNMutableNotificationContent()
-        content.title = "Iris reminder"
-        content.body = String(reminder.title.prefix(120))
-        content.sound = .default
-        let interval = reminder.dueAt.timeIntervalSinceNow
-        guard interval > 1 else { throw ReminderSchedulingError.invalidDate }
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-        let request = UNNotificationRequest(identifier: id.uuidString, content: content, trigger: trigger)
-        try await center.add(request)
-
+        try await backend.add(reminder, id: id)
         saved.append(ReminderRecord(id: id, title: reminder.title, dueAt: reminder.dueAt))
         do {
-            try saveRecords(saved)
+            try store.save(saved)
         } catch {
-            center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
+            await backend.removePending(id)
             throw error
         }
         return id
@@ -40,57 +51,81 @@ actor LocalReminderScheduler {
 
     func reschedule(_ id: UUID, with reminder: PreparedReminder, userConfirmed: Bool) async throws -> UUID {
         try ReminderScheduleRules.validate(reminder, userConfirmed: userConfirmed, now: Date())
-        var saved = try loadRecords()
+        var saved = try store.load()
         guard saved.contains(where: { $0.id == id }) else {
             throw ReminderSchedulingError.reminderNotFound
         }
-
-        let settings = await center.notificationSettings()
-        var authorized = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        if !authorized {
-            authorized = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        if !(await backend.authorizationGranted()) {
+            guard try await backend.requestAuthorization() else {
+                throw ReminderSchedulingError.permissionDenied
+            }
         }
-        guard authorized else { throw ReminderSchedulingError.permissionDenied }
-
         let replacementID = UUID()
-        let content = UNMutableNotificationContent()
-        content.title = "Iris reminder"
-        content.body = String(reminder.title.prefix(120))
-        content.sound = .default
-        let interval = reminder.dueAt.timeIntervalSinceNow
-        guard interval > 1 else { throw ReminderSchedulingError.invalidDate }
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-        let request = UNNotificationRequest(identifier: replacementID.uuidString, content: content, trigger: trigger)
-        try await center.add(request)
-
+        try await backend.add(reminder, id: replacementID)
         saved.removeAll { $0.id == id }
         saved.append(ReminderRecord(id: replacementID, title: reminder.title, dueAt: reminder.dueAt))
         do {
-            try saveRecords(saved)
+            try store.save(saved)
         } catch {
-            center.removePendingNotificationRequests(withIdentifiers: [replacementID.uuidString])
+            await backend.removePending(replacementID)
             throw error
         }
-        center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
-        center.removeDeliveredNotifications(withIdentifiers: [id.uuidString])
+        await backend.removePending(id)
+        await backend.removeDelivered(id)
         return replacementID
     }
 
     func cancel(_ id: UUID) async throws {
-        try saveRecords(try loadRecords().filter { $0.id != id })
-        center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
-        center.removeDeliveredNotifications(withIdentifiers: [id.uuidString])
+        try store.save(try store.load().filter { $0.id != id })
+        await backend.removePending(id)
+        await backend.removeDelivered(id)
     }
 
-    func reminders() throws -> [ReminderRecord] { try loadRecords() }
+    func reminders() throws -> [ReminderRecord] { try store.load() }
+}
 
-    private func loadRecords() throws -> [ReminderRecord] {
+private struct IOSReminderSchedulerBackend: ReminderSchedulerBackend {
+    let center: UNUserNotificationCenter
+
+    func authorizationGranted() async -> Bool {
+        let settings = await center.notificationSettings()
+        return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+    }
+
+    func requestAuthorization() async throws -> Bool {
+        try await center.requestAuthorization(options: [.alert, .sound, .badge])
+    }
+
+    func add(_ reminder: PreparedReminder, id: UUID) async throws {
+        let interval = reminder.dueAt.timeIntervalSinceNow
+        guard interval > 1 else { throw ReminderSchedulingError.invalidDate }
+        let content = UNMutableNotificationContent()
+        content.title = "Iris reminder"
+        content.body = String(reminder.title.prefix(120))
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+        try await center.add(UNNotificationRequest(identifier: id.uuidString, content: content, trigger: trigger))
+    }
+
+    func removePending(_ id: UUID) async {
+        center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
+    }
+
+    func removeDelivered(_ id: UUID) async {
+        center.removeDeliveredNotifications(withIdentifiers: [id.uuidString])
+    }
+}
+
+private struct UserDefaultsReminderRecordStore: ReminderRecordStore {
+    let storageKey: String
+
+    func load() throws -> [ReminderRecord] {
         guard let data = UserDefaults.standard.data(forKey: storageKey) else { return [] }
         return try JSONDecoder().decode([ReminderRecord].self, from: data)
     }
 
-    private func saveRecords(_ records: [ReminderRecord]) throws {
-        UserDefaults.standard.set(try JSONEncoder().encode(records), forKey: storageKey)
+    func save(_ records: [ReminderRecord]) throws {
+        try UserDefaults.standard.setThrowing(try JSONEncoder().encode(records), forKey: storageKey)
     }
 }
 
