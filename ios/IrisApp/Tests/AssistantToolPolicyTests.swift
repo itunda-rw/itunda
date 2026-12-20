@@ -304,6 +304,33 @@ final class LocalConversationStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), original)
     }
 
+
+    func testConcurrentAppendsPreserveEveryMessage() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            deleteKey(keyTag)
+        }
+        let store = try LocalConversationStore(applicationSupportDirectory: directory, keyTag: keyTag)
+        let messages = (1...40).map { index in
+            StoredConversationMessage(role: "user", content: "Message \\(index)", createdAt: Date(timeIntervalSince1970: TimeInterval(index)))
+        }
+
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for message in messages {
+                group.addTask {
+                    _ = try await store.append(message)
+                }
+            }
+            try await group.waitForAll()
+        }
+
+        let restored = try await store.load()
+        XCTAssertEqual(restored.count, messages.count)
+        XCTAssertEqual(Set(restored.map(\\.id)), Set(messages.map(\\.id)))
+    }
+
     private func deleteKey(_ tag: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
