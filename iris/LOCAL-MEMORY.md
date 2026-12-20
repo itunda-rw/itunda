@@ -24,12 +24,15 @@ Semantic memories are stored separately from raw conversation history in a secon
 - The store supports list, save/upsert (the edit path), delete-by-ID, and clear. The app must call save only after a user explicitly approves the exact memory.
 - Empty content, unsupported categories, and content longer than 500 characters are rejected. Reads fail closed if the encryption key is missing; they do not silently generate a replacement key.
 - Both native chat screens now expose a saved-memory manager. Users can add the exact text, choose a category, edit an existing record, and confirm deletion. Conversation text is not automatically promoted into semantic memory.
+- Both platforms now have a bounded lexical retrieval helper: it selects up to five approved memories that share meaningful terms with the latest user message, ranks them by overlap and recency, and caps the context block at 1,500 characters by default. No network or embedding service is involved.
+- A request builder on each platform inserts that context into a system message for the on-device inference interface. Existing system instructions are preserved, unrelated memories are omitted, and the memory block is explicitly labelled as context rather than instructions.
+- The request builder is ready for the local runtime adapter, but it is not yet called by the chat send flow because the current runtime is still the unavailable placeholder. No model is installed and no inference is occurring.
 - There is still no model-driven extraction, background learning, embedding index, or cloud sync.
-- Android and iOS tests cover save/edit/list/delete, validation, and missing-key preservation. The manager UI itself has not yet been device-tested. Tests are committed but have not been executed.
+- Android and iOS tests cover save/edit/list/delete, validation, missing-key preservation, relevant-memory ranking, irrelevant-memory exclusion, context-size limits, and generation-request assembly. The manager UI and retrieval behavior have not yet been device-tested. Tests are committed but have not been executed.
 
 ## Limitations
 
-- Semantic memory is integrated into the chat UI for manual management, but not yet into the retrieval pipeline. There are no embeddings, summarization or automatic extraction.
+- Semantic memory is integrated into the chat UI for manual management. Local lexical retrieval and inference-request assembly are implemented, but the current chat flow cannot use them until a real on-device inference runtime is integrated. There are no embeddings, summarization or automatic extraction.
 - No app-level lock or biometric reauthentication policy is implemented.
 - Key rotation, migration, backup and recovery behavior need device tests and explicit design.
 - Fake-key Android tests and isolated-Keychain iOS tests cover encrypted round trips/appends, AES-GCM tamper rejection, and missing-key fail-closed behavior that preserves existing ciphertext. Both platforms have concurrent-append tests that issue 40 overlapping appends and assert that no message is lost.
@@ -39,4 +42,4 @@ Semantic memories are stored separately from raw conversation history in a secon
 
 ## Next
 
-Run the native tests on Android and iOS, then test the memory manager on physical Android and iOS devices. Any future memory suggestions must show the exact proposed text and require user approval before saving.
+Run the native tests on Android and iOS, test the manager and retrieval on physical devices, then wire the request builder into the selected local inference adapter. Any future memory suggestions must show the exact proposed text and require user approval before saving.
