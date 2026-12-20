@@ -18,6 +18,8 @@ private struct IrisChatView: View {
     @State private var conversationStore: LocalConversationStore?
     @State private var persistenceTask: Task<Void, Never>?
     @State private var showingReminderEditor = false
+    @State private var showingReminderManager = false
+    @State private var reminderRecords: [ReminderRecord] = []
     @State private var showingReminderReview = false
     @State private var reminderTitle = ""
     @State private var reminderDueAt = Date().addingTimeInterval(300)
@@ -35,6 +37,8 @@ private struct IrisChatView: View {
                 }
                 Spacer()
                 if !showingModels {
+                    Button("My reminders") { refreshReminders(); showingReminderManager = true }
+                        .buttonStyle(.bordered)
                     Button("Reminder") {
                         reminderTitle = ""
                         reminderDueAt = Date().addingTimeInterval(300)
@@ -106,7 +110,41 @@ private struct IrisChatView: View {
             }
         }
         .padding(20)
-        .task { await loadLocalState() }
+        .task { await loadLocalState(); refreshReminders() }
+        .sheet(isPresented: $showingReminderManager) {
+            NavigationStack {
+                List {
+                    if reminderRecords.isEmpty {
+                        Text("No upcoming reminders are saved on this device.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(reminderRecords) { reminder in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(reminder.title).font(.headline)
+                            Text(reminder.dueAt.formatted(date: .complete, time: .shortened))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            Button("Cancel reminder", role: .destructive) {
+                                Task {
+                                    do {
+                                        try await reminderScheduler.cancel(reminder.id)
+                                        refreshReminders()
+                                        persistenceStatus = "Reminder cancelled."
+                                    } catch {
+                                        persistenceStatus = error.localizedDescription
+                                    }
+                                }
+                            }
+                        }.padding(.vertical, 4)
+                    }
+                }
+                .navigationTitle("Your reminders")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showingReminderManager = false }
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showingReminderEditor) {
             NavigationStack {
                 Form {
@@ -185,6 +223,11 @@ private struct IrisChatView: View {
     }
 
     @MainActor
+    private func refreshReminders() {
+        Task { reminderRecords = await reminderScheduler.reminders().filter { $0.dueAt > Date() }.sorted { $0.dueAt < $1.dueAt } }
+    }
+
+    @MainActor
     private func schedulePreparedReminder() {
         guard let reminder = preparedReminder else { return }
         preparedReminder = nil
@@ -193,6 +236,7 @@ private struct IrisChatView: View {
                 _ = try await reminderScheduler.schedule(reminder, userConfirmed: true)
                 reminderStatus = "Reminder scheduled on this device."
                 persistenceStatus = reminderStatus
+                refreshReminders()
             } catch {
                 reminderStatus = error.localizedDescription
                 persistenceStatus = reminderStatus
