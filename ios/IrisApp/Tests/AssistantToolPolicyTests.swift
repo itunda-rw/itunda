@@ -307,14 +307,14 @@ final class LocalConversationStoreTests: XCTestCase {
 
     func testConcurrentAppendsPreserveEveryMessage() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        let keyTag = "rw.itunda.iris.tests.\(UUID().uuidString)"
         defer {
             try? FileManager.default.removeItem(at: directory)
             deleteKey(keyTag)
         }
         let store = try LocalConversationStore(applicationSupportDirectory: directory, keyTag: keyTag)
         let messages = (1...40).map { index in
-            StoredConversationMessage(role: "user", content: "Message \\(index)", createdAt: Date(timeIntervalSince1970: TimeInterval(index)))
+            StoredConversationMessage(role: "user", content: "Message \(index)", createdAt: Date(timeIntervalSince1970: TimeInterval(index)))
         }
 
         try await withThrowingTaskGroup(of: Void.self) { group in
@@ -328,7 +328,7 @@ final class LocalConversationStoreTests: XCTestCase {
 
         let restored = try await store.load()
         XCTAssertEqual(restored.count, messages.count)
-        XCTAssertEqual(Set(restored.map(\\.id)), Set(messages.map(\\.id)))
+        XCTAssertEqual(Set(restored.map(\.id)), Set(messages.map(\.id)))
     }
 
     private func deleteKey(_ tag: String) {
