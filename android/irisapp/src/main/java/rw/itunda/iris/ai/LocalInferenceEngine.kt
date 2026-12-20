@@ -4,7 +4,8 @@ package rw.itunda.iris.ai
  * Iris-owned boundary for on-device language-model inference.
  *
  * Implementations must execute inference on this device. This contract deliberately
- * contains no HTTP client, account, or remote-model concept.
+ * contains no HTTP client, account, or remote-model concept. Every concrete adapter must
+ * call GenerationRequestValidator.validate before passing data to a native runtime.
  */
 interface LocalInferenceEngine {
     suspend fun getStatus(): RuntimeStatus
