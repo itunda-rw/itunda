@@ -23,7 +23,7 @@ gradle :spike:assembleDebug
 - Independent Swift Package under this folder.
 - Exact LiteRT-LM package version: 0.21.0.
 - The spike accepts bounded system/user/assistant/tool history and generation options, creates a conversation from prior turns, then sends the final user turn exactly once.
-- It streams non-empty text chunks, reports proposed tool calls to the caller, and fails closed; automatic tool execution is explicitly disabled and no tools are registered.
+- It exposes model load/unload and runtime status, streams non-empty text chunks and tool-call proposals as data, and supports cancellation. Automatic tool execution is explicitly disabled and no tools are registered.
 - Request checks mirror Iris limits: 1–64 messages, 16,000 UTF-16 code units per message, 64,000 total, temperature 0–2, top-p 0–1, and 1–2,048 output tokens.
 
 Run on a Mac with Xcode 15+:
@@ -40,4 +40,4 @@ For a real iPhone performance test, integrate this package into a temporary iOS 
 - These are integration spikes, not production Iris adapters.
 - No model binary is committed. Place a compatible `.litertlm` file in app-private storage and pass its path/URL.
 - A dedicated GitHub Actions workflow compiles the Android spike and runs the iOS Swift package tests on changes to this folder. Physical-device execution and performance still require real Android and iPhone hardware; no build or device success is claimed.
-- The production app's provider-neutral `LocalInferenceEngine` contract remains unchanged.
+- Both spikes now cover the lifecycle shape expected by Iris (load, unload, status, generate, cancel) while remaining isolated from production app dependencies. They do not yet conform directly to the production `LocalInferenceEngine` types, and neither is verified by a successful CI run.
