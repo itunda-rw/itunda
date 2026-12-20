@@ -182,10 +182,9 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
-
+        // Restore the alarm even if notification permission was revoked after scheduling.
+        // The delivery receiver checks permission at fire time; keeping the alarm lets
+        // the reminder still notify if permission is re-enabled before its due time.
         val store = ReminderStore(context)
         val now = System.currentTimeMillis()
         val records = runCatching { store.all() }.getOrElse { return }
