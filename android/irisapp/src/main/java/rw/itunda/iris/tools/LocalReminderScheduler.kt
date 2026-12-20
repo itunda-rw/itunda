@@ -154,6 +154,20 @@ private class ReminderStore(context: Context) {
     }
 
     @Synchronized
+    fun consume(id: UUID): ReminderRecord? {
+        return try {
+            val current = all()
+            val record = current.firstOrNull { it.id == id } ?: return null
+            val committed = preferences.edit()
+                .putString(KEY_RECORDS, encode(current.filterNot { it.id == id }))
+                .commit()
+            if (committed) record else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
     fun all(): List<ReminderRecord> {
         val raw = preferences.getString(KEY_RECORDS, null) ?: return emptyList()
         return try {
@@ -198,9 +212,10 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val idText = intent.getStringExtra(LocalReminderScheduler.EXTRA_ID) ?: return
         val id = runCatching { UUID.fromString(idText) }.getOrNull() ?: return
-        val title = intent.getStringExtra(LocalReminderScheduler.EXTRA_TITLE)?.take(120) ?: return
-        // A fired one-shot reminder is no longer active, even if notification permission was revoked.
-        ReminderStore(context).remove(id)
+        // Only deliver an active saved reminder. This also suppresses stale alarms left
+        // behind by cancellation or a completed reschedule.
+        val record = ReminderStore(context).consume(id) ?: return
+        val title = record.title
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
