@@ -65,3 +65,53 @@ final class AssistantToolPolicyTests: XCTestCase {
         }
     }
 }
+
+final class ReminderScheduleRulesTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    func testRequiresExplicitConfirmation() {
+        XCTAssertThrowsError(
+            try ReminderScheduleRules.validate(
+                PreparedReminder(title: "Call home", dueAt: Date(timeIntervalSince1970: 4_070_908_800)),
+                userConfirmed: false,
+                now: now
+            )
+        ) { error in
+            XCTAssertEqual(error as? ReminderSchedulingError, .confirmationRequired)
+        }
+    }
+
+    func testRejectsBlankAndOversizedTitles() {
+        for title in ["  ", String(repeating: "x", count: 121)] {
+            XCTAssertThrowsError(
+                try ReminderScheduleRules.validate(
+                    PreparedReminder(title: title, dueAt: Date(timeIntervalSince1970: 4_070_908_800)),
+                    userConfirmed: true,
+                    now: now
+                )
+            ) { error in
+                XCTAssertEqual(error as? ReminderSchedulingError, .invalidTitle)
+            }
+        }
+    }
+
+    func testRejectsPastAndAcceptsFutureTimes() {
+        XCTAssertThrowsError(
+            try ReminderScheduleRules.validate(
+                PreparedReminder(title: "Call", dueAt: Date(timeIntervalSince1970: 1_600_000_000)),
+                userConfirmed: true,
+                now: now
+            )
+        ) { error in
+            XCTAssertEqual(error as? ReminderSchedulingError, .invalidDate)
+        }
+
+        XCTAssertNoThrow(
+            try ReminderScheduleRules.validate(
+                PreparedReminder(title: "Call", dueAt: Date(timeIntervalSince1970: 4_070_908_800)),
+                userConfirmed: true,
+                now: now
+            )
+        )
+    }
+}
