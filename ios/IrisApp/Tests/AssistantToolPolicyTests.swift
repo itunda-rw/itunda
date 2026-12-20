@@ -1,4 +1,5 @@
 import XCTest
+import Security
 @testable import IrisApp
 
 final class AssistantToolPolicyTests: XCTestCase {
@@ -241,5 +242,74 @@ final class LocalReminderSchedulerTests: XCTestCase {
         }
         func removePending(_ id: UUID) async { removedPending.append(id) }
         func removeDelivered(_ id: UUID) async { removedDelivered.append(id) }
+    }
+}
+
+
+final class LocalConversationStoreTests: XCTestCase {
+    func testEncryptedHistoryRoundTripsAndAppends() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            deleteKey(keyTag)
+        }
+        let store = try LocalConversationStore(applicationSupportDirectory: directory, keyTag: keyTag)
+        let first = StoredConversationMessage(role: "user", content: "Hello", createdAt: Date(timeIntervalSince1970: 100))
+        let second = StoredConversationMessage(role: "assistant", content: "Hi", createdAt: Date(timeIntervalSince1970: 200))
+
+        try await store.replace([first])
+        let appended = try await store.append(second)
+        XCTAssertEqual(appended, [first, second])
+        let restored = try await store.load()
+        XCTAssertEqual(restored, [first, second])
+        let file = directory.appendingPathComponent("Iris/Private/conversations.enc")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testTamperedCiphertextIsRejected() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            deleteKey(keyTag)
+        }
+        let store = try LocalConversationStore(applicationSupportDirectory: directory, keyTag: keyTag)
+        try await store.replace([StoredConversationMessage(role: "user", content: "Secret")])
+        let file = directory.appendingPathComponent("Iris/Private/conversations.enc")
+        var bytes = try Data(contentsOf: file)
+        bytes[bytes.index(before: bytes.endIndex)] ^= 0x01
+        try bytes.write(to: file, options: [.atomic])
+
+        do {
+            _ = try await store.load()
+            XCTFail("Tampered ciphertext must not be accepted.")
+        } catch { }
+    }
+
+    func testMissingKeyFailsClosedAndPreservesCiphertext() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try LocalConversationStore(applicationSupportDirectory: directory, keyTag: keyTag)
+        try await store.replace([StoredConversationMessage(role: "user", content: "Keep me")])
+        let file = directory.appendingPathComponent("Iris/Private/conversations.enc")
+        let original = try Data(contentsOf: file)
+        deleteKey(keyTag)
+
+        do {
+            _ = try await store.load()
+            XCTFail("A missing encryption key must not be recreated for existing ciphertext.")
+        } catch { }
+        XCTAssertEqual(try Data(contentsOf: file), original)
+    }
+
+    private func deleteKey(_ tag: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "rw.itunda.iris",
+            kSecAttrAccount as String: tag,
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 }
