@@ -110,7 +110,7 @@ struct ReminderRecord: Codable, Identifiable, Sendable {
     let dueAt: Date
 }
 
-enum ReminderSchedulingError: LocalizedError {
+enum ReminderSchedulingError: LocalizedError, Equatable {
     case confirmationRequired
     case invalidDate
     case invalidTitle
