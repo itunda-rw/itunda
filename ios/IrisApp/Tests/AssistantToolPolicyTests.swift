@@ -334,7 +334,7 @@ final class LocalConversationStoreTests: XCTestCase {
 
     func testFailedAtomicWritePreservesPreviousEncryptedHistory() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let keyTag = "rw.itunda.iris.tests.\\(UUID().uuidString)"
+        let keyTag = "rw.itunda.iris.tests.\(UUID().uuidString)"
         defer {
             try? FileManager.default.removeItem(at: directory)
             deleteKey(keyTag)
