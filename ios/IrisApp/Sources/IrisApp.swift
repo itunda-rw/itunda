@@ -17,6 +17,13 @@ private struct IrisChatView: View {
     @State private var persistenceStatus = "Opening encrypted history…"
     @State private var conversationStore: LocalConversationStore?
     @State private var persistenceTask: Task<Void, Never>?
+    @State private var showingReminderEditor = false
+    @State private var showingReminderReview = false
+    @State private var reminderTitle = ""
+    @State private var reminderDueAt = Date().addingTimeInterval(300)
+    @State private var preparedReminder: PreparedReminder?
+    @State private var reminderStatus = ""
+    private let reminderScheduler = LocalReminderScheduler()
     private let catalog = EmptyModelCatalog()
 
     var body: some View {
@@ -27,6 +34,14 @@ private struct IrisChatView: View {
                     Text("Your personal assistant").foregroundStyle(.secondary)
                 }
                 Spacer()
+                if !showingModels {
+                    Button("Reminder") {
+                        reminderTitle = ""
+                        reminderDueAt = Date().addingTimeInterval(300)
+                        showingReminderEditor = true
+                    }
+                    .buttonStyle(.bordered)
+                }
                 if !showingModels && !messages.isEmpty {
                     Button("Clear") { showingClearConfirmation = true }
                         .buttonStyle(.bordered)
@@ -92,6 +107,49 @@ private struct IrisChatView: View {
         }
         .padding(20)
         .task { await loadLocalState() }
+        .sheet(isPresented: $showingReminderEditor) {
+            NavigationStack {
+                Form {
+                    Section("Reminder") {
+                        TextField("What should Iris remind you about?", text: $reminderTitle)
+                            .onChange(of: reminderTitle) { value in
+                                if value.count > 120 { reminderTitle = String(value.prefix(120)) }
+                            }
+                        DatePicker("Date and time", selection: $reminderDueAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                    }
+                    Section {
+                        Text("Iris will create a notification on this device. You will review the exact details before it is scheduled.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("Review reminder") {
+                            let title = reminderTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !title.isEmpty, reminderDueAt > Date() else { return }
+                            preparedReminder = PreparedReminder(title: title, dueAt: reminderDueAt)
+                            showingReminderEditor = false
+                            showingReminderReview = true
+                        }
+                        .disabled(reminderTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reminderDueAt <= Date())
+                    }
+                }
+                .navigationTitle("New reminder")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showingReminderEditor = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .alert("Schedule this reminder?", isPresented: $showingReminderReview) {
+            Button("Confirm & schedule") { schedulePreparedReminder() }
+            Button("Cancel", role: .cancel) { preparedReminder = nil }
+        } message: {
+            if let reminder = preparedReminder {
+                Text("\(reminder.title)\n\(reminder.dueAt.formatted(date: .complete, time: .shortened))")
+            } else {
+                Text("No reminder selected.")
+            }
+        }
         .confirmationDialog(
             "Clear conversation history?",
             isPresented: $showingClearConfirmation,
@@ -123,6 +181,22 @@ private struct IrisChatView: View {
             persistenceStatus = "Encrypted on-device history"
         } catch {
             persistenceStatus = "Could not open encrypted history. Existing data was not overwritten."
+        }
+    }
+
+    @MainActor
+    private func schedulePreparedReminder() {
+        guard let reminder = preparedReminder else { return }
+        preparedReminder = nil
+        Task {
+            do {
+                _ = try await reminderScheduler.schedule(reminder, userConfirmed: true)
+                reminderStatus = "Reminder scheduled on this device."
+                persistenceStatus = reminderStatus
+            } catch {
+                reminderStatus = error.localizedDescription
+                persistenceStatus = reminderStatus
+            }
         }
     }
 
