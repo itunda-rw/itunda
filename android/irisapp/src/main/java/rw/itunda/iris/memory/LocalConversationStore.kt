@@ -20,6 +20,16 @@ class LocalConversationStore private constructor(
     private val file: File,
     private val keyProvider: () -> SecretKey,
     private val keyProviderIsProduction: Boolean = false,
+    private val fileWriter: AtomicConversationFileWriter = AtomicConversationFileWriter { target, bytes ->
+        val temporary = File(target.parentFile, "${target.name}.tmp")
+        temporary.writeBytes(bytes)
+        try {
+            java.nio.file.Files.move(temporary.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } catch (error: Exception) {
+            temporary.delete()
+            throw error
+        }
+    },
 ) {
     constructor(context: Context) : this(
         File(context.filesDir, "private/conversations.enc"),
@@ -30,6 +40,9 @@ class LocalConversationStore private constructor(
     }
 
     internal constructor(file: File, keyProvider: () -> SecretKey, testOnly: Unit) : this(file, keyProvider, false)
+
+    internal constructor(file: File, keyProvider: () -> SecretKey, writer: AtomicConversationFileWriter, testOnly: Unit) :
+        this(file, keyProvider, false, writer)
 
     @Synchronized fun load(): List<StoredConversationMessage> {
         if (!file.exists()) return emptyList()
@@ -61,14 +74,7 @@ class LocalConversationStore private constructor(
         cipher.updateAAD(MAGIC)
         val encrypted = cipher.doFinal(array.toString().toByteArray(StandardCharsets.UTF_8))
         val output = ByteBuffer.allocate(HEADER_SIZE + cipher.iv.size + encrypted.size).put(MAGIC).put(cipher.iv).put(encrypted).array()
-        val temporary = File(file.parentFile, "${file.name}.tmp")
-        temporary.writeBytes(output)
-        try {
-            java.nio.file.Files.move(temporary.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        } catch (error: Exception) {
-            temporary.delete()
-            throw error
-        }
+        fileWriter.write(file, output)
     }
 
     @Synchronized fun clear() {
@@ -101,4 +107,9 @@ private object AndroidConversationKeyProvider {
             .build())
         return generator.generateKey()
     }
+}
+
+
+internal fun interface AtomicConversationFileWriter {
+    fun write(target: File, bytes: ByteArray)
 }
