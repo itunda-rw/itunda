@@ -19,6 +19,9 @@ private struct IrisChatView: View {
     @State private var input = ""
     @State private var messages: [ChatLine] = []
     @State private var showingModels = false
+    @State private var runtimeStatus = "Checking local runtime…"
+    @State private var storageStatus = "Checking app storage…"
+    private let catalog = EmptyModelCatalog()
 
     var body: some View {
         VStack(spacing: 16) {
@@ -35,11 +38,11 @@ private struct IrisChatView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(showingModels ? "On-device models" : "Private on-device AI")
+                Text(showingModels ? "On-device model manager" : "Private on-device AI")
                     .font(.headline)
                 Text(showingModels
-                     ? "No model has been approved for installation yet. Iris will only offer models with verified sources, compatibility details and SHA-256 checksums."
-                     : "The local AI runtime is not installed yet. No cloud service will be used as a fallback.")
+                     ? "\(catalog.availableModels().count) approved models available. A model is offered only after its artifact, license, compatibility and checksum have been verified."
+                     : runtimeStatus)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -48,10 +51,15 @@ private struct IrisChatView: View {
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
 
             if showingModels {
-                Spacer()
-                Text("Model downloads are not enabled yet. Model files will be verified locally before Iris can load them.")
-                    .foregroundStyle(.secondary)
-                Spacer()
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Approved model catalogue: \(catalog.availableModels().count)")
+                    Text(storageStatus)
+                    Text("The native downloader and checksum verifier are implemented, but the catalogue is intentionally empty. No unverified model will be offered.")
+                    Text("Once a model is approved, Iris will ask you to review its license before downloading it.")
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
@@ -86,6 +94,22 @@ private struct IrisChatView: View {
             }
         }
         .padding(20)
+        .task { refreshLocalStatus() }
+    }
+
+    private func refreshLocalStatus() {
+        let status = UnavailableLocalInferenceEngine()
+        Task {
+            let current = await status.status()
+            runtimeStatus = current.detail ?? current.state.rawValue
+        }
+        do {
+            let storage = try ModelStorage()
+            let bytes = try storage.availableBytes()
+            storageStatus = "Available device storage: \(bytes / (1024 * 1024 * 1024)) GB"
+        } catch {
+            storageStatus = "Storage information is currently unavailable."
+        }
     }
 
     private func send() {
@@ -93,9 +117,5 @@ private struct IrisChatView: View {
         guard !prompt.isEmpty else { return }
         messages.append(ChatLine(text: prompt, fromUser: true))
         input = ""
-        messages.append(ChatLine(
-            text: "I can't answer yet because the on-device AI model is not installed. No cloud service was contacted.",
-            fromUser: false
-        ))
     }
 }
