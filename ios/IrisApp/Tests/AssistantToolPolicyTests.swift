@@ -476,7 +476,7 @@ final class LocalMemoryContextBuilderTests: XCTestCase {
             maxCharacters: 180
         )
         XCTAssertNotNil(context)
-        XCTAssertLessThanOrEqual(context!.components(separatedBy: "\\n").count, 3)
+        XCTAssertLessThanOrEqual(context!.components(separatedBy: "\n").count, 3)
         XCTAssertLessThanOrEqual(context!.count, 180)
         XCTAssertNil(LocalMemoryContextBuilder.build(query: "Japanese", memories: memories, maxMemories: 11))
     }
