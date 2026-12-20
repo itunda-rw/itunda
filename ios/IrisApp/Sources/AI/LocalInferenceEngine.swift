@@ -2,6 +2,7 @@ import Foundation
 
 /// Iris-owned boundary for on-device language-model inference.
 /// Implementations run inference on this device; this contract has no remote-model path.
+/// Every concrete adapter must call GenerationRequestValidator.validate before native inference.
 protocol LocalInferenceEngine: Sendable {
     func status() async -> RuntimeStatus
     func load(modelID: String) async throws
