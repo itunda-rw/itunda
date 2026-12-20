@@ -16,6 +16,7 @@ private struct IrisChatView: View {
     @State private var storageStatus = "Checking app storage…"
     @State private var persistenceStatus = "Opening encrypted history…"
     @State private var conversationStore: LocalConversationStore?
+    @State private var persistenceTask: Task<Void, Never>?
     private let catalog = EmptyModelCatalog()
 
     var body: some View {
@@ -125,19 +126,23 @@ private struct IrisChatView: View {
         }
     }
 
+    @MainActor
     private func send() {
         let prompt = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return }
-        let updated = messages + [StoredConversationMessage(role: "user", content: prompt)]
-        messages = updated
+        let message = StoredConversationMessage(role: "user", content: prompt)
+        messages.append(message)
         input = ""
         guard let store = conversationStore else {
             persistenceStatus = "Message is visible, but encrypted storage is unavailable."
             return
         }
-        Task {
+        let previous = persistenceTask
+        persistenceTask = Task {
+            await previous?.value
             do {
-                try await store.replace(updated)
+                let persisted = try await store.append(message)
+                messages = persisted
                 persistenceStatus = "Encrypted on-device history"
             } catch {
                 persistenceStatus = "Message is visible, but could not be saved securely."
@@ -145,9 +150,12 @@ private struct IrisChatView: View {
         }
     }
 
+    @MainActor
     private func clearHistory() {
         guard let store = conversationStore else { return }
-        Task {
+        let previous = persistenceTask
+        persistenceTask = Task {
+            await previous?.value
             do {
                 try await store.clear()
                 messages = []
