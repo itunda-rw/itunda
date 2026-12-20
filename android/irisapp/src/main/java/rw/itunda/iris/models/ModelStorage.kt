@@ -2,6 +2,8 @@ package rw.itunda.iris.models
 
 import android.content.Context
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 data class ModelStorageStatus(
@@ -16,11 +18,15 @@ data class InstalledModel(
     val sha256: String,
 )
 
-/** Local-only model storage. Downloads are a separate, not-yet-enabled capability. */
 class ModelStorage(context: Context) {
     private val modelDirectory = File(context.filesDir, "models").apply { mkdirs() }
 
     fun availableBytes(): Long = modelDirectory.usableSpace
+
+    fun partialFile(model: ModelDescriptor): File {
+        require(model.fileName.matches(Regex("[A-Za-z0-9._-]+")))
+        return File(modelDirectory, "${model.fileName}.part")
+    }
 
     fun findInstalled(model: ModelDescriptor): InstalledModel? {
         val file = File(modelDirectory, model.fileName)
@@ -39,11 +45,12 @@ class ModelStorage(context: Context) {
         val destination = File(modelDirectory, model.fileName)
         val staging = File(modelDirectory, "${model.fileName}.verified")
         temporaryFile.copyTo(staging, overwrite = true)
-        if (destination.exists() && !destination.delete()) {
-            staging.delete()
-            error("Could not replace the previous model.")
-        }
-        check(staging.renameTo(destination)) { "Could not finalize model installation." }
+        Files.move(
+            staging.toPath(),
+            destination.toPath(),
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
         return InstalledModel(model.id, destination, destination.length(), digest)
     }
 
