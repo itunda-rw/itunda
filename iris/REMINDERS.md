@@ -11,9 +11,12 @@
 
 ## Current limitations
 
-- The scheduler APIs are not yet connected to the chat UI or the model tool event path. No model-originated reminder can currently be scheduled.
-- A dedicated review/confirmation UI must show the exact title and local date/time, then invoke the scheduler only after the user taps confirm.
-- Android's inexact alarm may be delivered later than requested. This avoids special exact-alarm access. Reboot rescheduling and durable reminder-record storage are not yet implemented on Android.
+- A manual native reminder flow is now available from the chat header on Android and iOS. The user enters a title and local date/time, reviews the exact details, then explicitly confirms scheduling.
+- Android requests `POST_NOTIFICATIONS` at the point the user confirms a reminder (Android 13+); the editor explains why the permission is needed. A granted permission is not treated as consent to schedule—the separate confirmation is still required.
+- iOS requests notification authorization from the native scheduler only after the user confirms the reviewed reminder.
+- The model tool event path is still not connected. No model-originated reminder can currently be scheduled.
+- Reminder editing and confirmation are implemented, but the reminder list, edit/reschedule UI and cancellation controls are not yet exposed.
+- Android uses an inexact alarm and may deliver later than requested. Durable reminder records and reboot rescheduling are not yet implemented on Android.
 - iOS notification authorization can be denied or changed in Settings. The UI must present that state clearly.
 - Time-zone presentation and daylight-saving behavior need a deliberate product decision; the tool contract currently accepts an absolute timestamp.
 - Add tests for permission denial, cancellation, past timestamps, duplicate requests, reboot/relaunch behavior and notification delivery on real devices.
