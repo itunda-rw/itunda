@@ -22,8 +22,8 @@ class LocalConversationStore private constructor(
     private val keyProviderIsProduction: Boolean = false,
     private val fileWriter: AtomicConversationFileWriter = AtomicConversationFileWriter { target, bytes ->
         val temporary = File(target.parentFile, "${target.name}.tmp")
-        temporary.writeBytes(bytes)
         try {
+            temporary.writeBytes(bytes)
             java.nio.file.Files.move(temporary.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         } catch (error: Exception) {
             temporary.delete()
