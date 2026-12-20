@@ -30,13 +30,14 @@ enum LocalConversationStoreError: LocalizedError {
 
 actor LocalConversationStore {
     private let fileURL: URL
-    private let keyTag = "rw.itunda.iris.local-conversations.v1"
+    private let keyTag: String
 
-    init(applicationSupportDirectory: URL? = nil) throws {
+    init(applicationSupportDirectory: URL? = nil, keyTag: String = "rw.itunda.iris.local-conversations.v1") throws {
         let base = applicationSupportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let directory = base.appendingPathComponent("Iris/Private", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         fileURL = directory.appendingPathComponent("conversations.enc")
+        self.keyTag = keyTag
     }
 
     func load() throws -> [StoredConversationMessage] {
@@ -45,7 +46,7 @@ actor LocalConversationStore {
         let magic = Data([0x49, 0x52, 0x49, 0x53, 0x01])
         guard data.count > magic.count, data.prefix(magic.count) == magic else { throw LocalConversationStoreError.invalidEncryptedFile }
         let box = try AES.GCM.SealedBox(combined: Data(data.dropFirst(magic.count)))
-        let plaintext = try AES.GCM.open(box, using: key(), authenticating: magic)
+        let plaintext = try AES.GCM.open(box, using: key(createIfMissing: false), authenticating: magic)
         return try JSONDecoder().decode([StoredConversationMessage].self, from: plaintext)
     }
 
@@ -58,7 +59,7 @@ actor LocalConversationStore {
     func replace(_ messages: [StoredConversationMessage]) throws {
         let magic = Data([0x49, 0x52, 0x49, 0x53, 0x01])
         let plaintext = try JSONEncoder().encode(messages)
-        let box = try AES.GCM.seal(plaintext, using: key(), authenticating: magic)
+        let box = try AES.GCM.seal(plaintext, using: key(createIfMissing: true), authenticating: magic)
         guard let combined = box.combined else { throw LocalConversationStoreError.invalidEncryptedFile }
         var output = magic
         output.append(combined)
@@ -69,7 +70,7 @@ actor LocalConversationStore {
         if FileManager.default.fileExists(atPath: fileURL.path) { try FileManager.default.removeItem(at: fileURL) }
     }
 
-    private func key() throws -> SymmetricKey {
+    private func key(createIfMissing: Bool) throws -> SymmetricKey {
         let baseQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "rw.itunda.iris",
@@ -82,6 +83,7 @@ actor LocalConversationStore {
         let status = SecItemCopyMatching(readQuery as CFDictionary, &result)
         if status == errSecSuccess, let data = result as? Data { return SymmetricKey(data: data) }
         guard status == errSecItemNotFound else { throw LocalConversationStoreError.keychain(status) }
+        guard createIfMissing else { throw LocalConversationStoreError.keychain(errSecItemNotFound) }
 
         let newKey = SymmetricKey(size: .bits256)
         let keyData = newKey.withUnsafeBytes { Data($0) }
