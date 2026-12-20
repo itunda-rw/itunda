@@ -21,6 +21,16 @@ class LocalMemoryContextBuilderTest {
         assertTrue(!context.contains("Lives in Korea"))
     }
 
+    @Test fun excludesMemoriesTheUserOptedOutOf() {
+        val memories = listOf(
+            memory("disabled", "goal", "Learn Japanese", 100L).copy(useForPersonalization = false),
+            memory("enabled", "goal", "Practice Japanese speaking", 90L),
+        )
+        val context = LocalMemoryContextBuilder.build("Japanese speaking", memories)
+        assertTrue(context!!.contains("Practice Japanese speaking"))
+        assertTrue(!context.contains("Learn Japanese"))
+    }
+
     @Test fun returnsNullForUnmatchedOrEmptyQueries() {
         val memories = listOf(memory("a", "goal", "Learn Japanese"))
         assertNull(LocalMemoryContextBuilder.build("weather tomorrow", memories))
