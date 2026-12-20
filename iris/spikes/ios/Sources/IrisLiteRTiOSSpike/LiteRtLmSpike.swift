@@ -46,7 +46,7 @@ public struct SpikeGenerationRequest: Sendable {
     }
 }
 
-public enum SpikeRuntimeState: Sendable {
+public enum SpikeRuntimeState: Sendable, Equatable {
     case modelNotInstalled
     case loading
     case ready
@@ -63,7 +63,6 @@ public struct SpikeRuntimeStatus: Sendable {
 public enum LiteRtLmSpikeError: LocalizedError {
     case modelFileMissing
     case invalidRequest(String)
-    case modelRequestedTools
 
     public var errorDescription: String? {
         switch self {
@@ -71,8 +70,6 @@ public enum LiteRtLmSpikeError: LocalizedError {
             return "The local model file does not exist."
         case .invalidRequest(let reason):
             return reason
-        case .modelRequestedTools:
-            return "The model proposed a tool call. Iris policy must validate and confirm it before any execution."
         }
     }
 }
@@ -155,10 +152,11 @@ public actor LiteRtLmSpike {
 
         let lastMessage = request.messages[request.messages.count - 1]
         let userMessage = Message(lastMessage.content, role: .user)
-        for try await chunk in nextConversation.sendMessageStream(
-            userMessage,
-            maxOutputTokens: request.options.maxOutputTokens
-        ) {
+        do {
+            for try await chunk in nextConversation.sendMessageStream(
+                userMessage,
+                maxOutputTokens: request.options.maxOutputTokens
+            ) {
             if !chunk.toolCalls.isEmpty {
                 let proposals = try chunk.toolCalls.map { call -> SpikeToolCall in
                     let data = try JSONSerialization.data(withJSONObject: call.arguments, options: [.sortedKeys])
@@ -169,8 +167,12 @@ public actor LiteRtLmSpike {
                 }
                 onToolCalls(proposals)
             }
-            let text = chunk.toString
-            if !text.isEmpty { onText(text) }
+                let text = chunk.toString
+                if !text.isEmpty { onText(text) }
+            }
+        } catch {
+            runtimeStatus = SpikeRuntimeStatus(state: .failed, modelPath: loadedModelPath, detail: error.localizedDescription)
+            throw error
         }
     }
 
