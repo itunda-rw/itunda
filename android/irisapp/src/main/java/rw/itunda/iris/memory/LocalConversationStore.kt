@@ -91,7 +91,7 @@ class LocalConversationStore private constructor(
 }
 
 
-private object AndroidConversationKeyProvider {
+internal object AndroidConversationKeyProvider {
     private const val KEY_ALIAS = "iris.local.conversations.v1"
 
     fun get(createIfMissing: Boolean): SecretKey {
