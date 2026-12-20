@@ -481,3 +481,31 @@ final class LocalMemoryContextBuilderTests: XCTestCase {
         XCTAssertNil(LocalMemoryContextBuilder.build(query: "Japanese", memories: memories, maxMemories: 11))
     }
 }
+
+
+final class LocalMemoryGenerationRequestBuilderTests: XCTestCase {
+    func testAddsRelevantMemoryToSystemMessageWithoutChangingConversationMessages() {
+        let conversation = [
+            ConversationMessage(role: .user, content: "Help me practice Japanese speaking")
+        ]
+        let memories = [
+            SavedMemory(category: "goal", content: "Learning Japanese speaking"),
+            SavedMemory(category: "profile", content: "Lives in Korea")
+        ]
+        let request = LocalMemoryGenerationRequestBuilder.build(conversation: conversation, savedMemories: memories)
+        XCTAssertEqual(request.messages.count, 2)
+        XCTAssertEqual(request.messages.first?.role, .system)
+        XCTAssertTrue(request.messages.first?.content.contains("Learning Japanese speaking") == true)
+        XCTAssertEqual(Array(request.messages.dropFirst()).map(\.content), conversation.map(\.content))
+    }
+
+    func testPreservesExistingSystemMessageAndOmitsIrrelevantMemories() {
+        let conversation = [
+            ConversationMessage(role: .system, content: "Be concise."),
+            ConversationMessage(role: .user, content: "Weather tomorrow")
+        ]
+        let memories = [SavedMemory(category: "goal", content: "Learn Japanese")]
+        let request = LocalMemoryGenerationRequestBuilder.build(conversation: conversation, savedMemories: memories)
+        XCTAssertEqual(request.messages.map(\.content), conversation.map(\.content))
+    }
+}
