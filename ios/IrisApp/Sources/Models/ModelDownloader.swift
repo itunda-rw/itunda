@@ -37,8 +37,10 @@ struct ModelDownloader: Sendable {
 
     func downloadAndInstall(
         _ model: ModelDescriptor,
+        licenseAccepted: Bool,
         progress: @escaping @Sendable (ModelDownloadProgress) -> Void = { _ in }
     ) async throws -> InstalledModel {
+        guard licenseAccepted else { throw ModelDownloadError.invalidSource }
         guard let source = URL(string: model.sourceURL),
               source.scheme == "https",
               source.host?.lowercased() == model.sourceHost.lowercased(),
