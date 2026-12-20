@@ -3,7 +3,7 @@ package rw.itunda.iris.models
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
@@ -32,54 +32,38 @@ class ModelDownloader(private val storage: ModelStorage) {
         val partial = storage.partialFile(model)
         require(partial.length() <= model.sizeBytes) { "Partial model exceeds expected size." }
         var offset = partial.length()
+        val job = coroutineContext[ kotlinx.coroutines.Job ]
         var connection: HttpURLConnection? = null
         try {
-            connection = (source.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 30_000
-                instanceFollowRedirects = false
-                setRequestProperty("Accept-Encoding", "identity")
-                if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
-            }
-            val code = connection.responseCode
+            connection = open(source, offset)
+            var code = connection.responseCode
             if (offset > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
                 partial.delete()
                 offset = 0
                 connection.disconnect()
-                connection = (source.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 20_000
-                    readTimeout = 30_000
-                    instanceFollowRedirects = false
-                    setRequestProperty("Accept-Encoding", "identity")
-                }
+                connection = open(source, 0)
+                code = connection.responseCode
             }
-            val active = connection!!
-            require(active.responseCode == HttpURLConnection.HTTP_OK ||
-                (offset > 0 && active.responseCode == HttpURLConnection.HTTP_PARTIAL)) {
-                "Model server returned HTTP ${active.responseCode}."
+            require(code == HttpURLConnection.HTTP_OK ||
+                (offset > 0 && code == HttpURLConnection.HTTP_PARTIAL)) {
+                "Model server returned HTTP $code."
             }
             val expectedRemaining = model.sizeBytes - offset
-            val declared = active.getHeaderFieldLong("Content-Length", -1L)
+            val declared = connection.getHeaderFieldLong("Content-Length", -1L)
             require(declared < 0 || declared == expectedRemaining) {
                 "Model server returned an unexpected content length."
             }
             if (offset > 0) {
-                val range = active.getHeaderField("Content-Range") ?: ""
+                val range = connection.getHeaderField("Content-Range") ?: ""
                 require(range.startsWith("bytes $offset-")) { "Invalid partial-content range." }
             }
 
-            active.inputStream.buffered().use { input ->
-                partial.outputStream().buffered(if (offset > 0) 64 * 1024 else 64 * 1024).use { output ->
-                    // FileOutputStream appends only when explicitly requested.
-                }
-            }
-            // Re-open in append mode after validating the response headers.
-            java.io.FileOutputStream(partial, offset > 0).buffered(64 * 1024).use { output ->
-                active.inputStream.buffered(64 * 1024).use { input ->
+            FileOutputStream(partial, offset > 0).buffered(64 * 1024).use { output ->
+                connection.inputStream.buffered(64 * 1024).use { input ->
                     val buffer = ByteArray(64 * 1024)
                     var received = offset
                     while (true) {
-                        coroutineContext.ensureActive()
+                        job?.ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         received += count
@@ -99,4 +83,13 @@ class ModelDownloader(private val storage: ModelStorage) {
             connection?.disconnect()
         }
     }
+
+    private fun open(url: URL, offset: Long): HttpURLConnection =
+        (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            instanceFollowRedirects = false
+            setRequestProperty("Accept-Encoding", "identity")
+            if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
+        }
 }
