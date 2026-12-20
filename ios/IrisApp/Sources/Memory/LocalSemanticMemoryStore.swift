@@ -90,20 +90,24 @@ actor LocalSemanticMemoryStore {
         let box = try AES.GCM.SealedBox(combined: Data(data.dropFirst(magic.count)))
         let plaintext = try AES.GCM.open(box, using: key(createIfMissing: false), authenticating: magic)
         let memories = try JSONDecoder().decode([SavedMemory].self, from: plaintext)
-        try memories.forEach(SemanticMemoryRules.validate)
+        for memory in memories {
+            try SemanticMemoryRules.validate(memory)
+        }
         return memories.sorted { $0.updatedAt > $1.updatedAt }
     }
 
     func save(_ memory: SavedMemory) throws -> [SavedMemory] {
         try SemanticMemoryRules.validate(memory)
-        let updated = (try list().filter { $0.id != memory.id } + [memory])
+        let current = try list()
+        let updated = (current.filter { $0.id != memory.id } + [memory])
             .sorted { $0.updatedAt > $1.updatedAt }
         try write(updated)
         return updated
     }
 
     func delete(_ id: UUID) throws -> [SavedMemory] {
-        let updated = try list().filter { $0.id != id }
+        let current = try list()
+        let updated = current.filter { $0.id != id }
         try write(updated)
         return updated
     }
