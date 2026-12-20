@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Security
 
-struct StoredConversationMessage: Codable, Identifiable, Sendable {
+struct StoredConversationMessage: Codable, Identifiable, Sendable, Equatable {
     let id: UUID
     let role: String
     let content: String
