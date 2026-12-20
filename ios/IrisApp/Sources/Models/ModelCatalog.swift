@@ -9,6 +9,10 @@ struct ModelDescriptor: Identifiable, Sendable {
     let sha256: String
     let minimumRAMBytes: Int64
     let supportedLanguages: Set<String>
+    let sourceURL: String
+    let sourceHost: String
+    let licenseURL: String
+    let licenseName: String
 }
 
 /// No downloadable model is advertised until its source and checksum are reviewed.
