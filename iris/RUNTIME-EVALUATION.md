@@ -33,6 +33,30 @@ It offers first-party Kotlin and Swift APIs without introducing Flutter or React
 4. **Tool safety:** Disable automatic tool execution. Model output is untrusted. All tool requests must pass through Iris's deterministic native router and confirmation gates.
 5. **Performance claims:** Vendor benchmark figures are useful for selecting test devices, not guarantees for Iris. They are not independent tests of our prompts, target devices or memory limits.
 
+## Pinned first model candidate (not yet production-approved)
+
+The first artifact to validate on both platforms is the **no-think Qwen3-0.6B INT4** build. It is the more suitable initial Iris chat baseline because it is designed for short, direct responses; the model publisher describes it as roughly twice as fast as the thinking-enabled sibling on CPU. It is not the preferred variant for difficult multi-step reasoning.
+
+| Field | Pinned value |
+|---|---|
+| Repository | `litert-community/Qwen3-0.6B-int4` |
+| Immutable revision | `6aa2daf8aba4aa456797fb8040b36a3948bcfda7` |
+| Artifact | `qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm` |
+| Exact size | 347,251,840 bytes |
+| SHA-256 | `2df6821ec12702dafd33915e7a1a1adc7c4b053f3672fd9555dfaf3a114c4139` |
+| Xet object hash | `958c695de9566234bd257210ac5dd94d83f1380cfd885f01c2ef54bf0b67fd50` |
+| Declared license | Apache-2.0 (inherited from Qwen3-0.6B) |
+| Format / quantization | LiteRT-LM `.litertlm`, dynamic INT4 block-32 |
+| KV cache maximum | 1,280 tokens |
+
+Immutable download URL:
+
+`https://huggingface.co/litert-community/Qwen3-0.6B-int4/resolve/6aa2daf8aba4aa456797fb8040b36a3948bcfda7/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm`
+
+The repository's model card and file metadata were checked on 2026-12-21. The raw Xet pointer reports the exact byte size and SHA-256 above. The immutable revision prevents a future change to `main` from silently changing Iris's downloaded model.
+
+**Approval status: candidate only.** The metadata is pinned, but the catalogue must remain empty until we have independently downloaded and hashed the artifact, checked the upstream license text/attribution requirements, confirmed the model works with LiteRT-LM 0.21.0 on both platforms, and completed offline generation/cancellation tests. In particular, the model card documents a chat-template compatibility issue for the thinking-enabled sibling on LiteRT-LM 0.18.0+; do not assume the no-think file is unaffected without an actual prompt/response test. Reserve at least 1 GB of free storage for download, temporary file and runtime/model working space; actual peak RAM must be measured on target phones rather than inferred from the 347 MB file size.
+
 ## Alternatives to keep in the spike
 
 | Runtime | Strength | Cost / risk | Current role |
