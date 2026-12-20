@@ -90,6 +90,33 @@ class LocalConversationStoreTest {
         }
     }
 
+
+    @Test fun failedAtomicWritePreservesPreviousEncryptedHistory() {
+        val directory = Files.createTempDirectory("iris-memory-write-failure").toFile()
+        try {
+            val file = File(directory, "history.enc")
+            val original = LocalConversationStore(file, { key }, Unit)
+            val first = StoredConversationMessage("1", "user", "Original", 100L)
+            original.replace(listOf(first))
+            val before = file.readBytes()
+            val failingWriter = AtomicConversationFileWriter { target, _ ->
+                File(target.parentFile, "${target.name}.tmp").writeBytes(byteArrayOf(1, 2, 3))
+                throw java.io.IOException("Simulated interrupted atomic promotion")
+            }
+            val interrupted = LocalConversationStore(file, { key }, failingWriter, Unit)
+
+            try {
+                interrupted.replace(listOf(StoredConversationMessage("2", "user", "Replacement", 200L)))
+                fail("A failed atomic promotion must be surfaced.")
+            } catch (_: java.io.IOException) { }
+
+            assertTrue(before.contentEquals(file.readBytes()))
+            assertEquals(listOf(first), original.load())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun LocalConversationStore.replaceAndLoad(
         messages: List<StoredConversationMessage>
     ): List<StoredConversationMessage> {
