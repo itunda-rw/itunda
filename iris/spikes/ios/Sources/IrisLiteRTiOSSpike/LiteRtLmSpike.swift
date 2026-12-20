@@ -46,6 +46,20 @@ public struct SpikeGenerationRequest: Sendable {
     }
 }
 
+public enum SpikeRuntimeState: Sendable {
+    case modelNotInstalled
+    case loading
+    case ready
+    case generating
+    case failed
+}
+
+public struct SpikeRuntimeStatus: Sendable {
+    public let state: SpikeRuntimeState
+    public let modelPath: String?
+    public let detail: String?
+}
+
 public enum LiteRtLmSpikeError: LocalizedError {
     case modelFileMissing
     case invalidRequest(String)
@@ -67,8 +81,12 @@ public enum LiteRtLmSpikeError: LocalizedError {
 public actor LiteRtLmSpike {
     private var engine: Engine?
     private var conversation: Conversation?
+    private var loadedModelPath: String?
+    private var runtimeStatus = SpikeRuntimeStatus(state: .modelNotInstalled, modelPath: nil, detail: nil)
 
     public init() {}
+
+    public func status() -> SpikeRuntimeStatus { runtimeStatus }
 
     public func load(modelURL: URL) async throws {
         guard modelURL.isFileURL,
@@ -76,11 +94,30 @@ public actor LiteRtLmSpike {
             throw LiteRtLmSpikeError.modelFileMissing
         }
 
-        let config = try EngineConfig(modelPath: modelURL.path, backend: .cpu())
-        let nextEngine = Engine(engineConfig: config)
-        try nextEngine.initialize()
-        engine = nextEngine
-        conversation = nil
+        guard conversation == nil else {
+            throw LiteRtLmSpikeError.invalidRequest("Cancel and finish generation before replacing the model.")
+        }
+        runtimeStatus = SpikeRuntimeStatus(state: .loading, modelPath: modelURL.path, detail: nil)
+        do {
+            let config = try EngineConfig(modelPath: modelURL.path, backend: .cpu())
+            let nextEngine = Engine(engineConfig: config)
+            try nextEngine.initialize()
+            engine = nextEngine
+            loadedModelPath = modelURL.path
+            runtimeStatus = SpikeRuntimeStatus(state: .ready, modelPath: modelURL.path, detail: nil)
+        } catch {
+            runtimeStatus = SpikeRuntimeStatus(state: .failed, modelPath: modelURL.path, detail: error.localizedDescription)
+            throw error
+        }
+    }
+
+    public func unload() throws {
+        guard conversation == nil else {
+            throw LiteRtLmSpikeError.invalidRequest("Cancel and finish generation before unloading the model.")
+        }
+        engine = nil
+        loadedModelPath = nil
+        runtimeStatus = SpikeRuntimeStatus(state: .modelNotInstalled, modelPath: nil, detail: nil)
     }
 
     public func streamReply(
@@ -107,6 +144,14 @@ public actor LiteRtLmSpike {
             )
         )
         conversation = nextConversation
+        runtimeStatus = SpikeRuntimeStatus(state: .generating, modelPath: loadedModelPath, detail: nil)
+        defer {
+            nextConversation.close()
+            conversation = nil
+            if runtimeStatus.state == .generating {
+                runtimeStatus = SpikeRuntimeStatus(state: .ready, modelPath: loadedModelPath, detail: nil)
+            }
+        }
 
         let lastMessage = request.messages[request.messages.count - 1]
         let userMessage = Message(lastMessage.content, role: .user)
@@ -123,7 +168,6 @@ public actor LiteRtLmSpike {
                     return SpikeToolCall(id: call.id, name: call.name, argumentsJSON: argumentsJSON)
                 }
                 onToolCalls(proposals)
-                throw LiteRtLmSpikeError.modelRequestedTools
             }
             let text = chunk.toString
             if !text.isEmpty { onText(text) }
