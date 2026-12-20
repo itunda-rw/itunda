@@ -33,7 +33,7 @@ internal interface ReminderSchedulerBackend {
     fun cancel(id: UUID)
 }
 
-class LocalReminderScheduler private constructor(
+internal class LocalReminderScheduler private constructor(
     private val backend: ReminderSchedulerBackend,
 ) {
     constructor(context: Context) : this(AndroidReminderSchedulerBackend(context))
@@ -75,6 +75,37 @@ class LocalReminderScheduler private constructor(
     }
 
     fun reminders(): List<ReminderRecord> = backend.records()
+
+    internal companion object {
+        const val EXTRA_ID = "rw.itunda.iris.reminders.EXTRA_ID"
+        const val CHANNEL_ID = "iris_reminders"
+
+        fun scheduleAlarm(context: Context, record: ReminderRecord) {
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            val pendingIntent = reminderPendingIntent(context, record.id)
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                record.dueAtEpochMillis,
+                pendingIntent,
+            )
+        }
+
+        fun cancelAlarm(context: Context, id: UUID) {
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            alarmManager.cancel(reminderPendingIntent(context, id))
+        }
+
+        private fun reminderPendingIntent(context: Context, id: UUID): PendingIntent {
+            val intent = Intent(context, ReminderAlarmReceiver::class.java)
+                .putExtra(EXTRA_ID, id.toString())
+            return PendingIntent.getBroadcast(
+                context,
+                id.hashCode(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+    }
 }
 
 private class AndroidReminderSchedulerBackend(private val context: Context) : ReminderSchedulerBackend {
