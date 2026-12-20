@@ -9,7 +9,7 @@ package rw.itunda.iris.reflectionprobe
  */
 internal object LiteRtReflectionProbe {
     fun isRuntimePresent(): Boolean = try {
-        Class.forName("com.google.ai.edge.litertlm.Engine", false, javaClass.classLoader)
+        Class.forName("com.google.ai.edge.litertlm.Engine", false, Thread.currentThread().contextClassLoader)
         true
     } catch (_: ClassNotFoundException) {
         false
