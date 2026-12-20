@@ -29,7 +29,7 @@ class LocalConversationStore private constructor(
         file.parentFile?.mkdirs()
     }
 
-    internal constructor(file: File, keyProvider: () -> SecretKey, testOnly: Unit = Unit) : this(file, keyProvider)
+    internal constructor(file: File, keyProvider: () -> SecretKey, testOnly: Unit) : this(file, keyProvider, false)
 
     @Synchronized fun load(): List<StoredConversationMessage> {
         if (!file.exists()) return emptyList()
