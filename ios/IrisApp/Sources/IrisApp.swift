@@ -24,6 +24,7 @@ private struct IrisChatView: View {
     @State private var reminderTitle = ""
     @State private var reminderDueAt = Date().addingTimeInterval(300)
     @State private var preparedReminder: PreparedReminder?
+    @State private var editingReminderID: UUID?
     @State private var reminderStatus = ""
     private let reminderScheduler = LocalReminderScheduler()
     private let catalog = EmptyModelCatalog()
@@ -40,6 +41,7 @@ private struct IrisChatView: View {
                     Button("My reminders") { refreshReminders(); showingReminderManager = true }
                         .buttonStyle(.bordered)
                     Button("Reminder") {
+                        editingReminderID = nil
                         reminderTitle = ""
                         reminderDueAt = Date().addingTimeInterval(300)
                         showingReminderEditor = true
@@ -123,7 +125,15 @@ private struct IrisChatView: View {
                             Text(reminder.title).font(.headline)
                             Text(reminder.dueAt.formatted(date: .complete, time: .shortened))
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            Button("Cancel reminder", role: .destructive) {
+                            HStack {
+                                Button("Reschedule") {
+                                    editingReminderID = reminder.id
+                                    reminderTitle = reminder.title
+                                    reminderDueAt = reminder.dueAt
+                                    showingReminderManager = false
+                                    showingReminderEditor = true
+                                }
+                                Button("Cancel reminder", role: .destructive) {
                                 Task {
                                     do {
                                         try await reminderScheduler.cancel(reminder.id)
@@ -133,6 +143,7 @@ private struct IrisChatView: View {
                                         persistenceStatus = error.localizedDescription
                                     }
                                 }
+                            }
                             }
                         }.padding(.vertical, 4)
                     }
@@ -168,7 +179,7 @@ private struct IrisChatView: View {
                         .disabled(reminderTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reminderDueAt <= Date())
                     }
                 }
-                .navigationTitle("New reminder")
+                .navigationTitle(editingReminderID == nil ? "New reminder" : "Reschedule reminder")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -179,7 +190,7 @@ private struct IrisChatView: View {
             .presentationDetents([.medium, .large])
         }
         .alert("Schedule this reminder?", isPresented: $showingReminderReview) {
-            Button("Confirm & schedule") { schedulePreparedReminder() }
+            Button(editingReminderID == nil ? "Confirm & schedule" : "Confirm new time") { schedulePreparedReminder() }
             Button("Cancel", role: .cancel) { preparedReminder = nil }
         } message: {
             if let reminder = preparedReminder {
@@ -236,8 +247,14 @@ private struct IrisChatView: View {
         preparedReminder = nil
         Task {
             do {
-                _ = try await reminderScheduler.schedule(reminder, userConfirmed: true)
-                reminderStatus = "Reminder scheduled on this device."
+                if let editingID = editingReminderID {
+                    _ = try await reminderScheduler.reschedule(editingID, with: reminder, userConfirmed: true)
+                    editingReminderID = nil
+                    reminderStatus = "Reminder updated."
+                } else {
+                    _ = try await reminderScheduler.schedule(reminder, userConfirmed: true)
+                    reminderStatus = "Reminder scheduled on this device."
+                }
                 persistenceStatus = reminderStatus
                 refreshReminders()
             } catch {
