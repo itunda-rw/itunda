@@ -207,7 +207,7 @@ final class LocalReminderSchedulerTests: XCTestCase {
             try await scheduler.cancel(id)
             XCTFail("Expected persistence failure.")
         } catch { }
-        XCTAssertEqual(store.records.map(\\.id), [id])
+        XCTAssertEqual(store.records.map(\.id), [id])
         XCTAssertTrue(backend.removedPending.isEmpty)
         XCTAssertTrue(backend.removedDelivered.isEmpty)
     }
