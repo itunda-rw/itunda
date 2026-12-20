@@ -21,6 +21,7 @@ object LocalMemoryContextBuilder {
         if (queryTerms.isEmpty() || memories.isEmpty()) return null
 
         val ranked = memories.mapNotNull { memory ->
+            if (!memory.useForPersonalization) return@mapNotNull null
             runCatching { SemanticMemoryRules.validate(memory) }.getOrNull() ?: return@mapNotNull null
             val memoryTerms = terms("${memory.category} ${memory.content}")
             val overlap = queryTerms.intersect(memoryTerms).size
