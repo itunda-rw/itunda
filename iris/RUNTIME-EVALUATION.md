@@ -19,7 +19,7 @@ Official references:
 - Swift API: https://developers.google.com/edge/litert-lm/swift
 - Releases: https://github.com/google-ai-edge/LiteRT-LM/releases
 
-The current latest release observed during this evaluation is v0.21.0 (2026-12-17). Do not use a floating `latest.release` dependency in a reproducible production build; pin and verify an exact version and its artifacts.
+The current latest release observed during this evaluation is v0.21.0 (2026-12-17). Do not use a floating `latest.release` dependency in a reproducible production build; pin and verify an exact version and its artifacts. CI confirms the isolated Kotlin 2.3.0 Android build and iOS Swift package tests pass. A separate test using production Kotlin 2.1.20 fails due to Kotlin metadata 2.4.0 in the Android AAR. This is a known production integration blocker, not a passing compatibility result.
 
 ### Why it is promising
 
@@ -28,7 +28,7 @@ It offers first-party Kotlin and Swift APIs without introducing Flutter or React
 ### Risks and integration blockers
 
 1. **Swift integration verification:** Google now documents a first-party Swift Package for LiteRT-LM on iOS 15+ and the repository includes a Swift API. We still need to resolve the exact 0.21.0 package, compile it with the project's Tuist/Xcode setup, and test model load, streaming, cancellation and memory pressure on a real iPhone.
-2. **Android Kotlin compiler alignment:** This repository currently uses Kotlin Gradle Plugin 2.1.20. LiteRT-LM's Kotlin guide states that releases 0.17.0–0.18.1 carry Kotlin metadata 2.4.0 and need Kotlin 2.3 or newer. The exact metadata requirements of v0.21.0 still need verification. The isolated spike therefore uses a separate Kotlin 2.3.0 build and does not alter the repository-wide plugin.
+2. **Android Kotlin compiler incompatibility (confirmed):** Production uses Kotlin Gradle Plugin 2.1.20. CI compiled the 0.21.0 spike with Kotlin 2.3.0, then a deliberate compatibility run with production Kotlin 2.1.20 failed: the AAR exposes Kotlin metadata 2.4.0 and the compiler can read only through metadata 2.2.0. Google documents 0.16.1 as requiring Kotlin 2.2 or newer; older 0.10.2 is also reported to carry metadata 2.3.0. We have not identified a verified LiteRT-LM release compatible with Kotlin 2.1.20. Do not add LiteRT-LM to the production app while this mismatch remains. Options are a carefully scoped Kotlin/AGP upgrade after full repository CI, or an isolated runtime module with a Java-only boundary; the latter still needs an end-to-end Android packaging/runtime proof.
 3. **Model packaging and storage:** Model files are large. Keep them out of the base APK/IPA; Iris needs its own on-demand model manager, checksum verification, atomic installation, free-space checks and deletion flow.
 4. **Tool safety:** Disable automatic tool execution. Model output is untrusted. All tool requests must pass through Iris's deterministic native router and confirmation gates.
 5. **Performance claims:** Vendor benchmark figures are useful for selecting test devices, not guarantees for Iris. They are not independent tests of our prompts, target devices or memory limits.
@@ -71,7 +71,7 @@ Record:
 
 ## Immediate next step
 
-Build a minimal LiteRT-LM proof of concept in an isolated Iris-only spike target/branch or disposable worktree. First prove dependency compatibility with the repository's Kotlin 2.1.20 and Tuist setup; do not change shared build tooling until the spike demonstrates that a narrowly scoped integration is impossible. Keep the existing provider-neutral Iris interfaces as the app-facing boundary.
+Keep the working Android spike isolated on Kotlin 2.3.0 and investigate two integration paths without changing shared build tooling: (1) compile a separate runtime AAR with a Java-only public facade so production Kotlin does not need to inspect LiteRT-LM Kotlin metadata; or (2) propose a project-wide Kotlin/AGP upgrade only after enumerating and testing all Android modules and React Native included-build constraints. Do not claim either path works until CI compiles the full Iris app and a physical device completes model load/generation/cancellation offline. Keep the existing provider-neutral Iris interfaces as the app-facing boundary.
 
 ## Current spike implementation
 
