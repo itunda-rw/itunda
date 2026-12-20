@@ -224,7 +224,10 @@ private struct IrisChatView: View {
 
     @MainActor
     private func refreshReminders() {
-        Task { reminderRecords = await reminderScheduler.reminders().filter { $0.dueAt > Date() }.sorted { $0.dueAt < $1.dueAt } }
+        Task {
+            let records = await reminderScheduler.reminders()
+            reminderRecords = records.filter { $0.dueAt > Date() }.sorted { $0.dueAt < $1.dueAt }
+        }
     }
 
     @MainActor
