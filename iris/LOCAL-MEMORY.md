@@ -20,9 +20,9 @@ Platform references: [Android Keystore](https://developer.android.com/privacy-an
 - This is encrypted conversation history, not semantic memory, embeddings, summarization or retrieval.
 - No app-level lock or biometric reauthentication policy is implemented.
 - Key rotation, migration, backup and recovery behavior need device tests and explicit design.
-- There are no automated platform tests for round trips, tamper detection, missing keys, interrupted writes, concurrent appends or migration yet.
+- Fake-key Android tests and isolated-Keychain iOS tests now cover encrypted round trips/appends, AES-GCM tamper rejection, and missing-key fail-closed behavior that preserves existing ciphertext. The tests are committed but have not been executed. Interrupted-write recovery, concurrent appends, key rotation and migration still need coverage.
 - History is currently a single encrypted file; large histories will need pagination or a transactional encrypted database.
 
 ## Next
 
-Add automated round-trip and tamper tests, then design the user-controlled memory layer separately from raw conversation history. Memory extraction should be explicit, reviewable and deletable, with no cloud sync.
+Run the new native tests on Android and iOS, add interrupted-write and concurrent-append coverage, then design the user-controlled memory layer separately from raw conversation history. Memory extraction should be explicit, reviewable and deletable, with no cloud sync.
