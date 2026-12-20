@@ -49,6 +49,12 @@ actor LocalConversationStore {
         return try JSONDecoder().decode([StoredConversationMessage].self, from: plaintext)
     }
 
+    func append(_ message: StoredConversationMessage) throws -> [StoredConversationMessage] {
+        let updated = try load() + [message]
+        try replace(updated)
+        return updated
+    }
+
     func replace(_ messages: [StoredConversationMessage]) throws {
         let magic = Data([0x49, 0x52, 0x49, 0x53, 0x01])
         let plaintext = try JSONEncoder().encode(messages)
