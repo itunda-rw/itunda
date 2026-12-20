@@ -13,6 +13,7 @@ As of 2026-12-21, Google lists LiteRT-LM as its production-ready LLM orchestrati
 - Support for Gemma, Llama, Phi and Qwen families.
 
 Official references:
+- iOS package and platform setup: https://developers.google.com/edge/litert/overview
 - Overview and platform/API status: https://developers.google.com/edge/litert-lm/overview
 - Kotlin API: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
 - Swift API: https://developers.google.com/edge/litert-lm/swift
@@ -26,8 +27,8 @@ It offers first-party Kotlin and Swift APIs without introducing Flutter or React
 
 ### Risks and integration blockers
 
-1. **Swift API maturity:** Google's overview still labels Swift early preview. We need a real iOS device build, model load, streaming, cancellation and memory-pressure test before accepting it.
-2. **Android Kotlin compiler alignment:** This repository currently uses Kotlin Gradle Plugin 2.1.20. LiteRT-LM's Kotlin guide explicitly states that releases 0.17.0–0.18.1 use Kotlin metadata 2.4.0 and require a Kotlin 2.3+ compiler; older project compiler versions cannot consume those artifacts. The exact compatibility of v0.21.0 must be verified before adding it. Do not upgrade the repository-wide Kotlin plugin casually because this is a large multi-app build.
+1. **Swift integration verification:** Google now documents a first-party Swift Package for LiteRT-LM on iOS 15+ and the repository includes a Swift API. We still need to resolve the exact 0.21.0 package, compile it with the project's Tuist/Xcode setup, and test model load, streaming, cancellation and memory pressure on a real iPhone.
+2. **Android Kotlin compiler alignment:** This repository currently uses Kotlin Gradle Plugin 2.1.20. LiteRT-LM's Kotlin guide states that releases 0.17.0–0.18.1 carry Kotlin metadata 2.4.0 and need Kotlin 2.3 or newer. The exact metadata requirements of v0.21.0 still need verification. The isolated spike therefore uses a separate Kotlin 2.3.0 build and does not alter the repository-wide plugin.
 3. **Model packaging and storage:** Model files are large. Keep them out of the base APK/IPA; Iris needs its own on-demand model manager, checksum verification, atomic installation, free-space checks and deletion flow.
 4. **Tool safety:** Disable automatic tool execution. Model output is untrusted. All tool requests must pass through Iris's deterministic native router and confirmation gates.
 5. **Performance claims:** Vendor benchmark figures are useful for selecting test devices, not guarantees for Iris. They are not independent tests of our prompts, target devices or memory limits.
@@ -71,3 +72,7 @@ Record:
 ## Immediate next step
 
 Build a minimal LiteRT-LM proof of concept in an isolated Iris-only spike target/branch or disposable worktree. First prove dependency compatibility with the repository's Kotlin 2.1.20 and Tuist setup; do not change shared build tooling until the spike demonstrates that a narrowly scoped integration is impossible. Keep the existing provider-neutral Iris interfaces as the app-facing boundary.
+
+## Current spike implementation
+
+Native integration spikes now live under [spikes/](spikes/README.md). They are isolated from the main Android and iOS projects and pin LiteRT-LM 0.21.0. Their code is a proof-of-concept only; compilation and physical-device execution have not yet been verified.
