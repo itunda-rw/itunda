@@ -9,7 +9,7 @@ These are isolated native proof-of-concept projects. They are intentionally outs
 - Exact LiteRT-LM Android dependency: 0.21.0.
 - The spike accepts an already-installed local model path, maps system/user/assistant/tool history, applies bounded sampling options, and streams only non-empty text chunks.
 - Automatic tool execution is explicitly disabled. If a model proposes a tool call, the spike fails closed instead of executing or silently discarding it.
-- The spike is still not a production adapter: request validation, cancellation, runtime status, and app lifecycle integration remain to be completed.
+- The Android spike remains a proof of concept: cancellation, runtime status, and app lifecycle integration are not yet connected to Iris's production interface.
 
 Run on a machine with Android SDK and a compatible JDK:
 
@@ -30,7 +30,7 @@ Run on a Mac with Xcode 15+:
 
 ```sh
 cd iris/spikes/ios
-swift build
+swift test
 ```
 
 For a real iPhone performance test, integrate this package into a temporary iOS host app and run on physical hardware. Simulator performance is not representative.
@@ -39,5 +39,5 @@ For a real iPhone performance test, integrate this package into a temporary iOS 
 
 - These are integration spikes, not production Iris adapters.
 - No model binary is committed. Place a compatible `.litertlm` file in app-private storage and pass its path/URL.
-- A dedicated GitHub Actions workflow now compiles both isolated spikes on changes to this folder. The first workflow run has not yet reported a result. Physical-device execution and performance still require real Android and iPhone hardware; no build or device success is claimed.
+- A dedicated GitHub Actions workflow compiles the Android spike and runs the iOS Swift package tests on changes to this folder. Physical-device execution and performance still require real Android and iPhone hardware; no build or device success is claimed.
 - The production app's provider-neutral `LocalInferenceEngine` contract remains unchanged.
