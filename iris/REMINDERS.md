@@ -17,12 +17,12 @@
 - Android requests `POST_NOTIFICATIONS` at the point the user confirms a reminder (Android 13+); the editor explains why the permission is needed. A granted permission is not treated as consent to schedule—the separate confirmation is still required.
 - iOS requests notification authorization from the native scheduler only after the user confirms the reviewed reminder.
 - The model tool event path is still not connected. No model-originated reminder can currently be scheduled.
-- Native reminder-manager screens are now exposed on Android and iOS. They list future reminders saved on the device and provide an explicit cancel action. Reschedule/edit is not yet exposed; create a replacement reminder through the normal review-and-confirm flow after cancelling the old one.
+- Native reminder-manager screens are exposed on Android and iOS. They list future reminders saved on the device and provide cancel and reschedule actions. Rescheduling preloads the existing title and date/time, presents an edit screen, and requires a separate explicit confirmation before the replacement is installed.
 - Android uses an inexact alarm and may deliver later than requested. Reboot restoration is implemented but still needs device testing, including force-stop behavior, vendor battery restrictions and permission changes.
 - If Android notification permission is revoked after scheduling, the alarm record is consumed at delivery but no notification is shown.
 - iOS notification authorization can be denied or changed in Settings. The UI must present that state clearly.
 - Time-zone presentation and daylight-saving behavior need a deliberate product decision; the tool contract currently accepts an absolute timestamp.
-- Add tests for permission denial, cancellation, past timestamps, duplicate requests, reboot/relaunch behavior and notification delivery on real devices. The new manager UI has not yet been built or device-tested.
+- Add tests for permission denial, cancellation, past timestamps, duplicate requests, reboot/relaunch behavior and notification delivery on real devices. The manager and reschedule UI have not yet been built or device-tested.
 
 ## Safety
 
