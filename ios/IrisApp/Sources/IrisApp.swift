@@ -85,7 +85,7 @@ private struct IrisChatView: View {
                         .textFieldStyle(.roundedBorder).lineLimit(1...4)
                     Button("Send", action: send)
                         .buttonStyle(.borderedProminent)
-                        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || conversationStore == nil)
                 }
             }
         }
