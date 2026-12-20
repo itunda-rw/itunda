@@ -43,6 +43,13 @@ struct ModelStorage: Sendable {
         return Int64(values.volumeAvailableCapacityForImportantUsage ?? 0)
     }
 
+    func partialFile(for model: ModelDescriptor) throws -> URL {
+        guard model.fileName.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil else {
+            throw ModelDownloadError.invalidMetadata
+        }
+        return directory.appendingPathComponent("\(model.fileName).part")
+    }
+
     func findInstalled(_ model: ModelDescriptor) throws -> InstalledModel? {
         let url = directory.appendingPathComponent(model.fileName)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
@@ -71,16 +78,13 @@ struct ModelStorage: Sendable {
         try? FileManager.default.removeItem(at: staging)
         try FileManager.default.copyItem(at: temporaryFile, to: staging)
         do {
-            _ = try FileManager.default.replaceItemAt(destination, withItemAt: staging)
-        } catch {
             if FileManager.default.fileExists(atPath: destination.path) {
-                try? FileManager.default.removeItem(at: destination)
-            }
-            do {
+                _ = try FileManager.default.replaceItemAt(destination, withItemAt: staging)
+            } else {
                 try FileManager.default.moveItem(at: staging, to: destination)
-            } catch {
-                throw ModelStorageError.cannotFinalize
             }
+        } catch {
+            throw ModelStorageError.cannotFinalize
         }
         return InstalledModel(id: model.id, fileURL: destination, sizeBytes: model.sizeBytes, sha256: digest)
     }
