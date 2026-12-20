@@ -39,5 +39,5 @@ For a real iPhone performance test, integrate this package into a temporary iOS 
 
 - These are integration spikes, not production Iris adapters.
 - No model binary is committed. Place a compatible `.litertlm` file in app-private storage and pass its path/URL.
-- A dedicated GitHub Actions workflow compiles the Android spike and runs the iOS Swift package tests on changes to this folder. Physical-device execution and performance still require real Android and iPhone hardware; no build or device success is claimed.
-- Both spikes now cover the lifecycle shape expected by Iris (load, unload, status, generate, cancel) while remaining isolated from production app dependencies. They do not yet conform directly to the production `LocalInferenceEngine` types, and neither is verified by a successful CI run.
+- GitHub Actions run #25 successfully compiled the isolated Android spike and passed the iOS Swift package tests. A separate Kotlin 2.1.20 reflection-only compatibility build is being evaluated in the Android reflection experiment; its result is not yet established. Physical-device execution and performance still require real Android and iPhone hardware.
+- Both spikes cover the lifecycle shape expected by Iris (load, unload, status, generate, cancel) while remaining isolated from production app dependencies. Run #25 verified the isolated Android compile and iOS package tests. They do not yet conform directly to the production `LocalInferenceEngine` types, and no physical-device test has been completed.
