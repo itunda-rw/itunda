@@ -12,5 +12,6 @@ let package = Package(
         .target(name: "IrisLiteRTiOSSpike", dependencies: [
             .product(name: "LiteRTLM", package: "LiteRT-LM"),
         ]),
+        .testTarget(name: "IrisLiteRTiOSSpikeTests", dependencies: ["IrisLiteRTiOSSpike"]),
     ]
 )
