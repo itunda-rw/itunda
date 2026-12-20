@@ -236,8 +236,12 @@ private struct IrisChatView: View {
     @MainActor
     private func refreshReminders() {
         Task {
-            let records = await reminderScheduler.reminders()
-            reminderRecords = records.filter { $0.dueAt > Date() }.sorted { $0.dueAt < $1.dueAt }
+            do {
+                let records = try await reminderScheduler.reminders()
+                reminderRecords = records.filter { $0.dueAt > Date() }.sorted { $0.dueAt < $1.dueAt }
+            } catch {
+                persistenceStatus = "Saved reminders could not be read. Existing reminder data was left untouched."
+            }
         }
     }
 
