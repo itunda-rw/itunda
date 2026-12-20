@@ -40,7 +40,7 @@ actor LocalReminderScheduler {
 
     func reschedule(_ id: UUID, with reminder: PreparedReminder, userConfirmed: Bool) async throws -> UUID {
         try ReminderScheduleRules.validate(reminder, userConfirmed: userConfirmed, now: Date())
-        var saved = loadRecords()
+        var saved = try loadRecords()
         guard saved.contains(where: { $0.id == id }) else {
             throw ReminderSchedulingError.reminderNotFound
         }
