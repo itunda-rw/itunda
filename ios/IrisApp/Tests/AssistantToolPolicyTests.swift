@@ -374,7 +374,7 @@ final class LocalConversationStoreTests: XCTestCase {
 final class LocalSemanticMemoryStoreTests: XCTestCase {
     func testSavesEditsListsAndDeletesSelectedMemory() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let keyTag = "rw.itunda.iris.tests.semantic.\\(UUID().uuidString)"
+        let keyTag = "rw.itunda.iris.tests.semantic.\(UUID().uuidString)"
         defer {
             try? FileManager.default.removeItem(at: directory)
             deleteKey(keyTag)
@@ -410,7 +410,7 @@ final class LocalSemanticMemoryStoreTests: XCTestCase {
 
     func testMissingKeyFailsClosedAndPreservesEncryptedMemories() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let keyTag = "rw.itunda.iris.tests.semantic.\\(UUID().uuidString)"
+        let keyTag = "rw.itunda.iris.tests.semantic.\(UUID().uuidString)"
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try LocalSemanticMemoryStore(applicationSupportDirectory: directory, keyTag: keyTag)
         try await store.save(SavedMemory(category: "goal", content: "Learn Japanese"))
@@ -424,4 +424,14 @@ final class LocalSemanticMemoryStoreTests: XCTestCase {
         } catch { }
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
+    
+    private func deleteKey(_ tag: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "rw.itunda.iris",
+            kSecAttrAccount as String: tag,
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+
 }
