@@ -57,7 +57,7 @@ class ModelDownloader(private val storage: ModelStorage) {
             }
             if (offset > 0) {
                 val range = active.getHeaderField("Content-Range") ?: ""
-                require(validContentRange(range, offset, model.sizeBytes)) { "Invalid partial-content range." }
+                require(isValidModelContentRange(range, offset, model.sizeBytes)) { "Invalid partial-content range." }
             }
 
             FileOutputStream(partial, offset > 0).buffered(64 * 1024).use { output ->
@@ -86,14 +86,6 @@ class ModelDownloader(private val storage: ModelStorage) {
         }
     }
 
-    private fun validContentRange(value: String, offset: Long, total: Long): Boolean {
-        val match = Regex("^bytes ([0-9]+)-([0-9]+)/([0-9]+)$").matchEntire(value.trim()) ?: return false
-        val start = match.groupValues[1].toLongOrNull() ?: return false
-        val end = match.groupValues[2].toLongOrNull() ?: return false
-        val declaredTotal = match.groupValues[3].toLongOrNull() ?: return false
-        return start == offset && end == total - 1 && declaredTotal == total
-    }
-
     private fun open(url: URL, offset: Long): HttpURLConnection =
         (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
@@ -102,4 +94,13 @@ class ModelDownloader(private val storage: ModelStorage) {
             setRequestProperty("Accept-Encoding", "identity")
             if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
         }
+}
+
+internal fun isValidModelContentRange(value: String, offset: Long, total: Long): Boolean {
+    if (offset < 0 || total <= 0 || offset >= total) return false
+    val match = Regex("^bytes ([0-9]+)-([0-9]+)/([0-9]+)$").matchEntire(value.trim()) ?: return false
+    val start = match.groupValues[1].toLongOrNull() ?: return false
+    val end = match.groupValues[2].toLongOrNull() ?: return false
+    val declaredTotal = match.groupValues[3].toLongOrNull() ?: return false
+    return start == offset && end == total - 1 && declaredTotal == total
 }
