@@ -9,7 +9,7 @@ These are isolated native proof-of-concept projects. They are intentionally outs
 - Exact LiteRT-LM Android dependency: 0.21.0.
 - The spike accepts an already-installed local model path, maps system/user/assistant/tool history, applies bounded sampling options, and streams only non-empty text chunks.
 - Automatic tool execution is explicitly disabled. If a model proposes a tool call, the spike fails closed instead of executing or silently discarding it.
-- The Android spike remains a proof of concept: cancellation, runtime status, and app lifecycle integration are not yet connected to Iris's production interface.
+- The Android spike now has explicit model load/unload, runtime status, serialized lifecycle/generation operations, active-generation cancellation, and text/tool/completion events. It remains isolated from the production app and does not yet implement the production interface types.
 
 Run on a machine with Android SDK and a compatible JDK:
 
