@@ -461,6 +461,16 @@ final class LocalMemoryContextBuilderTests: XCTestCase {
         XCTAssertFalse(context?.contains("Lives in Korea") == true)
     }
 
+    func testExcludesMemoriesTheUserOptedOutOf() {
+        let memories = [
+            SavedMemory(category: "goal", content: "Learn Japanese", useForPersonalization: false),
+            SavedMemory(category: "goal", content: "Practice Japanese speaking")
+        ]
+        let context = LocalMemoryContextBuilder.build(query: "Japanese speaking", memories: memories)
+        XCTAssertTrue(context?.contains("Practice Japanese speaking") == true)
+        XCTAssertFalse(context?.contains("Learn Japanese") == true)
+    }
+
     func testReturnsNilForUnmatchedOrEmptyQueries() {
         let memories = [memory("Learn Japanese", category: "goal")]
         XCTAssertNil(LocalMemoryContextBuilder.build(query: "weather tomorrow", memories: memories))
