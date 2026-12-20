@@ -5,6 +5,7 @@ This is the app-facing boundary for on-device inference on Android and iOS. Runt
 ## What exists now
 
 - Native Kotlin and Swift contracts for runtime status, model load/unload, generation requests, streaming text, structured tool-call events, completion and cancellation.
+- Shared request-boundary validation on both platforms: non-empty messages, at most 64 messages, at most 16,000 characters per message, at most 64,000 total characters, bounded temperature/top-p, and an output cap of 2,048 tokens. Every concrete runtime adapter must invoke this validator before native inference.
 - Explicit unavailable implementations. The chat UI never simulates an AI response or silently uses a hosted model.
 - First native chat interfaces on Android and iOS.
 - A model catalogue contract with required source, source-host, license, expected-size, SHA-256 and device-memory metadata. The catalogues remain empty.
