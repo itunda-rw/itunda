@@ -30,6 +30,12 @@ public struct SpikeGenerationOptions: Sendable {
     }
 }
 
+public struct SpikeToolCall: Sendable {
+    public let id: String
+    public let name: String
+    public let argumentsJSON: String
+}
+
 public struct SpikeGenerationRequest: Sendable {
     public let messages: [SpikeConversationMessage]
     public let options: SpikeGenerationOptions
@@ -80,7 +86,7 @@ public actor LiteRtLmSpike {
     public func streamReply(
         _ request: SpikeGenerationRequest,
         onText: @Sendable @escaping (String) -> Void,
-        onToolCalls: @Sendable @escaping ([ToolCall]) -> Void = { _ in }
+        onToolCalls: @Sendable @escaping ([SpikeToolCall]) -> Void = { _ in }
     ) async throws {
         try Self.validate(request)
         guard let engine else { throw CocoaError(.notReady) }
@@ -109,7 +115,14 @@ public actor LiteRtLmSpike {
             maxOutputTokens: request.options.maxOutputTokens
         ) {
             if !chunk.toolCalls.isEmpty {
-                onToolCalls(chunk.toolCalls)
+                let proposals = try chunk.toolCalls.map { call -> SpikeToolCall in
+                    let data = try JSONSerialization.data(withJSONObject: call.arguments, options: [.sortedKeys])
+                    guard let argumentsJSON = String(data: data, encoding: .utf8) else {
+                        throw LiteRtLmSpikeError.invalidRequest("A proposed tool call contained invalid arguments.")
+                    }
+                    return SpikeToolCall(id: call.id, name: call.name, argumentsJSON: argumentsJSON)
+                }
+                onToolCalls(proposals)
                 throw LiteRtLmSpikeError.modelRequestedTools
             }
             let text = chunk.toString
