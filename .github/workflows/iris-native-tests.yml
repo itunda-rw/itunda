@@ -45,8 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "24"
           package-manager-cache: false
@@ -55,7 +55,7 @@ jobs:
       - name: Install Saronite workspace dependencies
         working-directory: packages/saronite
         run: yarn install --no-immutable
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -71,8 +71,8 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "24"
           package-manager-cache: false
@@ -90,13 +90,13 @@ jobs:
         run: |
           rm -rf ../../../ios/.brick
           node ../node_modules/.bin/brick-codegen --platform ios --output-ios ../../../ios/.brick --projectRoot .
-      - name: Install pinned Tuist
+      - name: Install Tuist 4.220.1
         run: |
-          mise install tuist@3.42.3
-          mise exec tuist@3.42.3 -- tuist version
+          mise install tuist@4.220.1
+          mise exec tuist@4.220.1 -- tuist version
       - name: Generate Xcode project
         working-directory: ios
-        run: mise exec tuist@3.42.3 -- tuist generate --no-open
+        run: mise exec tuist@4.220.1 -- tuist generate --no-open
       - name: Install CocoaPods
         working-directory: ios
         run: pod install
