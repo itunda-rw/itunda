@@ -1,8 +1,15 @@
 package rw.itunda.iris
 
 import android.os.Bundle
+import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +43,14 @@ import rw.itunda.iris.memory.LocalConversationStore
 import rw.itunda.iris.memory.StoredConversationMessage
 import rw.itunda.iris.models.EmptyModelCatalog
 import rw.itunda.iris.models.ModelStorage
+import rw.itunda.iris.tools.LocalReminderScheduler
+import rw.itunda.iris.tools.PreparedReminder
 import java.util.UUID
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +78,24 @@ private fun IrisChatScreen() {
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
     var showModels by remember { mutableStateOf(false) }
+    var showReminderEditor by remember { mutableStateOf(false) }
+    var reminderTitle by remember { mutableStateOf("") }
+    var reminderDateTime by remember { mutableLongStateOf(System.currentTimeMillis() + 5 * 60 * 1000L) }
+    var pendingReminder by remember { mutableStateOf<PreparedReminder?>(null) }
+    val reminderScheduler = remember { LocalReminderScheduler(context) }
+    fun scheduleConfirmed(reminder: PreparedReminder) {
+        runCatching { reminderScheduler.schedule(reminder, userConfirmed = true) }
+            .onSuccess { persistenceStatus = "Reminder scheduled on this device." }
+            .onFailure { persistenceStatus = it.message ?: "Could not schedule reminder." }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val reminder = pendingReminder
+        pendingReminder = null
+        if (granted && reminder != null) scheduleConfirmed(reminder)
+        else persistenceStatus = "Notification permission was not granted. No reminder was scheduled."
+    }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var persistenceStatus by remember { mutableStateOf("Opening encrypted history…") }
     var historyReady by remember { mutableStateOf(false) }
@@ -88,6 +120,80 @@ private fun IrisChatScreen() {
         }.onFailure {
             persistenceStatus = "Could not open encrypted history. Sending is disabled to protect existing data."
         }
+    }
+
+    if (showReminderEditor) {
+        AlertDialog(
+            onDismissRequest = { showReminderEditor = false },
+            title = { Text("New reminder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = reminderTitle,
+                        onValueChange = { reminderTitle = it.take(120) },
+                        label = { Text("What should Iris remind you about?") },
+                        singleLine = true,
+                    )
+                    val formatted = java.text.DateFormat.getDateTimeInstance(
+                        java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
+                    ).format(java.util.Date(reminderDateTime))
+                    Text("Scheduled for: $formatted")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            val calendar = Calendar.getInstance().apply { timeInMillis = reminderDateTime }
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    val updated = Calendar.getInstance().apply {
+                                        timeInMillis = reminderDateTime
+                                        set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day)
+                                    }
+                                    reminderDateTime = updated.timeInMillis
+                                },
+                                calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH),
+                            ).show()
+                        }) { Text("Choose date") }
+                        TextButton(onClick = {
+                            val calendar = Calendar.getInstance().apply { timeInMillis = reminderDateTime }
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute ->
+                                    val updated = Calendar.getInstance().apply {
+                                        timeInMillis = reminderDateTime
+                                        set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0)
+                                    }
+                                    reminderDateTime = updated.timeInMillis
+                                },
+                                calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), false,
+                            ).show()
+                        }) { Text("Choose time") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val title = reminderTitle.trim()
+                    val instant = Instant.ofEpochMilli(reminderDateTime)
+                    if (title.isNotEmpty() && instant.isAfter(Instant.now())) {
+                        val prepared = PreparedReminder(title, instant.toString())
+                        showReminderEditor = false
+                        pendingReminder = prepared
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            pendingReminder = null
+                            scheduleConfirmed(prepared)
+                        }
+                        reminderTitle = ""
+                    } else {
+                        persistenceStatus = if (title.isEmpty()) "Enter a reminder title." else "Choose a future date and time."
+                    }
+                }) { Text("Confirm & schedule") }
+            },
+            dismissButton = { TextButton(onClick = { showReminderEditor = false }) { Text("Cancel") } },
+        )
     }
 
     if (showClearConfirmation) {
@@ -122,6 +228,13 @@ private fun IrisChatScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!showModels) {
+                    TextButton(onClick = {
+                        reminderTitle = ""
+                        reminderDateTime = System.currentTimeMillis() + 5 * 60 * 1000L
+                        showReminderEditor = true
+                    }) { Text("Reminder") }
+                }
                 if (!showModels && messages.isNotEmpty()) {
                     TextButton(onClick = { showClearConfirmation = true }) { Text("Clear") }
                 }
