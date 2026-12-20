@@ -43,10 +43,8 @@ class ModelStorage(context: Context) {
         require(digest.equals(model.sha256, ignoreCase = true)) { "Model checksum verification failed." }
 
         val destination = File(modelDirectory, model.fileName)
-        val staging = File(modelDirectory, "${model.fileName}.verified")
-        temporaryFile.copyTo(staging, overwrite = true)
         Files.move(
-            staging.toPath(),
+            temporaryFile.toPath(),
             destination.toPath(),
             StandardCopyOption.ATOMIC_MOVE,
             StandardCopyOption.REPLACE_EXISTING,
