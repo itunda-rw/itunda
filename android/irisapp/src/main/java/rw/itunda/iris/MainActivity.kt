@@ -83,6 +83,7 @@ private fun IrisChatScreen() {
     var reminderDateTime by remember { mutableLongStateOf(System.currentTimeMillis() + 5 * 60 * 1000L) }
     var pendingReminder by remember { mutableStateOf<PreparedReminder?>(null) }
     var editingReminderId by remember { mutableStateOf<UUID?>(null) }
+    var persistenceStatus by remember { mutableStateOf("Opening encrypted history…") }
     val reminderScheduler = remember { LocalReminderScheduler(context) }
     fun refreshReminders() { reminderRecords = runCatching { reminderScheduler.reminders().sortedBy { it.dueAtEpochMillis } }.getOrDefault(emptyList()) }
     fun scheduleConfirmed(reminder: PreparedReminder) {
@@ -103,7 +104,6 @@ private fun IrisChatScreen() {
         else persistenceStatus = "Notification permission was not granted. No reminder was scheduled."
     }
     var showClearConfirmation by remember { mutableStateOf(false) }
-    var persistenceStatus by remember { mutableStateOf("Opening encrypted history…") }
     var historyReady by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf<StoredConversationMessage>() }
     val availableModels = remember { catalog.availableModels() }
