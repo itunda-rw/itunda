@@ -1,5 +1,19 @@
 import Foundation
 
+/// Reject redirects before URLSession follows them. Checking only the final response
+/// would be too late because the redirected server may already have supplied the bytes.
+private final class ModelDownloadRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
 struct ModelDownloadProgress: Sendable {
     let receivedBytes: Int64
     let totalBytes: Int64
@@ -68,13 +82,20 @@ struct ModelDownloader: Sendable {
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         if offset > 0 { request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
 
-        var (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let session = URLSession(
+            configuration: .ephemeral,
+            delegate: ModelDownloadRedirectBlocker(),
+            delegateQueue: nil
+        )
+        defer { session.invalidateAndCancel() }
+
+        var (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw ModelDownloadError.invalidResponse }
         if offset > 0 && http.statusCode != 206 {
             try? FileManager.default.removeItem(at: partial)
             offset = 0
             request.setValue(nil, forHTTPHeaderField: "Range")
-            (bytes, response) = try await URLSession.shared.bytes(for: request)
+            (bytes, response) = try await session.bytes(for: request)
         }
         guard let finalHTTP = response as? HTTPURLResponse,
               finalHTTP.url?.host?.lowercased() == model.sourceHost.lowercased(),
