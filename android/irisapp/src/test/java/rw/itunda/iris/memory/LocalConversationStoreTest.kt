@@ -68,6 +68,28 @@ class LocalConversationStoreTest {
         }
     }
 
+    @Test fun concurrentAppendsPreserveEveryMessage() {
+        val directory = Files.createTempDirectory("iris-memory-concurrent").toFile()
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(8)
+        try {
+            val store = LocalConversationStore(File(directory, "history.enc"), { key }, Unit)
+            val messages = (1..40).map { index ->
+                StoredConversationMessage(index.toString(), "user", "Message $index", index.toLong())
+            }
+            val futures = messages.map { message ->
+                executor.submit { store.append(message) }
+            }
+            futures.forEach { it.get() }
+
+            val restored = store.load()
+            assertEquals(messages.map { it.id }.toSet(), restored.map { it.id }.toSet())
+            assertEquals(messages.size, restored.size)
+        } finally {
+            executor.shutdownNow()
+            directory.deleteRecursively()
+        }
+    }
+
     private fun LocalConversationStore.replaceAndLoad(
         messages: List<StoredConversationMessage>
     ): List<StoredConversationMessage> {
