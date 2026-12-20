@@ -15,6 +15,7 @@ actor LocalReminderScheduler {
             authorized = try await center.requestAuthorization(options: [.alert, .sound, .badge])
         }
         guard authorized else { throw ReminderSchedulingError.permissionDenied }
+        var saved = try loadRecords()
 
         let id = UUID()
         let content = UNMutableNotificationContent()
@@ -27,7 +28,6 @@ actor LocalReminderScheduler {
         let request = UNNotificationRequest(identifier: id.uuidString, content: content, trigger: trigger)
         try await center.add(request)
 
-        var saved = try loadRecords()
         saved.append(ReminderRecord(id: id, title: reminder.title, dueAt: reminder.dueAt))
         do {
             try saveRecords(saved)
