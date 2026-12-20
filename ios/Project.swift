@@ -457,6 +457,21 @@ allTargets.append(
     )
 )
 
+// Unit tests for Iris-owned local tool policy; no app/backend test dependency.
+allTargets.append(
+    Target.target(
+        name: "IrisAppTests",
+        destinations: .iOS,
+        product: .unitTests,
+        bundleId: "rw.itunda.iris.tests",
+        infoPlist: .default,
+        sources: ["IrisApp/Tests/**"],
+        dependencies: [
+            .target(name: "IrisApp"),
+        ]
+    )
+)
+
 // Added 2026-07-11 to actually check accessibility focus order (docs/
 // ACCESSIBILITY.md's one remaining open item) against the app's real accessibility
 // tree via XCUITest -- the same underlying tree VoiceOver reads -- rather than
