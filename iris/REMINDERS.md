@@ -8,7 +8,7 @@
 - iOS uses UserNotifications and requests alert, sound and badge authorization when scheduling.
 - Both scheduling APIs require an explicit `userConfirmed: true` argument and reject past reminders.
 - Android checks notification permission before creating the alarm. The calling UI requests Android 13+ `POST_NOTIFICATIONS` permission first.
-- iOS persists a local reminder record and removes the pending notification if record persistence fails. Corrupt reminder data is surfaced instead of silently treated as an empty list or overwritten.
+- iOS persists reminder records as an atomically replaced JSON file in app-private Application Support, with file protection set to complete-until-first-user-authentication. Existing UserDefaults records are migrated on first read and removed only after the file write succeeds. A failed write rolls back the newly installed notification; corrupt data is surfaced rather than silently treated as an empty list or overwritten.
 - No server, Itunda account, cloud scheduler or remote push service is involved.
 
 ## Current limitations
@@ -22,7 +22,7 @@
 - If Android notification permission is revoked after scheduling, the alarm record is consumed at delivery but no notification is shown.
 - iOS notification authorization can be denied or changed in Settings. The UI must present that state clearly.
 - Time-zone presentation and daylight-saving behavior need a deliberate product decision; the tool contract currently accepts an absolute timestamp.
-- Unit tests cover deterministic reminder validation on both platforms: explicit confirmation, title constraints, and past/future timestamps. Scheduler dependencies are now injectable on Android and iOS. Added fake-backed tests cover Android permission denial, alarm-install rollback, cancellation ordering, replacement rollback, and iOS permission denial, persistence rollback, replacement rollback, and cancellation. These tests are committed but have not been executed. Duplicate requests, reboot/relaunch, notification delivery and real platform permission transitions still need device-level testing.
+- iOS reminder persistence now uses atomic file replacement instead of relying on UserDefaults' asynchronous persistence semantics. The migration path and file-protection behavior still need simulator/device validation. Unit tests cover deterministic reminder validation on both platforms: explicit confirmation, title constraints, and past/future timestamps. Scheduler dependencies are now injectable on Android and iOS. Added fake-backed tests cover Android permission denial, alarm-install rollback, cancellation ordering, replacement rollback, and iOS permission denial, persistence rollback, replacement rollback, and cancellation. These tests are committed but have not been executed. Duplicate requests, reboot/relaunch, notification delivery and real platform permission transitions still need device-level testing.
 
 ## Safety
 
