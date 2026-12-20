@@ -8,17 +8,17 @@ This is the app-facing boundary for on-device inference on Android and iOS. Runt
 - Explicit unavailable implementations. The chat UI never simulates an AI response or silently uses a hosted model.
 - First native chat interfaces on Android and iOS.
 - A model catalogue contract with required source, source-host, license, expected-size, SHA-256 and device-memory metadata. The catalogues remain empty.
-- Native model downloaders on Android and iOS. They require HTTPS, enforce the reviewed source host, check available storage and metadata, support HTTP Range resume, preserve partial files after interruption, report progress, and verify the final SHA-256 before installation.
-- Model storage helpers use app-private directories and promote only verified files. A model is never advertised as installed merely because a partial download exists.
-- Android's INTERNET permission is present for user-initiated model downloads and future explicitly requested external connectors; the app does not need network access for local inference.
+- Native model downloaders on Android and iOS. They require explicit license acceptance, HTTPS, the reviewed source host, sufficient storage and valid metadata; support HTTP Range resume; preserve partial files after interruption; report progress; and verify the final SHA-256 before installation.
+- Model storage helpers use app-private directories and promote only verified files. Partial downloads are never loadable.
+- Android's INTERNET permission is present for user-initiated model downloads and future explicitly requested external connectors; local inference itself does not require network access.
 
 ## Runtime selection and model candidate
 
 LiteRT-LM 0.21.0 is the first isolated runtime candidate. See [runtime spikes](spikes/README.md). The spikes are separate from the production app projects. Neither dependency has been verified by a build or physical-device test yet.
 
-The first model candidate for a controlled benchmark is **Qwen3-0.6B INT4 in LiteRT-LM format**. Its community model card identifies Apache-2.0 licensing and a quantized artifact around 332 MB, with LiteRT-LM support across mobile platforms. This is a candidate only, not an approved production download: the exact immutable artifact URL, file size, SHA-256, upstream license notices and Android/iOS runtime compatibility still need to be pinned and verified. See the [model card](https://huggingface.co/litert-community/Qwen3-0.6B-int4). <https://huggingface.co/litert-community/Qwen3-0.6B-int4>
+The first model candidate for a controlled benchmark is **Qwen3-0.6B INT4 in LiteRT-LM format**. Its community model card identifies Apache-2.0 licensing and a quantized artifact around 332 MB, with LiteRT-LM support across mobile platforms. This is a candidate only, not an approved production download: the exact immutable artifact URL, file size, SHA-256, upstream license notices and Android/iOS runtime compatibility still need to be pinned and verified. See the [model card](https://huggingface.co/litert-community/Qwen3-0.6B-int4).
 
-The model catalogue intentionally remains empty until those checks are complete. Do not replace this with an unpinned `main`-branch download URL or an invented checksum.
+The model catalogue intentionally remains empty until those checks are complete. Do not use an unpinned `main`-branch download URL or an invented checksum.
 
 ## Security and execution rules
 
@@ -29,15 +29,16 @@ The model catalogue intentionally remains empty until those checks are complete.
 5. Cancellation must stop active generation and release runtime resources where supported.
 6. Do not persist prompts, responses or memory in logs by default.
 7. Never install a model unless its source, license, expected size, SHA-256 and device compatibility have been reviewed.
-8. Downloads must use HTTPS and reject redirects to unapproved hosts.
+8. Downloads must use HTTPS and reject or detect redirects to unapproved hosts.
 9. Partial downloads stay in app-private storage and are not loadable. Resume only when the server confirms the requested byte range; otherwise restart cleanly.
-10. Verify a completed model file before promoting it to the installed-model location.
-11. Never overwrite or delete a currently loaded model until the runtime has unloaded it.
+10. The user must explicitly accept the model license before download begins.
+11. Verify a completed model file before promoting it to the installed-model location.
+12. Never overwrite or delete a currently loaded model until the runtime has unloaded it.
 
 ## Remaining implementation steps
 
 1. Pin and independently verify the exact Qwen3-0.6B INT4 artifact, license notices, byte size and SHA-256.
-2. Add focused tests for interrupted/resumed downloads, invalid ranges, wrong checksums, low storage, host redirects and atomic promotion.
+2. Add focused tests for interrupted/resumed downloads, invalid ranges, wrong checksums, low storage, host redirects, license gating and atomic promotion.
 3. Verify the isolated LiteRT-LM spikes with reproducible Android and iOS builds.
 4. Connect the model manager to production inference adapters and expose real install/load state in the UI.
 5. Add encrypted local conversation storage and user-controlled memory.
