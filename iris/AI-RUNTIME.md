@@ -1,6 +1,6 @@
 # Iris local AI runtime contract
 
-This is the first implementation boundary for local inference on Android and iOS.
+This is the first implementation boundary for local inference on Android and iOS. Runtime selection is tracked separately in [RUNTIME-EVALUATION.md](RUNTIME-EVALUATION.md).
 
 ## What exists now
 
