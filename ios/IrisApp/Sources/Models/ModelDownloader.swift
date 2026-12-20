@@ -156,4 +156,4 @@ func isValidModelContentRange(_ value: String, offset: Int64, total: Int64) -> B
     let bounds = rangeAndTotal[0].components(separatedBy: "-")
     guard bounds.count == 2, let start = Int64(bounds[0]), let end = Int64(bounds[1]) else { return false }
     return start == offset && end == total - 1 && declaredTotal == total
-}}
+}
