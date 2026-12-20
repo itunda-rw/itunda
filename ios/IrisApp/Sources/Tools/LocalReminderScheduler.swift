@@ -21,7 +21,7 @@ actor LocalReminderScheduler {
 
     init() {
         self.backend = IOSReminderSchedulerBackend(center: .current())
-        self.store = UserDefaultsReminderRecordStore(storageKey: "iris.local.reminders.v1")
+        self.store = FileReminderRecordStore(fileName: "iris-local-reminders-v1.json", legacyStorageKey: "iris.local.reminders.v1")
     }
 
     init(backend: any ReminderSchedulerBackend, store: any ReminderRecordStore) {
@@ -116,16 +116,48 @@ private struct IOSReminderSchedulerBackend: ReminderSchedulerBackend, @unchecked
     }
 }
 
-private struct UserDefaultsReminderRecordStore: ReminderRecordStore {
-    let storageKey: String
+/// Stores reminders in Application Support using atomic file replacement.
+/// Existing UserDefaults records are migrated on first read and removed only
+/// after the file write succeeds.
+private struct FileReminderRecordStore: ReminderRecordStore {
+    let fileName: String
+    let legacyStorageKey: String
 
     func load() throws -> [ReminderRecord] {
-        guard let data = UserDefaults.standard.data(forKey: storageKey) else { return [] }
-        return try JSONDecoder().decode([ReminderRecord].self, from: data)
+        let url = try fileURL()
+        if FileManager.default.fileExists(atPath: url.path) {
+            return try JSONDecoder().decode([ReminderRecord].self, from: Data(contentsOf: url))
+        }
+
+        guard let legacyData = UserDefaults.standard.data(forKey: legacyStorageKey) else {
+            return []
+        }
+        let legacyRecords = try JSONDecoder().decode([ReminderRecord].self, from: legacyData)
+        try save(legacyRecords)
+        UserDefaults.standard.removeObject(forKey: legacyStorageKey)
+        return legacyRecords
     }
 
     func save(_ records: [ReminderRecord]) throws {
-        UserDefaults.standard.set(try JSONEncoder().encode(records), forKey: storageKey)
+        let url = try fileURL()
+        let directory = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        )
+        let data = try JSONEncoder().encode(records)
+        try data.write(to: url, options: [.atomic])
+    }
+
+    private func fileURL() throws -> URL {
+        guard let directory = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return directory.appendingPathComponent(fileName, isDirectory: false)
     }
 }
 
