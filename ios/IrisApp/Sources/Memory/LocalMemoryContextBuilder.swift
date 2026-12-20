@@ -22,7 +22,8 @@ enum LocalMemoryContextBuilder {
         guard !queryTerms.isEmpty, !memories.isEmpty else { return nil }
 
         let ranked = memories.compactMap { memory -> (SavedMemory, Int)? in
-            guard (try? SemanticMemoryRules.validate(memory)) != nil else { return nil }
+            guard memory.useForPersonalization,
+                  (try? SemanticMemoryRules.validate(memory)) != nil else { return nil }
             let overlap = queryTerms.intersection(terms("\(memory.category) \(memory.content)")).count
             return overlap > 0 ? (memory, overlap) : nil
         }.sorted {
