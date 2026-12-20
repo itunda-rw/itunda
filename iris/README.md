@@ -18,9 +18,9 @@ The standalone app targets exist:
 - Android: `:irisapp`, application ID `rw.itunda.iris`, minimum Android API 26.
 - iOS: `IrisApp`, bundle ID `rw.itunda.iris`.
 
-Both platforms have a first chat interface and a model-management entry point. The chat is deliberately honest: it reports that no local model is installed and never fabricates an answer or falls back to a cloud model.
+Both platforms have a native chat interface and a model-management screen. The screens now read the actual empty model catalogue and local runtime status, and show available storage from the app's private model storage directory. Sending a message adds only the user's message; it does not invent an assistant response while no model is installed.
 
-Native local-inference contracts and unavailable implementations are present on both platforms. Model catalogue and storage foundations include disk-space inspection, partial-download storage, file-size checks, SHA-256 verification and verified installation. Native downloaders support HTTPS byte-range resume, cancellation/interruption preservation, progress reporting and explicit license acceptance. The catalogue remains empty until a specific artifact, source, license, compatibility profile, exact size and checksum have been reviewed. The downloader is not yet connected to the visible model-management screen or production inference runtime.
+Native local-inference contracts and unavailable implementations are present on both platforms. Model catalogue and storage foundations include disk-space inspection, partial-download storage, file-size checks, SHA-256 verification and verified installation. Native downloaders support HTTPS byte-range resume, cancellation/interruption preservation, progress reporting and explicit license acceptance. The catalogue remains empty until a specific artifact, source, license, compatibility profile, exact size and checksum have been reviewed. The downloader is not yet connected to an approved model because no artifact has passed that review.
 
 See [AI-RUNTIME.md](AI-RUNTIME.md), [RUNTIME-EVALUATION.md](RUNTIME-EVALUATION.md) and [spikes/README.md](spikes/README.md).
 
