@@ -41,9 +41,31 @@ class LocalReminderScheduler(private val context: Context) {
         return id
     }
 
+    fun reschedule(id: UUID, reminder: PreparedReminder, userConfirmed: Boolean): UUID {
+        check(userConfirmed) { "User confirmation is required before rescheduling a reminder." }
+        check(hasNotificationPermission()) { "Notification permission is not granted." }
+        val dueAt = Instant.parse(reminder.dueAt).toEpochMilli()
+        require(dueAt > System.currentTimeMillis()) { "Reminder time must be in the future." }
+
+        val store = ReminderStore(context)
+        val previous = store.all().firstOrNull { it.id == id }
+            ?: throw IllegalArgumentException("The reminder no longer exists.")
+        val replacement = ReminderRecord(UUID.randomUUID(), reminder.title, dueAt)
+
+        // Keep the previous alarm and record intact until the replacement alarm is installed.
+        scheduleAlarm(context, replacement)
+        if (!store.replace(id, replacement)) {
+            cancelAlarm(context, replacement.id)
+            error("Could not update the saved reminder.")
+        }
+        cancelAlarm(context, previous.id)
+        return replacement.id
+    }
+
     fun cancel(id: UUID) {
+        val store = ReminderStore(context)
+        check(store.remove(id)) { "Could not remove the saved reminder." }
         cancelAlarm(context, id)
-        check(ReminderStore(context).remove(id)) { "Could not remove the saved reminder." }
     }
 
     fun reminders(): List<ReminderRecord> = ReminderStore(context).all()
@@ -102,6 +124,18 @@ private class ReminderStore(context: Context) {
     @Synchronized
     fun remove(id: UUID): Boolean = try {
         preferences.edit().putString(KEY_RECORDS, encode(all().filterNot { it.id == id })).commit()
+    } catch (_: Exception) {
+        false
+    }
+
+    @Synchronized
+    fun replace(oldId: UUID, replacement: ReminderRecord): Boolean = try {
+        val current = all()
+        if (current.none { it.id == oldId }) return false
+        preferences.edit().putString(
+            KEY_RECORDS,
+            encode(current.filterNot { it.id == oldId || it.id == replacement.id } + replacement),
+        ).commit()
     } catch (_: Exception) {
         false
     }
