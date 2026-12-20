@@ -25,7 +25,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import rw.itunda.core.designsystem.theme.IdsTheme
-import rw.itunda.iris.ai.UnavailableLocalInferenceEngine
 
 private data class ChatLine(val text: String, val fromUser: Boolean)
 
@@ -44,7 +43,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun IrisChatScreen() {
-    val engine = remember { UnavailableLocalInferenceEngine() }
     var input by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Local AI is not configured yet.") }
     var showModels by remember { mutableStateOf(false) }
