@@ -9,6 +9,7 @@ struct SemanticMemoryManagerView: View {
     @State private var editingMemory: SavedMemory?
     @State private var content = ""
     @State private var category = "preference"
+    @State private var useForPersonalization = true
     @State private var deleteTarget: SavedMemory?
     @State private var showingDeleteConfirmation = false
 
@@ -33,11 +34,14 @@ struct SemanticMemoryManagerView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Text(memory.content)
+                            Text(memory.useForPersonalization ? "Used for relevant AI context" : "Saved, but excluded from AI context")
+                                .font(.caption2).foregroundStyle(.secondary)
                             HStack {
                                 Button("Edit") {
                                     editingMemory = memory
                                     content = memory.content
                                     category = memory.category
+                                    useForPersonalization = memory.useForPersonalization
                                     showingEditor = true
                                 }
                                 Button("Delete", role: .destructive) {
@@ -61,6 +65,7 @@ struct SemanticMemoryManagerView: View {
                         editingMemory = nil
                         content = ""
                         category = "preference"
+                        useForPersonalization = true
                         showingEditor = true
                     }
                 }
@@ -75,6 +80,11 @@ struct SemanticMemoryManagerView: View {
                                     Text(value.capitalized).tag(value)
                                 }
                             }
+                        }
+                        Section("AI personalization") {
+                            Toggle("Use this memory in Iris responses", isOn: $useForPersonalization)
+                            Text("Turn this off to keep the memory saved while excluding it from AI context.")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
                         Section("Memory") {
                             TextField("Write the exact memory to save", text: $content, axis: .vertical)
@@ -145,7 +155,8 @@ struct SemanticMemoryManagerView: View {
                 category: category,
                 content: content.trimmingCharacters(in: .whitespacesAndNewlines),
                 createdAt: previous?.createdAt ?? now,
-                updatedAt: now
+                updatedAt: now,
+                useForPersonalization: useForPersonalization
             )
             memories = try await store.save(memory)
             status = "Memory saved on this device."
