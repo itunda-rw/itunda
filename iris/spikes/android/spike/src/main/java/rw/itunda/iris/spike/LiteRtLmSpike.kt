@@ -115,7 +115,7 @@ class LiteRtLmSpike {
             onEvent(Event.Completed)
             currentStatus = Status(State.READY, loadedPath)
         } catch (cancelled: CancellationException) {
-            runCatching { conversation.cancel() }
+            runCatching { conversation.cancelProcess() }
             throw cancelled
         } catch (error: Throwable) {
             currentStatus = Status(State.FAILED, loadedPath, error.message)
@@ -130,7 +130,7 @@ class LiteRtLmSpike {
     } }
 
     suspend fun cancelActiveGeneration() = withContext(Dispatchers.IO) {
-        activeConversation?.cancel()
+        activeConversation?.cancelProcess()
     }
 
     private fun toRuntimeMessage(message: InputMessage): Message = when (message.role) {
