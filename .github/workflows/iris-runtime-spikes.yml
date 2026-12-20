@@ -47,3 +47,22 @@ jobs:
         run: |
           swift package resolve
           swift test
+
+  android-reflection-compat:
+    name: Android Kotlin 2.1 runtimeOnly compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Compile and package reflection-only app with production Kotlin
+        working-directory: iris/spikes/android-reflection
+        run: gradle --no-daemon :app:assembleDebug
