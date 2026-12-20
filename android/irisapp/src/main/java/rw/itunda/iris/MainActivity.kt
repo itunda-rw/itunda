@@ -167,7 +167,7 @@ private fun IrisChatScreen() {
 
     if (showReminderEditor) {
         AlertDialog(
-            onDismissRequest = { showReminderEditor = false },
+            onDismissRequest = { showReminderEditor = false; editingReminderId = null },
             title = { Text(if (editingReminderId == null) "New reminder" else "Reschedule reminder") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -236,7 +236,7 @@ private fun IrisChatScreen() {
                     }
                 }) { Text(if (editingReminderId == null) "Confirm & schedule" else "Confirm new time") }
             },
-            dismissButton = { TextButton(onClick = { showReminderEditor = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showReminderEditor = false; editingReminderId = null }) { Text("Cancel") } },
         )
     }
 
