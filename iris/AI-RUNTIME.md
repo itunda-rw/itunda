@@ -57,3 +57,21 @@ The Android and iOS resumable downloaders now validate the complete HTTP `Conten
 - A malformed, truncated or mismatched range is rejected before any response bytes are appended.
 
 The existing full-file size and SHA-256 checks remain mandatory before a model can be promoted into installed storage. This does not replace device testing of redirect behavior, interruption recovery, storage exhaustion and atomic promotion.
+
+
+## Current integration boundary and next milestone
+
+The local conversation store, semantic-memory store and manager screens, per-memory personalization controls, lexical memory-context builder, generation-request builder, and request validator are implemented in the native app layers. The request builder is ready to supply a bounded, user-approved memory context to a local runtime adapter; it is not connected to chat generation yet because no production runtime is available.
+
+The LiteRT-LM spikes currently demonstrate only a minimal local-model load and single-prompt streaming path. They are not full adapters: they do not yet map Iris conversation roles and generation options, enforce Iris request validation, attach retrieved memory context, expose reliable runtime status, or prove lifecycle/cancellation behavior under app backgrounding and model replacement. The iOS spike is an actor; the Android spike is isolated in a separate Gradle build using Kotlin Gradle Plugin 2.3.0, while the production Android build remains on 2.1.20.
+
+### Required order before production integration
+
+1. Build the isolated Android spike with its pinned Gradle/Kotlin toolchain and resolve the iOS Swift package with the supported Xcode toolchain. Record actual compiler, dependency-resolution and linker results; do not infer compatibility from declared versions.
+2. On both platforms, run the same smoke test against a locally supplied, checksum-verified model: initialize, generate a streamed response, cancel an active response, unload, reload, and repeat offline. Use a physical device for performance conclusions.
+3. Expand each spike into a provider adapter that maps all Iris message roles and generation options, calls GenerationRequestValidator before native inference, streams text and tool-call data without executing tools, and reports loading/ready/generating/failed states consistently.
+4. Integrate the native memory-generation request builder immediately before adapter generation. Verify that only matching memories with personalization enabled are included, that user/assistant history remains intact, and that no memory is written into logs.
+5. Add adapter-level tests for malformed and oversized requests, empty or missing models, cancellation, concurrent generation attempts, unload during generation, corrupt model files, and runtime errors. Keep Android and iOS behavior aligned.
+6. Only after both platform adapters pass, pin the exact model artifact metadata and connect the existing model manager to real load/unload state. Never add a hosted inference fallback.
+
+The deterministic tool policy and reminder flows already exist as separate native components. A LiteRT-LM adapter must return tool-call proposals as untrusted data to that policy layer; it must not register automatic tool execution.
