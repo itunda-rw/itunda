@@ -37,7 +37,20 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// Keep the app/compiler stdlib on the production Kotlin line. LiteRT-LM's
+// runtime graph requests kotlin-stdlib 2.4.0, which currently leaks into the
+// Kotlin 2.1.20 compiler classpath despite the runtimeOnly declaration.
+// This is only a compile-compatibility experiment; runtime API compatibility
+// must still be proven on device.
+configurations.configureEach {
+    resolutionStrategy.force(
+        "org.jetbrains.kotlin:kotlin-stdlib:2.1.20",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.1.20",
+    )
+}
+
 dependencies {
-    // Deliberately runtimeOnly: Kotlin 2.1.20 must never inspect LiteRT-LM's Kotlin metadata.
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.20")
     runtimeOnly("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 }
