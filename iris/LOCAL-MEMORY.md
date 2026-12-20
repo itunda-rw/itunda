@@ -23,12 +23,13 @@ Semantic memories are stored separately from raw conversation history in a secon
 - Records have a stable ID, a constrained category (profile, preference, goal, relationship, or other), a short text value, and creation/update timestamps.
 - The store supports list, save/upsert (the edit path), delete-by-ID, and clear. The app must call save only after a user explicitly approves the exact memory.
 - Empty content, unsupported categories, and content longer than 500 characters are rejected. Reads fail closed if the encryption key is missing; they do not silently generate a replacement key.
-- The store has no model-driven extraction, background learning, embedding index, cloud sync, or UI integration yet. Conversation text is not automatically promoted into semantic memory.
-- Android and iOS tests cover save/edit/list/delete, validation, and missing-key preservation. Tests are committed but have not been executed.
+- Both native chat screens now expose a saved-memory manager. Users can add the exact text, choose a category, edit an existing record, and confirm deletion. Conversation text is not automatically promoted into semantic memory.
+- There is still no model-driven extraction, background learning, embedding index, or cloud sync.
+- Android and iOS tests cover save/edit/list/delete, validation, and missing-key preservation. The manager UI itself has not yet been device-tested. Tests are committed but have not been executed.
 
 ## Limitations
 
-- Semantic memory is now a separate encrypted storage foundation, but it is not yet integrated into the chat UI or retrieval pipeline. There are no embeddings, summarization or automatic extraction.
+- Semantic memory is integrated into the chat UI for manual management, but not yet into the retrieval pipeline. There are no embeddings, summarization or automatic extraction.
 - No app-level lock or biometric reauthentication policy is implemented.
 - Key rotation, migration, backup and recovery behavior need device tests and explicit design.
 - Fake-key Android tests and isolated-Keychain iOS tests cover encrypted round trips/appends, AES-GCM tamper rejection, and missing-key fail-closed behavior that preserves existing ciphertext. Both platforms have concurrent-append tests that issue 40 overlapping appends and assert that no message is lost.
@@ -38,4 +39,4 @@ Semantic memories are stored separately from raw conversation history in a secon
 
 ## Next
 
-Run the native tests on Android and iOS, then add a review-and-manage screen for saved memories. Any future memory suggestions must show the exact proposed text and require user approval before saving.
+Run the native tests on Android and iOS, then test the memory manager on physical Android and iOS devices. Any future memory suggestions must show the exact proposed text and require user approval before saving.
