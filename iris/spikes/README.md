@@ -22,8 +22,9 @@ gradle :spike:assembleDebug
 
 - Independent Swift Package under this folder.
 - Exact LiteRT-LM package version: 0.21.0.
-- The spike loads a local model URL, streams text and supports cancellation.
-- Automatic tool execution is explicitly disabled; no tools are registered.
+- The spike accepts bounded system/user/assistant/tool history and generation options, creates a conversation from prior turns, then sends the final user turn exactly once.
+- It streams non-empty text chunks, reports proposed tool calls to the caller, and fails closed; automatic tool execution is explicitly disabled and no tools are registered.
+- Request checks mirror Iris limits: 1–64 messages, 16,000 UTF-16 code units per message, 64,000 total, temperature 0–2, top-p 0–1, and 1–2,048 output tokens.
 
 Run on a Mac with Xcode 15+:
 
