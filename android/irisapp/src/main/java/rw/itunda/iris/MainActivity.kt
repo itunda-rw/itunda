@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.UnavailableLocalInferenceEngine
 import rw.itunda.iris.memory.LocalConversationStore
@@ -60,7 +58,6 @@ private fun IrisChatScreen() {
     val catalog = remember { EmptyModelCatalog() }
     val storage = remember { ModelStorage(context) }
     val conversationStore = remember { LocalConversationStore(context) }
-    val persistenceMutex = remember { Mutex() }
     var input by remember { mutableStateOf("") }
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
@@ -100,7 +97,7 @@ private fun IrisChatScreen() {
                 TextButton(onClick = {
                     showClearConfirmation = false
                     scope.launch {
-                        runCatching { persistenceMutex.withLock { withContext(Dispatchers.IO) { conversationStore.clear() } } }
+                        runCatching { withContext(Dispatchers.IO) { conversationStore.clear() } }
                             .onSuccess {
                                 messages.clear()
                                 persistenceStatus = "Encrypted history cleared"
@@ -174,16 +171,19 @@ private fun IrisChatScreen() {
                     onClick = {
                         val prompt = input.trim()
                         if (prompt.isNotEmpty()) {
-                            val next = messages.toList() + StoredConversationMessage(
+                            val pending = StoredConversationMessage(
                                 id = UUID.randomUUID().toString(), role = "user", content = prompt,
                                 createdAtEpochMillis = System.currentTimeMillis(),
                             )
-                            messages.clear()
-                            messages.addAll(next)
+                            messages.add(pending)
                             input = ""
                             scope.launch {
-                                runCatching { persistenceMutex.withLock { withContext(Dispatchers.IO) { conversationStore.replace(next) } } }
-                                    .onSuccess { persistenceStatus = "Encrypted on-device history" }
+                                runCatching { withContext(Dispatchers.IO) { conversationStore.append(pending) } }
+                                    .onSuccess { persisted ->
+                                        messages.clear()
+                                        messages.addAll(persisted)
+                                        persistenceStatus = "Encrypted on-device history"
+                                    }
                                     .onFailure { persistenceStatus = "Message is visible, but could not be saved securely." }
                             }
                         }
