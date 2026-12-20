@@ -435,3 +435,49 @@ final class LocalSemanticMemoryStoreTests: XCTestCase {
     }
 
 }
+
+
+final class LocalMemoryContextBuilderTests: XCTestCase {
+    private func memory(_ content: String, category: String = "preference", updated: TimeInterval = 100) -> SavedMemory {
+        let date = Date(timeIntervalSince1970: 50)
+        return SavedMemory(
+            category: category,
+            content: content,
+            createdAt: date,
+            updatedAt: Date(timeIntervalSince1970: updated)
+        )
+    }
+
+    func testReturnsOnlyRelevantApprovedMemoriesInRankOrder() {
+        let memories = [
+            memory("Prefers concise English explanations"),
+            memory("Learning Japanese speaking", category: "goal"),
+            memory("Lives in Korea", category: "profile")
+        ]
+        let context = LocalMemoryContextBuilder.build(query: "Help me practice Japanese speaking", memories: memories)
+        XCTAssertNotNil(context)
+        XCTAssertTrue(context?.contains("Learning Japanese speaking") == true)
+        XCTAssertFalse(context?.contains("Prefers concise") == true)
+        XCTAssertFalse(context?.contains("Lives in Korea") == true)
+    }
+
+    func testReturnsNilForUnmatchedOrEmptyQueries() {
+        let memories = [memory("Learn Japanese", category: "goal")]
+        XCTAssertNil(LocalMemoryContextBuilder.build(query: "weather tomorrow", memories: memories))
+        XCTAssertNil(LocalMemoryContextBuilder.build(query: "   ", memories: memories))
+    }
+
+    func testEnforcesMemoryCountAndCharacterLimits() {
+        let memories = (1...8).map { memory("Japanese speaking practice \\($0)", updated: Double($0)) }
+        let context = LocalMemoryContextBuilder.build(
+            query: "Japanese speaking practice",
+            memories: memories,
+            maxMemories: 2,
+            maxCharacters: 180
+        )
+        XCTAssertNotNil(context)
+        XCTAssertLessThanOrEqual(context!.components(separatedBy: "\\n").count, 3)
+        XCTAssertLessThanOrEqual(context!.count, 180)
+        XCTAssertNil(LocalMemoryContextBuilder.build(query: "Japanese", memories: memories, maxMemories: 11))
+    }
+}
