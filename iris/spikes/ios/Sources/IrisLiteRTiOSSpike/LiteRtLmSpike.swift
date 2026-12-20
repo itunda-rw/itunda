@@ -78,7 +78,7 @@ public actor LiteRtLmSpike {
 
         let config = try EngineConfig(modelPath: modelURL.path, backend: .cpu())
         let nextEngine = Engine(engineConfig: config)
-        try await nextEngine.initialize()
+        try nextEngine.initialize()
         engine = nextEngine
         conversation = nil
     }
@@ -98,7 +98,7 @@ public actor LiteRtLmSpike {
             topP: request.options.topP,
             temperature: request.options.temperature
         )
-        let nextConversation = try await engine.createConversation(
+        let nextConversation = try engine.createConversation(
             with: ConversationConfig(
                 initialMessages: Array(history),
                 tools: [],
@@ -130,8 +130,8 @@ public actor LiteRtLmSpike {
         }
     }
 
-    public func cancel() async throws {
-        try await conversation?.cancel()
+    public func cancel() throws {
+        try conversation?.cancel()
     }
 
     static func runtimeRole(for role: SpikeMessageRole) -> Role {
