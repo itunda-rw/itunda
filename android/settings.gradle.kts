@@ -119,6 +119,10 @@ include(":merchantapp")
 // operator, so a cashier cannot select or operate another store's till.
 include(":agentapp")
 
+// Standalone personal assistant app. Iris is an independent installable product;
+// it does not depend on :app, Itunda authentication, or Itunda backend services.
+include(":irisapp")
+
 // Core Bounded Contexts
 include(":core:designsystem")
 include(":core:network")
