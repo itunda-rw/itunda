@@ -22,7 +22,7 @@ class LocalConversationStore private constructor(
 ) {
     constructor(context: Context) : this(
         File(context.filesDir, "private/conversations.enc"),
-        { androidKeystoreKey() },
+        { AndroidConversationKeyProvider.get() },
     ) {
         file.parentFile?.mkdirs()
     }
@@ -73,7 +73,21 @@ class LocalConversationStore private constructor(
         if (file.exists() && !file.delete()) error("Could not delete local conversation history.")
     }
 
-    private fun androidKeystoreKey(): SecretKey {
+
+    private companion object {
+        const val KEY_ALIAS = "iris.local.conversations.v1"
+        val MAGIC = byteArrayOf(0x49, 0x52, 0x49, 0x53, 0x01)
+        const val HEADER_SIZE = 5
+        const val NONCE_SIZE = 12
+        const val TAG_SIZE = 16
+    }
+}
+
+
+private object AndroidConversationKeyProvider {
+    private const val KEY_ALIAS = "iris.local.conversations.v1"
+
+    fun get(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
@@ -84,13 +98,5 @@ class LocalConversationStore private constructor(
             .setRandomizedEncryptionRequired(true)
             .build())
         return generator.generateKey()
-    }
-
-    private companion object {
-        const val KEY_ALIAS = "iris.local.conversations.v1"
-        val MAGIC = byteArrayOf(0x49, 0x52, 0x49, 0x53, 0x01)
-        const val HEADER_SIZE = 5
-        const val NONCE_SIZE = 12
-        const val TAG_SIZE = 16
     }
 }
