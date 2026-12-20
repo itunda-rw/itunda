@@ -8,47 +8,45 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.Instant
 import java.util.UUID
 
 /**
- * Schedules a local reminder only after an explicit confirmation from the native UI.
- * The caller must also obtain POST_NOTIFICATIONS permission on Android 13+.
+ * Schedules local reminders only after explicit confirmation. Confirmed reminders are
+ * persisted before the alarm is installed so Android can restore them after reboot.
  */
 class LocalReminderScheduler(private val context: Context) {
     fun schedule(reminder: PreparedReminder, userConfirmed: Boolean): UUID {
         check(userConfirmed) { "User confirmation is required before scheduling a reminder." }
         check(hasNotificationPermission()) { "Notification permission is not granted." }
-        val dueAt = Instant.parse(reminder.dueAt)
-        require(dueAt.isAfter(Instant.now())) { "Reminder time must be in the future." }
+        val dueAt = Instant.parse(reminder.dueAt).toEpochMilli()
+        require(dueAt > System.currentTimeMillis()) { "Reminder time must be in the future." }
         val id = UUID.randomUUID()
-        val alarmManager = context.getSystemService(AlarmManager::class.java)
-        val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
-            putExtra(EXTRA_ID, id.toString())
-            putExtra(EXTRA_TITLE, reminder.title)
+        val record = ReminderRecord(id, reminder.title, dueAt)
+        check(ReminderStore(context).put(record)) { "Could not persist the reminder." }
+        try {
+            scheduleAlarm(context, record)
+        } catch (error: Exception) {
+            ReminderStore(context).remove(id)
+            throw error
         }
-        val pendingIntent = PendingIntent.getBroadcast(
-            context, id.hashCode(), intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, dueAt.toEpochMilli(), pendingIntent)
         return id
     }
 
     fun cancel(id: UUID) {
-        val intent = Intent(context, ReminderAlarmReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context, id.hashCode(), intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        ) ?: return
-        context.getSystemService(AlarmManager::class.java).cancel(pendingIntent)
-        pendingIntent.cancel()
+        cancelAlarm(context, id)
+        check(ReminderStore(context).remove(id)) { "Could not remove the saved reminder." }
     }
+
+    fun reminders(): List<ReminderRecord> = ReminderStore(context).all()
 
     private fun hasNotificationPermission(): Boolean =
         Build.VERSION.SDK_INT < 33 ||
@@ -58,15 +56,108 @@ class LocalReminderScheduler(private val context: Context) {
         const val CHANNEL_ID = "iris_local_reminders"
         const val EXTRA_ID = "iris.reminder.id"
         const val EXTRA_TITLE = "iris.reminder.title"
+
+        internal fun scheduleAlarm(context: Context, record: ReminderRecord) {
+            val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
+                putExtra(EXTRA_ID, record.id.toString())
+                putExtra(EXTRA_TITLE, record.title)
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context, record.id.hashCode(), intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+                ?: error("Alarm service is unavailable.")
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, record.dueAtEpochMillis, pendingIntent)
+        }
+
+        internal fun cancelAlarm(context: Context, id: UUID) {
+            val intent = Intent(context, ReminderAlarmReceiver::class.java)
+            val pendingIntent = PendingIntent.getBroadcast(
+                context, id.hashCode(), intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            ) ?: return
+            context.getSystemService(AlarmManager::class.java)?.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
+    }
+}
+
+internal data class ReminderRecord(val id: UUID, val title: String, val dueAtEpochMillis: Long)
+
+/** Small app-private durable store; synchronous commits ensure persistence precedes alarms. */
+private class ReminderStore(context: Context) {
+    private val preferences: SharedPreferences =
+        context.getSharedPreferences("iris_local_reminders", Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun put(record: ReminderRecord): Boolean = try {
+        val records = all().filterNot { it.id == record.id }.toMutableList()
+        records.add(record)
+        preferences.edit().putString(KEY_RECORDS, encode(records)).commit()
+    } catch (_: Exception) {
+        false
+    }
+
+    @Synchronized
+    fun remove(id: UUID): Boolean = try {
+        preferences.edit().putString(KEY_RECORDS, encode(all().filterNot { it.id == id })).commit()
+    } catch (_: Exception) {
+        false
+    }
+
+    @Synchronized
+    fun all(): List<ReminderRecord> {
+        val raw = preferences.getString(KEY_RECORDS, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.getJSONObject(index)
+                    add(
+                        ReminderRecord(
+                            UUID.fromString(item.getString("id")),
+                            item.getString("title").take(120),
+                            item.getLong("dueAt"),
+                        ),
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            // Do not silently overwrite a corrupt store; surface it to the caller.
+            throw IllegalStateException("Saved reminders could not be read.")
+        }
+    }
+
+    private fun encode(records: List<ReminderRecord>): String {
+        val array = JSONArray()
+        records.forEach { record ->
+            array.put(
+                JSONObject()
+                    .put("id", record.id.toString())
+                    .put("title", record.title)
+                    .put("dueAt", record.dueAtEpochMillis),
+            )
+        }
+        return array.toString()
+    }
+
+    private companion object {
+        const val KEY_RECORDS = "records"
     }
 }
 
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val idText = intent.getStringExtra(LocalReminderScheduler.EXTRA_ID) ?: return
+        val id = runCatching { UUID.fromString(idText) }.getOrNull() ?: return
+        val title = intent.getStringExtra(LocalReminderScheduler.EXTRA_TITLE)?.take(120) ?: return
+        // A fired one-shot reminder is no longer active, even if notification permission was revoked.
+        ReminderStore(context).remove(id)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val title = intent.getStringExtra(LocalReminderScheduler.EXTRA_TITLE)?.take(120) ?: return
+
         val notificationManager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             notificationManager.createNotificationChannel(
@@ -77,13 +168,33 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 ),
             )
         }
-        val id = intent.getStringExtra(LocalReminderScheduler.EXTRA_ID)?.hashCode() ?: title.hashCode()
         val notification = NotificationCompat.Builder(context, LocalReminderScheduler.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Iris reminder")
             .setContentText(title)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(id, notification)
+        NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+    }
+}
+
+/** Android removes AlarmManager entries at reboot; restore only future, user-confirmed records. */
+class ReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val store = ReminderStore(context)
+        val now = System.currentTimeMillis()
+        val records = runCatching { store.all() }.getOrElse { return }
+        records.forEach { record ->
+            if (record.dueAtEpochMillis <= now) {
+                store.remove(record.id)
+            } else {
+                runCatching { LocalReminderScheduler.scheduleAlarm(context, record) }
+            }
+        }
     }
 }
