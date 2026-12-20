@@ -369,3 +369,55 @@ final class LocalConversationStoreTests: XCTestCase {
         SecItemDelete(query as CFDictionary)
     }
 }
+
+
+final class LocalSemanticMemoryStoreTests: XCTestCase {
+    func testSavesEditsListsAndDeletesSelectedMemory() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let keyTag = "rw.itunda.iris.tests.semantic.\\(UUID().uuidString)"
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            deleteKey(keyTag)
+        }
+        let store = try LocalSemanticMemoryStore(applicationSupportDirectory: directory, keyTag: keyTag)
+        let profile = SavedMemory(category: "profile", content: "Lives in Korea", createdAt: Date(timeIntervalSince1970: 100), updatedAt: Date(timeIntervalSince1970: 100))
+        let preference = SavedMemory(category: "preference", content: "Prefers concise answers", createdAt: Date(timeIntervalSince1970: 110), updatedAt: Date(timeIntervalSince1970: 110))
+
+        _ = try await store.save(profile)
+        XCTAssertEqual(try await store.save(preference).count, 2)
+        let edited = SavedMemory(id: profile.id, category: profile.category, content: "Lives in Suwon", createdAt: profile.createdAt, updatedAt: Date(timeIntervalSince1970: 120))
+        let afterEdit = try await store.save(edited)
+        XCTAssertEqual(afterEdit.count, 2)
+        XCTAssertEqual(try await store.list().first(where: { $0.id == profile.id })?.content, "Lives in Suwon")
+        XCTAssertEqual(try await store.delete(profile.id), [preference])
+        XCTAssertEqual(try await store.list(), [preference])
+    }
+
+    func testRejectsUnsupportedCategoryAndInvalidContent() {
+        let invalid = [
+            SavedMemory(category: "medical", content: "Sensitive"),
+            SavedMemory(category: "profile", content: "  "),
+            SavedMemory(category: "profile", content: String(repeating: "x", count: 501))
+        ]
+        for memory in invalid {
+            XCTAssertThrowsError(try SemanticMemoryRules.validate(memory))
+        }
+    }
+
+    func testMissingKeyFailsClosedAndPreservesEncryptedMemories() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let keyTag = "rw.itunda.iris.tests.semantic.\\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try LocalSemanticMemoryStore(applicationSupportDirectory: directory, keyTag: keyTag)
+        try await store.save(SavedMemory(category: "goal", content: "Learn Japanese"))
+        let file = directory.appendingPathComponent("Iris/Private/semantic-memories.enc")
+        let before = try Data(contentsOf: file)
+        deleteKey(keyTag)
+
+        do {
+            _ = try await store.list()
+            XCTFail("A missing memory key must not be recreated when reading.")
+        } catch { }
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+}
