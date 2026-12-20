@@ -36,4 +36,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
     implementation(project(":core:designsystem"))
     testImplementation("junit:junit:4.13.2")
+    // Android's mockable android.jar stubs org.json methods in local JVM tests.
+    // Use the real JSON implementation so encrypted-store unit tests run without Robolectric.
+    testImplementation("org.json:json:20240303")
 }
