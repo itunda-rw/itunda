@@ -31,13 +31,21 @@ enum LocalConversationStoreError: LocalizedError {
 actor LocalConversationStore {
     private let fileURL: URL
     private let keyTag: String
+    private let fileWriter: @Sendable (Data, URL) throws -> Void
 
-    init(applicationSupportDirectory: URL? = nil, keyTag: String = "rw.itunda.iris.local-conversations.v1") throws {
+    init(
+        applicationSupportDirectory: URL? = nil,
+        keyTag: String = "rw.itunda.iris.local-conversations.v1",
+        fileWriter: @escaping @Sendable (Data, URL) throws -> Void = { data, url in
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+        }
+    ) throws {
         let base = applicationSupportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let directory = base.appendingPathComponent("Iris/Private", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         fileURL = directory.appendingPathComponent("conversations.enc")
         self.keyTag = keyTag
+        self.fileWriter = fileWriter
     }
 
     func load() throws -> [StoredConversationMessage] {
@@ -63,7 +71,7 @@ actor LocalConversationStore {
         guard let combined = box.combined else { throw LocalConversationStoreError.invalidEncryptedFile }
         var output = magic
         output.append(combined)
-        try output.write(to: fileURL, options: [.atomic, .completeFileProtection])
+        try fileWriter(output, fileURL)
     }
 
     func clear() throws {
