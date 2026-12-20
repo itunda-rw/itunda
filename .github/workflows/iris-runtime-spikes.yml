@@ -71,6 +71,10 @@ jobs:
       - name: Initialize LiteRT-LM Engine on Android emulator
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners lack KVM; current Emulator 37 exits immediately
+          # with -accel off unless TCG software CPU emulation is explicitly enabled.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
