@@ -108,6 +108,60 @@ private fun IrisChatScreen() {
     val messages = remember { mutableStateListOf<StoredConversationMessage>() }
     val availableModels = remember { catalog.availableModels() }
 
+    val primaryModel = availableModels.firstOrNull()
+
+    fun beginModelInstall(model: ModelDescriptor) {
+        if (modelDownloadRunning || modelDownloadStarted) return
+        modelDownloadStarted = true
+        modelDownloadRunning = true
+        modelInstallStatus = "Preparing secure model download…"
+        scope.launch {
+            try {
+                val accepted = context.getSharedPreferences("iris_model_setup", 0).getBoolean("qwen3_license_accepted_v1", false)
+                val installed = modelDownloader.downloadAndInstall(model, licenseAccepted = accepted) { progress ->
+                    scope.launch {
+                        modelDownloadProgress = progress.fraction
+                        modelInstallStatus = "Downloading AI model: ${(progress.fraction * 100).toInt()}%"
+                    }
+                }
+                installedModel = installed
+                modelDownloadProgress = 1f
+                modelInstallStatus = "Model downloaded and SHA-256 verified on this device."
+            } catch (error: Throwable) {
+                modelInstallStatus = error.message ?: "Model installation failed. Reopen Iris to resume the partial download."
+                modelDownloadStarted = false
+            } finally {
+                modelDownloadRunning = false
+            }
+        }
+    }
+
+    LaunchedEffect(primaryModel?.id) {
+        val model = primaryModel ?: return@LaunchedEffect
+        installedModel = withContext(Dispatchers.IO) { storage.findInstalled(model) }
+        if (installedModel != null) modelInstallStatus = "AI model installed and integrity-checked."
+        else {
+            val accepted = context.getSharedPreferences("iris_model_setup", 0).getBoolean("qwen3_license_accepted_v1", false)
+            if (accepted) beginModelInstall(model) else showModelLicenseConsent = true
+        }
+    }
+
+    if (showModelLicenseConsent && primaryModel != null) {
+        AlertDialog(
+            onDismissRequest = { showModelLicenseConsent = false },
+            title = { Text("Set up Iris Local AI") },
+            text = { Text("Iris will download the Qwen3 0.6B INT4 model (about 347 MB) from its pinned Hugging Face release and store it privately on this phone. The downloaded file is checked against its published SHA-256 before installation. The model is licensed under Apache-2.0. This uses your internet connection; your conversations are not uploaded.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    context.getSharedPreferences("iris_model_setup", 0).edit().putBoolean("qwen3_license_accepted_v1", true).apply()
+                    showModelLicenseConsent = false
+                    beginModelInstall(primaryModel)
+                }) { Text("Accept & install") }
+            },
+            dismissButton = { TextButton(onClick = { showModelLicenseConsent = false }) { Text("Not now") } },
+        )
+    }
+
     LaunchedEffect(inference, storage, conversationStore) {
         runtimeStatus = runCatching {
             val status = inference.getStatus()
@@ -362,9 +416,21 @@ private fun IrisChatScreen() {
         } else {
             Column(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Approved model catalogue: ${availableModels.size}")
+                Text("Available local models: ${availableModels.size}")
                 Text(storageStatus)
-                Text("The catalogue is intentionally empty until a specific model artifact, license, compatibility and checksum are verified.")
+                Text(primaryModel?.displayName ?: "No approved model is available.")
+                Text(modelInstallStatus)
+                if (modelDownloadRunning) {
+                    LinearProgressIndicator(progress = { modelDownloadProgress }, modifier = Modifier.fillMaxWidth())
+                    Text("Keep Iris open during the initial download. If interrupted, reopen Iris to resume.")
+                } else if (installedModel == null && primaryModel != null) {
+                    Button(onClick = {
+                        val accepted = context.getSharedPreferences("iris_model_setup", 0).getBoolean("qwen3_license_accepted_v1", false)
+                        if (accepted) beginModelInstall(primaryModel) else showModelLicenseConsent = true
+                    }) { Text(if (modelDownloadStarted) "Retry model download" else "Install local AI model") }
+                }
+                if (installedModel != null) Text("Installed file: ${installedModel!!.file.name}")
+                Text("The model file can be installed now; local inference will be enabled after the runtime passes device tests.")
             }
         }
     }
