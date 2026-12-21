@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,9 +39,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.UnavailableLocalInferenceEngine
+import rw.itunda.iris.models.IrisModelCatalog
+import rw.itunda.iris.models.ModelDownloader
+import rw.itunda.iris.models.ModelDescriptor
+import rw.itunda.iris.models.InstalledModel
 import rw.itunda.iris.memory.LocalConversationStore
 import rw.itunda.iris.memory.StoredConversationMessage
-import rw.itunda.iris.models.EmptyModelCatalog
 import rw.itunda.iris.models.ModelStorage
 import rw.itunda.iris.tools.LocalReminderScheduler
 import rw.itunda.iris.tools.ReminderRecord
@@ -67,13 +71,20 @@ private fun IrisChatScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val inference = remember { UnavailableLocalInferenceEngine() }
-    val catalog = remember { EmptyModelCatalog() }
+    val catalog = remember { IrisModelCatalog() }
     val storage = remember { ModelStorage(context) }
+    val modelDownloader = remember { ModelDownloader(storage) }
     val conversationStore = remember { LocalConversationStore(context) }
     var input by remember { mutableStateOf("") }
     var persistenceJob by remember { mutableStateOf<Job?>(null) }
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
+    var modelInstallStatus by remember { mutableStateOf("Checking local AI model…") }
+    var modelDownloadProgress by remember { mutableFloatStateOf(0f) }
+    var modelDownloadRunning by remember { mutableStateOf(false) }
+    var modelDownloadStarted by remember { mutableStateOf(false) }
+    var showModelLicenseConsent by remember { mutableStateOf(false) }
+    var installedModel by remember { mutableStateOf<InstalledModel?>(null) }
     var showModels by remember { mutableStateOf(false) }
     var showMemoryManager by remember { mutableStateOf(false) }
     var showReminderEditor by remember { mutableStateOf(false) }
@@ -421,7 +432,7 @@ private fun IrisChatScreen() {
                 Text(primaryModel?.displayName ?: "No approved model is available.")
                 Text(modelInstallStatus)
                 if (modelDownloadRunning) {
-                    LinearProgressIndicator(progress = { modelDownloadProgress }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth())
                     Text("Keep Iris open during the initial download. If interrupted, reopen Iris to resume.")
                 } else if (installedModel == null && primaryModel != null) {
                     Button(onClick = {
