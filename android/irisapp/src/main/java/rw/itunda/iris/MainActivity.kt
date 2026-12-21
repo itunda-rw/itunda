@@ -1,6 +1,8 @@
 package rw.itunda.iris
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -138,7 +141,9 @@ private fun IrisChatScreen() {
                 installedModel = installed
                 modelDownloadProgress = 1f
                 modelInstallStatus = "Model downloaded and SHA-256 verified on this device."
-            } catch (error: Throwable) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                 modelInstallStatus = error.message ?: "Model installation failed. Reopen Iris to resume the partial download."
                 modelDownloadStarted = false
             } finally {
@@ -161,7 +166,14 @@ private fun IrisChatScreen() {
         AlertDialog(
             onDismissRequest = { showModelLicenseConsent = false },
             title = { Text("Set up Iris Local AI") },
-            text = { Text("Iris will download the Qwen3 0.6B INT4 model (about 347 MB) from its pinned Hugging Face release and store it privately on this phone. The downloaded file is checked against its published SHA-256 before installation. The model is licensed under Apache-2.0. This uses your internet connection; your conversations are not uploaded.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Iris will download the Qwen3 0.6B INT4 model (about 347 MB) from its pinned Hugging Face release and store it privately on this phone. The downloaded file is checked against its published SHA-256 before installation. The model is licensed under Apache-2.0. This uses your internet connection; your conversations are not uploaded.")
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(primaryModel.licenseUrl)))
+                    }) { Text("Read Apache-2.0 license") }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     context.getSharedPreferences("iris_model_setup", 0).edit().putBoolean("qwen3_license_accepted_v1", true).apply()
