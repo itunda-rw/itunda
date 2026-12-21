@@ -46,6 +46,7 @@ class IrisModelCatalog : ModelCatalog {
                 "cdn-lfs.huggingface.co",
                 "cdn-lfs-us-1.hf.co",
                 "cdn-lfs-eu-1.hf.co",
+                "us.aws.cdn.hf.co",
             ),
         ),
     )
