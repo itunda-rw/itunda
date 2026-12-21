@@ -91,19 +91,20 @@ jobs:
       - name: Install Saronite dependencies
         working-directory: packages/saronite
         run: yarn install --no-immutable
-      - name: Install mise
+      - name: Install mise and Tuist
+        uses: jdx/mise-action@v5.2.0
+        with:
+          install: false
+      - name: Install Tuist 4.220.1
         run: |
-          curl https://mise.run | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          set -euo pipefail
+          mise install tuist@4.220.1
+          mise exec tuist@4.220.1 -- tuist version
       - name: Generate Saronite iOS Brick codegen
         working-directory: packages/saronite/host-app
         run: |
           rm -rf ../../../ios/.brick
           node ../node_modules/.bin/brick-codegen --platform ios --output-ios ../../../ios/.brick --projectRoot .
-      - name: Install Tuist 4.220.1
-        run: |
-          mise install tuist@4.220.1
-          mise exec tuist@4.220.1 -- tuist version
       - name: Generate Xcode project
         working-directory: ios
         run: mise exec tuist@4.220.1 -- tuist generate --no-open
