@@ -42,9 +42,9 @@ The first artifact to validate on both platforms is the **no-think Qwen3-0.6B IN
 | Repository | `litert-community/Qwen3-0.6B-int4` |
 | Immutable revision | `6aa2daf8aba4aa456797fb8040b36a3948bcfda7` |
 | Artifact | `qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm` |
-| Displayed size | 347 MB (exact no-think byte count not yet independently verified) |
-| SHA-256 | **Pending independent download and hash verification** |
-| Xet object hash | **Pending verification against the no-think file pointer** |
+| Exact file size | 347,251,840 bytes (Hugging Face immutable-revision file metadata) |
+| SHA-256 (LFS OID) | `2df6821ec12702dafd33915e7a1a1adc7c4b053f3672fd9555dfaf3a114c4139` |
+| Xet object hash | `958c695de9566234bd257210ac5dd94d83f1380cfd885f01c2ef54bf0b67fd50` |
 | Declared license | Apache-2.0 (inherited from Qwen3-0.6B) |
 | Format / quantization | LiteRT-LM `.litertlm`, dynamic INT4 block-32 |
 | KV cache maximum | 1,280 tokens |
