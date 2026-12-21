@@ -37,7 +37,7 @@ class IrisModelCatalog : ModelCatalog {
             supportedLanguages = setOf("en", "zh"),
             sourceUrl = "https://huggingface.co/litert-community/Qwen3-0.6B-int4/resolve/6aa2daf8aba4aa456797fb8040b36a3948bcfda7/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm",
             sourceHost = "huggingface.co",
-            licenseUrl = "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE",
+            licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
             licenseName = "Apache-2.0",
             allowedRedirectHosts = setOf(
                 "huggingface.co",
