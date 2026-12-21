@@ -8,8 +8,8 @@ This is the app-facing boundary for on-device inference on Android and iOS. Runt
 - Shared request-boundary validation on both platforms: non-empty messages, at most 64 messages, at most 16,000 characters per message, at most 64,000 total characters, bounded temperature/top-p, and an output cap of 2,048 tokens. Every concrete runtime adapter must invoke this validator before native inference.
 - Explicit unavailable implementations. The chat UI never simulates an AI response or silently uses a hosted model.
 - First native chat interfaces on Android and iOS.
-- A model catalogue contract with required source, source-host, license, expected-size, SHA-256 and device-memory metadata. The catalogues remain empty.
-- Native model downloaders on Android and iOS. They require explicit license acceptance, HTTPS, the reviewed source host, sufficient storage and valid metadata; support HTTP Range resume; preserve partial files after interruption; report progress; and verify the final SHA-256 before installation.
+- A model catalogue contract with required source, source-host, license, expected-size, SHA-256 and device-memory metadata. Android now pins the immutable Qwen3-0.6B INT4 no-think artifact; iOS remains empty pending its installer parity work.
+- Native model downloaders on Android and iOS. They require explicit license acceptance, HTTPS, approved redirect hosts, sufficient storage and valid metadata; support HTTP Range resume; preserve partial files after interruption; report progress; and verify the final SHA-256 before installation. Android's first-launch setup prompts for Apache-2.0 acceptance, then automatically downloads and verifies the pinned model. The installed file is not yet connected to production inference.
 - Model storage helpers use app-private directories and promote only verified files. Partial downloads are never loadable.
 - Android's INTERNET permission is present for user-initiated model downloads and future explicitly requested external connectors; local inference itself does not require network access.
 
