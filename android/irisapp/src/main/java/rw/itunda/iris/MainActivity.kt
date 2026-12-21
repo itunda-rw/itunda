@@ -82,7 +82,7 @@ private fun IrisChatScreen() {
     var persistenceJob by remember { mutableStateOf<Job?>(null) }
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
-    var modelInstallStatus by remember { mutableStateOf("Checking local AI model…") }
+    var modelInstallStatus by remember { mutableStateOf("Preparing Iris…") }
     var modelDownloadProgress by remember { mutableFloatStateOf(0f) }
     var modelDownloadRunning by remember { mutableStateOf(false) }
     var modelDownloadStarted by remember { mutableStateOf(false) }
@@ -127,7 +127,7 @@ private fun IrisChatScreen() {
         if (modelDownloadRunning || modelDownloadStarted) return
         modelDownloadStarted = true
         modelDownloadRunning = true
-        modelInstallStatus = "Preparing secure model download…"
+        modelInstallStatus = "Preparing Iris…"
         scope.launch {
             try {
                 val installed = modelDownloader.downloadAndInstall(model, licenseAccepted = true) { progress ->
@@ -142,7 +142,7 @@ private fun IrisChatScreen() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                modelInstallStatus = error.message ?: "Model installation failed. Reopen Iris to resume the partial download."
+                modelInstallStatus = error.message ?: "Iris setup could not finish. Reopen the app to resume."
                 modelDownloadStarted = false
             } finally {
                 modelDownloadRunning = false
@@ -374,7 +374,7 @@ private fun IrisChatScreen() {
                         ) { Text(if (modelDownloadRunning) "View setup progress" else "View setup status") }
                     } else {
                         Text(
-                            "Model file verified on this device. AI replies are not enabled until the local runtime is connected.",
+                            "Iris setup files are verified on this device. Local assistant replies will be enabled after runtime verification.",
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 6.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
