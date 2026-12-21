@@ -337,7 +337,7 @@ private fun IrisChatScreen() {
                 if (!showModels && messages.isNotEmpty()) {
                     TextButton(onClick = { showClearConfirmation = true }) { Text("Clear") }
                 }
-                Button(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Models") }
+                Button(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Setup") }
             }
         }
         Card(
@@ -346,7 +346,7 @@ private fun IrisChatScreen() {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text(if (showModels) "On-device model manager" else "Private on-device AI",
+                Text(if (showModels) "Iris setup" else "Your personal assistant",
                     style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (showModels) "${availableModels.size} approved models available. No unverified model can be installed."
