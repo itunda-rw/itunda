@@ -381,6 +381,33 @@ private fun IrisChatScreen() {
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                if (!showModels) {
+                    Text(
+                        modelInstallStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (modelDownloadRunning) {
+                        LinearProgressIndicator(
+                            progress = modelDownloadProgress,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
+                    }
+                    if (installedModel == null) {
+                        TextButton(
+                            onClick = { showModels = true },
+                            modifier = Modifier.padding(top = 2.dp),
+                        ) { Text(if (modelDownloadRunning) "View model download" else "Set up local AI model") }
+                    } else {
+                        Text(
+                            "Model file verified on this device. AI replies are not enabled until the local runtime is connected.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 6.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
         if (!showModels) {
