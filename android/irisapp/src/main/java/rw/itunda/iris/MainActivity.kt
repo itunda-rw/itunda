@@ -434,6 +434,12 @@ private fun IrisChatScreen() {
             }
             Text(persistenceStatus, style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "AI replies are not enabled in this build yet. You can install and verify the model from Models, but sending messages is disabled until the on-device runtime is connected.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = input, onValueChange = { input = it },
                     modifier = Modifier.weight(1f), placeholder = { Text("Message Iris…") }, maxLines = 4)
@@ -460,8 +466,8 @@ private fun IrisChatScreen() {
                             }
                         }
                     },
-                    enabled = input.isNotBlank() && historyReady,
-                ) { Text("Send") }
+                    enabled = false,
+                ) { Text("AI not ready") }
             }
         } else {
             Column(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp),
