@@ -5,6 +5,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import kotlin.coroutines.coroutineContext
 
@@ -27,23 +28,23 @@ class ModelDownloader(private val storage: ModelStorage) {
             "Model size or SHA-256 metadata is invalid."
         }
         require(model.licenseUrl.startsWith("https://")) { "A reviewed HTTPS license URL is required." }
-        require(storage.availableBytes() >= model.sizeBytes + 64L * 1024 * 1024) {
-            "Not enough free storage for this model."
-        }
 
         val partial = storage.partialFile(model)
         require(partial.length() <= model.sizeBytes) { "Partial model exceeds expected size." }
         var offset = partial.length()
+        require(storage.availableBytes() >= (model.sizeBytes - offset) + 64L * 1024 * 1024) {
+            "Not enough free storage to finish this model download."
+        }
         val job = coroutineContext[kotlinx.coroutines.Job]
         var connection: HttpURLConnection? = null
         try {
-            var active = open(source, offset).also { connection = it }
+            var active = openFollowingApprovedRedirects(source, offset, model).also { connection = it }
             var code = active.responseCode
             if (offset > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
                 partial.delete()
                 offset = 0
                 active.disconnect()
-                active = open(source, 0).also { connection = it }
+                active = openFollowingApprovedRedirects(source, 0, model).also { connection = it }
                 code = active.responseCode
             }
             require(code == HttpURLConnection.HTTP_OK ||
@@ -86,14 +87,41 @@ class ModelDownloader(private val storage: ModelStorage) {
         }
     }
 
-    private fun open(url: URL, offset: Long): HttpURLConnection =
-        (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 30_000
-            instanceFollowRedirects = false
-            setRequestProperty("Accept-Encoding", "identity")
-            if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
+    private fun openFollowingApprovedRedirects(
+        initialUrl: URL,
+        offset: Long,
+        model: ModelDescriptor,
+    ): HttpURLConnection {
+        var current = initialUrl
+        repeat(MAX_REDIRECTS + 1) { redirectCount ->
+            require(current.protocol == "https") { "Model redirects must remain on HTTPS." }
+            require(current.userInfo == null) { "Model URL must not contain user information." }
+            require(current.host.lowercase() in model.allowedRedirectHosts.map { it.lowercase() }) {
+                "Model download redirected to an unapproved host: ${current.host}"
+            }
+            val connection = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
+            }
+            val code = connection.responseCode
+            if (code !in REDIRECT_CODES) return connection
+            val location = connection.getHeaderField("Location")
+            connection.disconnect()
+            require(redirectCount < MAX_REDIRECTS && !location.isNullOrBlank()) {
+                "Model server returned too many or invalid redirects."
+            }
+            current = URI(current.toString()).resolve(location).toURL()
         }
+        error("Model redirect limit exceeded.")
+    }
+
+    private companion object {
+        const val MAX_REDIRECTS = 4
+        val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+    }
 }
 
 internal fun isValidModelContentRange(value: String, offset: Long, total: Long): Boolean {
