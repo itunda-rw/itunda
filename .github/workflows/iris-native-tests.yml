@@ -65,6 +65,16 @@ jobs:
       - name: Run Iris Android unit tests
         working-directory: android
         run: ./gradlew --no-daemon :irisapp:testDebugUnitTest
+      - name: Build installable Iris debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon :irisapp:assembleDebug
+      - name: Upload Iris Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: iris-android-debug-apk
+          path: android/irisapp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
   ios:
     name: iOS Iris unit tests
