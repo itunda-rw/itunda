@@ -65,6 +65,7 @@ class ModelDownloader(private val storage: ModelStorage) {
                 active.inputStream.buffered(64 * 1024).use { input ->
                     val buffer = ByteArray(64 * 1024)
                     var received = offset
+                    var lastReported = offset
                     while (true) {
                         job?.ensureActive()
                         val count = input.read(buffer)
@@ -72,7 +73,10 @@ class ModelDownloader(private val storage: ModelStorage) {
                         received += count
                         require(received <= model.sizeBytes) { "Downloaded model exceeds expected size." }
                         output.write(buffer, 0, count)
-                        onProgress(DownloadProgress(received, model.sizeBytes))
+                        if (received == model.sizeBytes || received - lastReported >= 1024 * 1024) {
+                            lastReported = received
+                            onProgress(DownloadProgress(received, model.sizeBytes))
+                        }
                     }
                     output.flush()
                     require(received == model.sizeBytes) { "Model download is incomplete." }
