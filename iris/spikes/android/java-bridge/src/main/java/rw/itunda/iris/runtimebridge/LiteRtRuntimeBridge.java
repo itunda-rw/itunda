@@ -1,14 +1,23 @@
 package rw.itunda.iris.runtimebridge;
 
-/**
- * Kotlin-metadata-free entry point for apps compiled with Kotlin 2.1.
- *
- * LiteRT-LM is discovered reflectively so this library's public ABI remains
- * ordinary Java bytecode. Runtime dependency resolution and native loading
- * remain the responsibility of the consuming Android application.
- */
+/** Kotlin-metadata-free API shared by the app and the Kotlin 2.3 runtime adapter. */
 public final class LiteRtRuntimeBridge {
     private static final String ENGINE_CLASS = "com.google.ai.edge.litertlm.Engine";
+    private static final String ADAPTER_CLASS = "rw.itunda.iris.runtimeadapter.RuntimeAdapter";
+
+    public interface TextListener {
+        void onText(String text);
+        void onComplete();
+        void onError(String message);
+    }
+
+    public interface Runtime {
+        void loadBlocking(String modelPath);
+        String statusName();
+        void generateBlocking(String prompt, TextListener listener);
+        void cancelBlocking();
+        void unloadBlocking();
+    }
 
     private LiteRtRuntimeBridge() {}
 
@@ -21,7 +30,15 @@ public final class LiteRtRuntimeBridge {
         }
     }
 
-    public static String engineClassName() {
-        return ENGINE_CLASS;
+    public static String engineClassName() { return ENGINE_CLASS; }
+
+    public static Runtime createRuntime() {
+        try {
+            Object instance = Class.forName(ADAPTER_CLASS, true,
+                LiteRtRuntimeBridge.class.getClassLoader()).getDeclaredConstructor().newInstance();
+            return (Runtime) instance;
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Iris local runtime is unavailable", error);
+        }
     }
 }
