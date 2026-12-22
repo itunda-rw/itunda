@@ -1,0 +1,1 @@
+-keep class rw.itunda.iris.runtimebridge.** { *; }
