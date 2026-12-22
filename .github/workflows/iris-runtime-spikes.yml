@@ -92,18 +92,10 @@ jobs:
           emulator-boot-timeout: 600
           working-directory: iris/spikes/android-reflection
           script: |
-            set -Eeuo pipefail
             adb wait-for-device
-            booted=false
-            for attempt in $(seq 1 60); do
-              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ]; then
-                booted=true
-                break
-              fi
-              sleep 5
-            done
-            if [ "$booted" != true ]; then
-              echo "::error::Emulator did not report sys.boot_completed=1 within 5 minutes."
+            boot_completed="$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            if [ "$boot_completed" != "1" ]; then
+              echo "Emulator has not completed boot: sys.boot_completed=$boot_completed"
               exit 1
             fi
-            timeout --signal=TERM --kill-after=30s 8m gradle --no-daemon :app:connectedDebugAndroidTest
+            gradle --no-daemon :app:connectedDebugAndroidTest
