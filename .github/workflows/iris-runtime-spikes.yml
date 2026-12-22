@@ -33,7 +33,7 @@ jobs:
           gradle-version: "8.13"
       - name: Compile isolated Android spike
         working-directory: iris/spikes/android
-        run: gradle --no-daemon -Pandroid.useAndroidX=true :spike:testDebugUnitTest :spike:assembleDebug :java-bridge:assembleRelease
+        run: gradle --no-daemon -Pandroid.useAndroidX=true :spike:testDebugUnitTest :spike:assembleDebug :java-bridge:assembleRelease :runtime-adapter:assembleRelease
 
   ios-spike:
     name: iOS LiteRT-LM Swift package tests
