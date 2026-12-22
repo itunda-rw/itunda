@@ -41,7 +41,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import rw.itunda.core.designsystem.theme.IdsTheme
-import rw.itunda.iris.ai.UnavailableLocalInferenceEngine
+import rw.itunda.iris.ai.LiteRtLocalInferenceEngine
+import rw.itunda.iris.ai.ConversationMessage
+import rw.itunda.iris.ai.MessageRole
+import rw.itunda.iris.ai.GenerationRequest
+import rw.itunda.iris.ai.GenerationEvent
 import rw.itunda.iris.models.IrisModelCatalog
 import rw.itunda.iris.models.ModelDownloader
 import rw.itunda.iris.models.ModelDescriptor
@@ -73,13 +77,18 @@ class MainActivity : ComponentActivity() {
 private fun IrisChatScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val inference = remember { UnavailableLocalInferenceEngine() }
+    val inference = remember { LiteRtLocalInferenceEngine() }
     val catalog = remember { IrisModelCatalog() }
     val storage = remember { ModelStorage(context) }
     val modelDownloader = remember { ModelDownloader(storage) }
     val conversationStore = remember { LocalConversationStore(context) }
     var input by remember { mutableStateOf("") }
     var persistenceJob by remember { mutableStateOf<Job?>(null) }
+    var generationJob by remember { mutableStateOf<Job?>(null) }
+    var isGenerating by remember { mutableStateOf(false) }
+    var streamingText by remember { mutableStateOf("") }
+    var generationError by remember { mutableStateOf<String?>(null) }
+    var runtimeReady by remember { mutableStateOf(false) }
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
     var modelInstallStatus by remember { mutableStateOf("Preparing Iris…") }
@@ -176,6 +185,22 @@ private fun IrisChatScreen() {
         }.onFailure {
             persistenceStatus = "Could not open encrypted history. Sending is disabled to protect existing data."
         }
+    }
+
+    LaunchedEffect(installedModel?.id) {
+        val model = installedModel ?: return@LaunchedEffect
+        runtimeReady = false
+        runtimeStatus = "Loading local assistant…"
+        runCatching { inference.load(model.file.absolutePath) }
+            .onSuccess {
+                runtimeReady = true
+                runtimeStatus = "Ready on this device"
+                modelInstallStatus = "Iris is ready."
+            }
+            .onFailure {
+                runtimeReady = false
+                runtimeStatus = it.message ?: "Local assistant could not start."
+            }
     }
 
     LaunchedEffect(reminderScheduler) { refreshReminders() }
@@ -407,40 +432,86 @@ private fun IrisChatScreen() {
             }
             Text(persistenceStatus, style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                "AI replies are not enabled in this build yet. You can install and verify the model from Models, but sending messages is disabled until the on-device runtime is connected.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
-            )
+            if (generationError != null) {
+                Text(generationError!!, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp))
+            }
+            if (streamingText.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth()) { Text(streamingText, Modifier.padding(14.dp)) }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = input, onValueChange = { input = it },
                     modifier = Modifier.weight(1f), placeholder = { Text("Message Iris…") }, maxLines = 4)
                 Button(
                     onClick = {
-                        val prompt = input.trim()
-                        if (prompt.isNotEmpty()) {
-                            val pending = StoredConversationMessage(
-                                id = UUID.randomUUID().toString(), role = "user", content = prompt,
-                                createdAtEpochMillis = System.currentTimeMillis(),
-                            )
-                            messages.add(pending)
-                            input = ""
-                            val previous = persistenceJob
-                            persistenceJob = scope.launch {
-                                previous?.join()
-                                runCatching { withContext(Dispatchers.IO) { conversationStore.append(pending) } }
-                                    .onSuccess { persisted ->
+                        if (isGenerating) {
+                            inference.cancelActiveGeneration()
+                            generationJob?.cancel()
+                        } else {
+                            val prompt = input.trim()
+                            if (prompt.isNotEmpty() && runtimeReady && historyReady) {
+                                val pending = StoredConversationMessage(
+                                    id = UUID.randomUUID().toString(), role = "user", content = prompt,
+                                    createdAtEpochMillis = System.currentTimeMillis(),
+                                )
+                                messages.add(pending)
+                                input = ""
+                                generationError = null
+                                streamingText = ""
+                                isGenerating = true
+                                generationJob = scope.launch {
+                                    try {
+                                        persistenceJob?.join()
+                                        val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }
                                         messages.clear()
-                                        messages.addAll(persisted)
+                                        messages.addAll(saved)
                                         persistenceStatus = "Encrypted on-device history"
+                                        val requestMessages = messages.mapNotNull { line ->
+                                            val role = when (line.role) {
+                                                "user" -> MessageRole.USER
+                                                "assistant" -> MessageRole.ASSISTANT
+                                                "system" -> MessageRole.SYSTEM
+                                                "tool" -> MessageRole.TOOL
+                                                else -> null
+                                            }
+                                            role?.let { ConversationMessage(it, line.content) }
+                                        }
+                                        val response = StringBuilder()
+                                        inference.generate(GenerationRequest(requestMessages)) { event ->
+                                            if (event is GenerationEvent.TextDelta) {
+                                                response.append(event.text)
+                                                scope.launch { streamingText = response.toString() }
+                                            }
+                                        }
+                                        val answer = response.toString().trim()
+                                        if (answer.isNotEmpty()) {
+                                            val assistant = StoredConversationMessage(
+                                                id = UUID.randomUUID().toString(), role = "assistant", content = answer,
+                                                createdAtEpochMillis = System.currentTimeMillis(),
+                                            )
+                                            val updated = withContext(Dispatchers.IO) { conversationStore.append(assistant) }
+                                            messages.clear()
+                                            messages.addAll(updated)
+                                            streamingText = ""
+                                        } else {
+                                            generationError = "The local model returned an empty response. Please try again."
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        generationError = "Response stopped."
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        generationError = error.message ?: "Local response failed."
+                                    } finally {
+                                        isGenerating = false
+                                        streamingText = ""
+                                        runtimeStatus = runCatching { inference.getStatus().state.name }.getOrDefault("Runtime status unavailable")
                                     }
-                                    .onFailure { persistenceStatus = "Message is visible, but could not be saved securely." }
+                                }
                             }
                         }
                     },
-                    enabled = false,
-                ) { Text("AI not ready") }
+                    enabled = isGenerating || (input.isNotBlank() && runtimeReady && historyReady),
+                ) { Text(if (isGenerating) "Stop" else "Send") }
             }
         } else {
             Column(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp),
