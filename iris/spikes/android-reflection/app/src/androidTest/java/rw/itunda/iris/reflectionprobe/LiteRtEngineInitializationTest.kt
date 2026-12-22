@@ -56,7 +56,7 @@ class LiteRtEngineInitializationTest {
     fun javaFacadeLoadsModelAndGeneratesText() {
         val args = InstrumentationRegistry.getArguments()
         val modelPath = args.getString("modelPath")
-        assumeNotNull("CI must provide a verified modelPath", modelPath)
+        assumeNotNull(modelPath)
 
         val runtime = IrisRuntime()
         try {
