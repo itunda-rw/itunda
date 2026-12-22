@@ -110,7 +110,7 @@ for core in coreModules {
             // a target's own declared dependencies. Fixed at the source (declare
             // CoreDesignSystem's own real dependency) rather than patching every
             // consumer to redundantly re-declare it.
-            dependencies: core == "DesignSystem" ? [.target(name: "CoreNetwork"), .target(name: "CoreSDUI")] :
+            dependencies: core == "DesignSystem" ? [.target(name: "CoreNetwork"), .target(name: "CoreSDUI"), .target(name: "CoreIdentity")] :
                 core == "Network" ? [.target(name: "CoreSDUI")] : []
         )
     )
