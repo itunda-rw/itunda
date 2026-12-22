@@ -4,28 +4,21 @@ These are isolated native proof-of-concept projects. They are intentionally outs
 
 ## Android
 
-- Independent Gradle build under this folder.
-- Kotlin Gradle Plugin 2.3.0 and Android Gradle Plugin 8.13.2, isolated from the repository's Kotlin 2.1.20 build.
-- Exact LiteRT-LM Android dependency: 0.21.0.
-- The spike accepts an already-installed local model path, maps system/user/assistant/tool history, applies bounded sampling options, and streams only non-empty text chunks.
-- Automatic tool execution is explicitly disabled. If a model proposes a tool call, the spike fails closed instead of executing or silently discarding it.
-- The Android spike now has explicit model load/unload, runtime status, serialized lifecycle/generation operations, active-generation cancellation, and text/tool/completion events. It remains isolated from the production app and does not yet implement the production interface types.
-- The reflection-only compatibility app compiles with the production Kotlin 2.1.20 toolchain and declares LiteRT-LM as a runtime-only dependency. Its instrumentation test initializes the LiteRT-LM `Engine` class in the target process; it does not load a model or prove JNI inference.
-- A Java-only `IrisRuntimeBridge` facade and factory now wrap the Kotlin 2.3.0 implementation. The public AAR surface uses only Java types and JSON strings; LiteRT-LM and Kotlin metadata stay behind the facade. A factory test checks that the facade can instantiate its hidden implementation. This is a boundary experiment, not yet a production AAR or proof that the Kotlin 2.1.20 app can safely execute model inference against the runtime's newer stdlib.
-
-Run on a machine with Android SDK and a compatible JDK:
-
-```sh
-cd iris/spikes/android
-gradle :spike:assembleDebug
-```
+- Independent Gradle build under `iris/spikes/android`.
+- Kotlin Gradle Plugin 2.3.0 and Android Gradle Plugin 8.13.2, isolated from the repository's Kotlin 2.1.20 production build.
+- LiteRT-LM Android dependency pinned to 0.21.0.
+- The Kotlin spike maps bounded system/user/assistant/tool history, applies sampling options, streams text and tool-call proposals, and exposes model load/unload, status and cancellation. Automatic tool execution is disabled.
+- The pinned Qwen3-0.6B INT4 no-think model has been downloaded, SHA-256 verified, loaded and used to generate non-empty text in an Android emulator. See [CI run 50995217814](https://github.com/itunda-rw/itunda/actions/runs/50995217814).
+- A separate app using the production Kotlin 2.1.20 compiler can package LiteRT-LM as a runtime-only dependency and initialize the Engine class. That test alone does not establish model inference.
+- A new Kotlin 2.3.0 runtime-adapter AAR wraps the spike behind a Java-only `IrisRuntime` API. A separate Kotlin 2.1.20 consumer test now attempts to load the same verified model and generate text through that facade. The result is pending CI; do not treat the bridge as production-ready until it passes.
+- The adapter's synchronous Java boundary must be called from a background thread. The production chat integration must preserve cancellation and lifecycle behavior and must not block the UI thread.
 
 ## iOS
 
-- Independent Swift Package under this folder.
-- Exact LiteRT-LM package version: 0.21.0.
+- Independent Swift Package under `iris/spikes/ios`.
+- LiteRT-LM package version pinned to 0.21.0.
 - The spike accepts bounded system/user/assistant/tool history and generation options, creates a conversation from prior turns, then sends the final user turn exactly once.
-- It exposes model load/unload and runtime status, streams non-empty text chunks and tool-call proposals as data, and supports cancellation. Automatic tool execution is explicitly disabled and no tools are registered.
+- It exposes model load/unload and runtime status, streams text and tool-call proposals as data, and supports cancellation. Automatic tool execution is disabled and no tools are registered.
 - Request checks mirror Iris limits: 1–64 messages, 16,000 UTF-16 code units per message, 64,000 total, temperature 0–2, top-p 0–1, and 1–2,048 output tokens.
 
 Run on a Mac with Xcode 15+:
@@ -39,8 +32,8 @@ For a real iPhone performance test, integrate this package into a temporary iOS 
 
 ## CI status and limitations
 
-- Workflow run [#44](https://github.com/itunda-rw/itunda/actions/runs/50675578498) passed the isolated Android LiteRT-LM compile, the iOS Swift package tests, and the Android Kotlin 2.1.20 reflection-app compile/package step.
-- The Android emulator portion of run #44 failed before launching the test. The log shows the emulator process exited with: `Software CPU emulation (-accel off) is not supported`. GitHub-hosted Linux runners lack KVM, so the workflow sets `ANDROID_I_WANT_MY_TCG=yes` to explicitly opt into QEMU TCG software CPU emulation. The subsequent run #47 attempt 2 compiled and packaged the compatibility app, but its emulator step remained in progress without a final result in the last observed status. The workflow now gives emulator boot a 10-minute limit, explicitly verifies `sys.boot_completed`, captures ADB properties and recent logcat on failure, and applies a separate 8-minute timeout to instrumentation. These are diagnostic and timeout boundaries, not evidence that the runtime test passed.
-- No model binary is committed. A real `Engine.initialize()` test needs a verified, licensed, compatible local model artifact. Class loading is not a substitute for model initialization or inference.
-- Physical-device execution and performance still require real Android and iPhone hardware.
-- These are integration spikes, not production Iris adapters. They do not yet conform directly to the production `LocalInferenceEngine` types.
+- CI run [50995217814](https://github.com/itunda-rw/itunda/actions/runs/50995217814) passed the isolated Android compile, the Android emulator model-load/text-generation test, the Kotlin 2.1.20 Engine class-initialization test, and iOS Swift package tests.
+- CI run [51043494172](https://github.com/itunda-rw/itunda/actions/runs/51043494172) is queued with the new Kotlin 2.1.20 Java-facade model-inference test. Its outcome is not yet known.
+- No model binary is committed. The app downloads the pinned artifact on first launch and verifies its exact size and SHA-256 before promotion.
+- Emulator success does not establish performance, memory behavior, native-library compatibility or reliability on the user's Samsung SM-A165N. Physical-device testing remains required.
+- These are integration spikes, not production Iris adapters. The production Android app still uses an unavailable inference implementation; the runtime has not yet been connected to chat.
