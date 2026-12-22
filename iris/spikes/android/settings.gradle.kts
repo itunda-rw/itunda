@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "IrisLiteRTAndroidSpike"
-include(":spike")
+include(":spike", ":java-bridge")
