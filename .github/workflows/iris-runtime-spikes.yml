@@ -79,6 +79,14 @@ jobs:
           ls -lh app/libs/
           gradle --no-daemon :app:assembleDebug
 
+      - name: Compile production Iris app with the generated local runtime
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/android/irisapp/libs"
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/java-bridge/build/outputs/aar/java-bridge-release.aar" "$GITHUB_WORKSPACE/android/irisapp/libs/iris-runtime-bridge.aar"
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/spike/build/outputs/aar/spike-release.aar" "$GITHUB_WORKSPACE/android/irisapp/libs/iris-runtime-spike.aar"
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/runtime-adapter/build/outputs/aar/runtime-adapter-release.aar" "$GITHUB_WORKSPACE/android/irisapp/libs/iris-runtime-adapter.aar"
+          "$GITHUB_WORKSPACE/android/gradlew" --no-daemon -p "$GITHUB_WORKSPACE/android" :irisapp:assembleDebug
       - name: Initialize LiteRT-LM Engine on Android emulator
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
