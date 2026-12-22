@@ -1,34 +1,27 @@
 package rw.itunda.iris.runtimeadapter
 
 import kotlinx.coroutines.runBlocking
+import rw.itunda.iris.runtimebridge.LiteRtRuntimeBridge
 import rw.itunda.iris.spike.LiteRtLmSpike
 
-/**
- * Kotlin 2.3 implementation behind the Java-only AAR facade.
- * Calls are intentionally synchronous at this boundary; production callers
- * must dispatch them off the main thread.
- */
-class RuntimeAdapter {
+/** Kotlin 2.3 implementation behind the Kotlin-metadata-free Java contract. */
+class RuntimeAdapter : LiteRtRuntimeBridge.Runtime {
     private val runtime = LiteRtLmSpike()
 
-    fun loadBlocking(modelPath: String) {
+    override fun loadBlocking(modelPath: String) {
         runBlocking { runtime.load(modelPath) }
     }
 
-    fun statusName(): String = runtime.status().state.name
+    override fun statusName(): String = runtime.status().state.name
 
-    fun generateBlocking(prompt: String, listener: IrisRuntime.TextListener) {
+    override fun generateBlocking(prompt: String, listener: LiteRtRuntimeBridge.TextListener) {
         try {
             runBlocking {
                 runtime.generate(
                     LiteRtLmSpike.Request(
-                        messages = listOf(
-                            LiteRtLmSpike.InputMessage(LiteRtLmSpike.Role.USER, prompt)
-                        ),
+                        messages = listOf(LiteRtLmSpike.InputMessage(LiteRtLmSpike.Role.USER, prompt)),
                         options = LiteRtLmSpike.SamplingOptions(
-                            temperature = 0.7f,
-                            topP = 0.9f,
-                            maxOutputTokens = 128,
+                            temperature = 0.7f, topP = 0.9f, maxOutputTokens = 128,
                         ),
                     ),
                 ) { event ->
@@ -44,11 +37,6 @@ class RuntimeAdapter {
         }
     }
 
-    fun cancelBlocking() {
-        runBlocking { runtime.cancelActiveGeneration() }
-    }
-
-    fun unloadBlocking() {
-        runBlocking { runtime.unload() }
-    }
+    override fun cancelBlocking() { runBlocking { runtime.cancelActiveGeneration() } }
+    override fun unloadBlocking() { runBlocking { runtime.unload() } }
 }
