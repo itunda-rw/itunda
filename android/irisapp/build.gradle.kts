@@ -25,9 +25,14 @@ android {
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
-dependencies {\n    implementation(files("libs/iris-runtime-bridge.aar"))\n    implementation(files("libs/iris-runtime-spike.aar"))\n    implementation(files("libs/iris-runtime-adapter.aar"))
-    implementation(libs.litertlm.android)
-    implementation(libs.kotlinx.coroutines.android.runtime)\n    runtimeOnly("com.google.ai.edge.litertlm:litertlm-android:0.21.0")\n    runtimeOnly("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+dependencies {
+    // Java-only facade keeps the app's Kotlin 2.1 compiler isolated from LiteRT-LM metadata.
+    implementation(files("libs/iris-runtime-bridge.aar"))
+    implementation(files("libs/iris-runtime-spike.aar"))
+    implementation(files("libs/iris-runtime-adapter.aar"))
+    runtimeOnly("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+    runtimeOnly("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
