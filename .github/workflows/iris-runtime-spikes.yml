@@ -64,20 +64,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Build Kotlin-metadata-free Java bridge AAR
+      - name: Build Kotlin 2.3 runtime and Java facade AARs
         working-directory: iris/spikes/android
-        run: gradle --no-daemon -Pandroid.useAndroidX=true :java-bridge:assembleRelease
+        run: gradle --no-daemon -Pandroid.useAndroidX=true :spike:assembleRelease :java-bridge:assembleRelease :runtime-adapter:assembleRelease
 
-      - name: Compile production Kotlin 2.1 app against Java-only AAR
+      - name: Compile production Kotlin 2.1 app against Java-only facade
         working-directory: iris/spikes/android-reflection
         run: |
           set -Eeuo pipefail
           mkdir -p app/libs
-          aar="$GITHUB_WORKSPACE/iris/spikes/android/java-bridge/build/outputs/aar/java-bridge-release.aar"
-          test -f "$aar" || { echo "::error::Java runtime bridge AAR was not produced."; exit 1; }
-          cp "$aar" app/libs/iris-runtime-bridge.aar
-          ls -lh app/libs/iris-runtime-bridge.aar
-          unzip -l app/libs/iris-runtime-bridge.aar
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/java-bridge/build/outputs/aar/java-bridge-release.aar" app/libs/iris-runtime-bridge.aar
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/spike/build/outputs/aar/spike-release.aar" app/libs/iris-runtime-spike.aar
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/runtime-adapter/build/outputs/aar/runtime-adapter-release.aar" app/libs/iris-runtime-adapter.aar
+          ls -lh app/libs/
           gradle --no-daemon :app:assembleDebug
 
       - name: Initialize LiteRT-LM Engine on Android emulator
@@ -89,7 +88,8 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
           working-directory: iris/spikes/android-reflection
           script: adb wait-for-device && test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" && gradle --no-daemon :app:connectedDebugAndroidTest
 
@@ -128,7 +128,8 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
           working-directory: iris/spikes/android
           script: |
             set -eu
