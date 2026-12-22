@@ -526,7 +526,7 @@ private fun IrisChatScreen() {
                     Button(onClick = { beginModelInstall(primaryModel) }) { Text("Retry setup") }
                 }
                 if (installedModel != null) Text("Setup files verified on this device.")
-                Text("Local AI replies will become available when the on-device runtime is connected and verified.")
+                Text("Your messages are processed on this device. Responses are available when the local model is ready.")
             }
         }
     }
