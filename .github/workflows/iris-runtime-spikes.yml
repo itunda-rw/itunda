@@ -91,11 +91,4 @@ jobs:
           profile: pixel_6
           emulator-boot-timeout: 600
           working-directory: iris/spikes/android-reflection
-          script: |
-            adb wait-for-device
-            boot_completed="$(adb shell getprop sys.boot_completed | tr -d '\r')"
-            if [ "$boot_completed" != "1" ]; then
-              echo "Emulator has not completed boot: sys.boot_completed=$boot_completed"
-              exit 1
-            fi
-            gradle --no-daemon :app:connectedDebugAndroidTest
+          script: adb wait-for-device && test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" && gradle --no-daemon :app:connectedDebugAndroidTest
