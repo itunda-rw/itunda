@@ -92,3 +92,51 @@ jobs:
           emulator-boot-timeout: 600
           working-directory: iris/spikes/android-reflection
           script: adb wait-for-device && test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" && gradle --no-daemon :app:connectedDebugAndroidTest
+
+  android-model-inference:
+    name: Android pinned-model on-device inference smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Download and verify pinned Qwen model
+        env:
+          MODEL_URL: https://huggingface.co/litert-community/Qwen3-0.6B-int4/resolve/6aa2daf8aba4aa456797fb8040b36a3948bcfda7/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm
+          MODEL_SHA256: 2df6821ec12702dafd33915e7a1a1adc7c4b053f3672fd9555dfaf3a114c4139
+        run: |
+          set -Eeuo pipefail
+          model="$RUNNER_TEMP/iris-qwen3-0.6b.litertlm"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$MODEL_URL" --output "$model"
+          echo "$MODEL_SHA256  $model" | sha256sum --check -
+          test "$(stat -c %s "$model")" -eq 347251840
+      - name: Run model load and text-generation test on Android emulator
+        timeout-minutes: 35
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 600
+          working-directory: iris/spikes/android
+          script: |
+            set -eu
+            adb wait-for-device
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            gradle --no-daemon -Pandroid.useAndroidX=true :inference-probe:installDebug :inference-probe:installDebugAndroidTest
+            adb push "$RUNNER_TEMP/iris-qwen3-0.6b.litertlm" /data/local/tmp/iris-qwen3-0.6b.litertlm
+            adb shell run-as rw.itunda.iris.inferenceprobe mkdir -p files/models
+            adb shell run-as rw.itunda.iris.inferenceprobe cp /data/local/tmp/iris-qwen3-0.6b.litertlm files/models/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm
+            adb shell run-as rw.itunda.iris.inferenceprobe ls -l files/models
+            gradle --no-daemon -Pandroid.useAndroidX=true -Pandroid.testInstrumentationRunnerArguments.modelPath=/data/user/0/rw.itunda.iris.inferenceprobe/files/models/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm :inference-probe:connectedDebugAndroidTest
