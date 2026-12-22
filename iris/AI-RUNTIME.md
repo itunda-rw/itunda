@@ -38,7 +38,7 @@ Android's catalogue pins the exact immutable artifact metadata. The file is veri
 
 ## Remaining implementation steps
 
-1. Build a narrow Android runtime bridge in a separate Kotlin 2.3.0 build with a Java-only public API, keeping newer Kotlin metadata behind the binary boundary; keep the monorepo Kotlin 2.1.20 toolchain unchanged. The isolated model smoke test and the Kotlin 2.1 Engine class-loading probe have passed, but this bridge is not yet implemented as a production-callable API.
+1. Build a narrow Android runtime bridge in a separate Kotlin 2.3.0 build with a Java-only public API, keeping newer Kotlin metadata behind the binary boundary; keep the monorepo Kotlin 2.1.20 toolchain unchanged. The isolated model smoke test and the Kotlin 2.1 Engine class-loading probe have passed. A prototype Kotlin 2.3 AAR with a Java-only `IrisRuntime` facade has now been added; a Kotlin 2.1 consumer test is pending CI and has not yet established model inference through that boundary.
 2. Prove that the Java-only bridge can load the checksum-verified model, stream a response, cancel, unload, reload, and repeat offline in a Kotlin 2.1 app; then test the same sequence on a physical Android phone.
 3. Only after that test passes, connect the bridge to the production LocalInferenceEngine contract and chat lifecycle.
 4. Resolve iOS LiteRT-LM package compatibility, add a reviewed CDN redirect allowlist and model catalogue, and run the same acceptance test on a physical iPhone.
@@ -67,7 +67,7 @@ The LiteRT-LM spikes now map Iris system/user/assistant/tool history and generat
 
 ### Required order before production integration
 
-1. Keep the isolated Android spike on Kotlin 2.3.0. The production Kotlin 2.1.20 reflection-only app can package the runtime and initialize its Engine class, but model loading and inference through that app remain unverified. The separate Kotlin 2.3.0 inference probe has now loaded the exact pinned model and generated text successfully in an emulator. Next build a separately compiled runtime AAR with a Java-only public facade; do not upgrade the whole monorepo toolchain.
+1. Keep the isolated Android spike on Kotlin 2.3.0. The production Kotlin 2.1.20 reflection-only app can package the runtime and initialize its Engine class, but model loading and inference through that app remain unverified. The separate Kotlin 2.3.0 inference probe has loaded the exact pinned model and generated text successfully in an emulator. A separately compiled runtime AAR with a Java-only public facade is now under CI testing; do not upgrade the whole monorepo toolchain.
 2. On both platforms, run the same smoke test against a locally supplied, checksum-verified model: initialize, generate a streamed response, cancel an active response, unload, reload, and repeat offline. Use a physical device for performance conclusions.
 3. Reconcile each isolated spike with the production provider-neutral LocalInferenceEngine contract, call the production GenerationRequestValidator before native inference, and align lifecycle/error semantics and streaming events across platforms.
 4. Integrate the native memory-generation request builder immediately before adapter generation. Verify that only matching memories with personalization enabled are included, that user/assistant history remains intact, and that no memory is written into logs.
