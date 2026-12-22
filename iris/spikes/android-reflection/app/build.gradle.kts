@@ -39,10 +39,9 @@ kotlin {
 }
 
 // Keep the app/compiler stdlib on the production Kotlin line. LiteRT-LM's
-// runtime graph requests kotlin-stdlib 2.4.0, which currently leaks into the
-// Kotlin 2.1.20 compiler classpath despite the runtimeOnly declaration.
-// This is only a compile-compatibility experiment; runtime API compatibility
-// must still be proven on device.
+// runtime graph requests newer Kotlin metadata. The Kotlin 2.3 spike and
+// adapter AARs are runtime-only: the app compiles against the Java facade,
+// whose bytecode hides those Kotlin implementation types from the compiler.
 configurations.configureEach {
     resolutionStrategy.force(
         "org.jetbrains.kotlin:kotlin-stdlib:2.1.20",
@@ -55,8 +54,8 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.20")
     runtimeOnly("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation(files("libs/iris-runtime-bridge.aar"))
-    implementation(files("libs/iris-runtime-adapter.aar"))
-    implementation(files("libs/iris-runtime-spike.aar"))
+    runtimeOnly(files("libs/iris-runtime-adapter.aar"))
+    runtimeOnly(files("libs/iris-runtime-spike.aar"))
 
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
