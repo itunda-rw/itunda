@@ -64,9 +64,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Compile and package reflection-only app with production Kotlin
+      - name: Build Kotlin 2.3 runtime bridge AAR
+        working-directory: iris/spikes/android
+        run: gradle --no-daemon -Pandroid.useAndroidX=true :spike:assembleRelease
+
+      - name: Compile production Kotlin 2.1 app against Java-only AAR
         working-directory: iris/spikes/android-reflection
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          mkdir -p app/libs
+          cp ../android/spike/build/outputs/aar/spike-release.aar app/libs/iris-runtime-bridge.aar
+          gradle --no-daemon :app:assembleDebug
 
       - name: Initialize LiteRT-LM Engine on Android emulator
         timeout-minutes: 20
