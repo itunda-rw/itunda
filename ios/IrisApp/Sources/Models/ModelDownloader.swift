@@ -72,7 +72,7 @@ struct ModelDownloader: Sendable {
 
         let partial = try storage.partialFile(for: model)
         var offset = Int64((try? partial.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        guard offset <= model.sizeBytes else {
+        if offset > model.sizeBytes {
             try? FileManager.default.removeItem(at: partial)
             offset = 0
         }
