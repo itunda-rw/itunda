@@ -1,6 +1,7 @@
 package rw.itunda.iris.runtimeadapter;
 
 import java.util.Objects;
+import rw.itunda.iris.runtimebridge.LiteRtRuntimeBridge;
 
 /**
  * Stable Java-only public API for Kotlin 2.1 consumers.
@@ -13,7 +14,7 @@ public final class IrisRuntime {
         void onError(String message);
     }
 
-    private final RuntimeAdapter delegate = new RuntimeAdapter();
+    private final LiteRtRuntimeBridge.Runtime delegate = new RuntimeAdapter();
 
     public void load(String modelPath) {
         delegate.loadBlocking(Objects.requireNonNull(modelPath, "modelPath"));
@@ -24,9 +25,14 @@ public final class IrisRuntime {
     }
 
     public void generate(String prompt, TextListener listener) {
+        Objects.requireNonNull(listener, "listener");
         delegate.generateBlocking(
             Objects.requireNonNull(prompt, "prompt"),
-            Objects.requireNonNull(listener, "listener")
+            new LiteRtRuntimeBridge.TextListener() {
+                @Override public void onText(String text) { listener.onText(text); }
+                @Override public void onComplete() { listener.onComplete(); }
+                @Override public void onError(String message) { listener.onError(message); }
+            }
         );
     }
 
