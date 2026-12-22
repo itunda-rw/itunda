@@ -33,7 +33,7 @@ jobs:
           gradle-version: "8.13"
       - name: Compile isolated Android spike
         working-directory: iris/spikes/android
-        run: gradle --no-daemon -Pandroid.useAndroidX=true :spike:testDebugUnitTest :spike:assembleDebug
+        run: gradle --no-daemon -Pandroid.useAndroidX=true :spike:testDebugUnitTest :spike:assembleDebug :java-bridge:assembleRelease
 
   ios-spike:
     name: iOS LiteRT-LM Swift package tests
@@ -49,7 +49,7 @@ jobs:
           swift test
 
   android-reflection-compat:
-    name: Android Kotlin 2.1 runtimeOnly compatibility
+    name: Android Kotlin 2.1 Java-only bridge compatibility
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -64,31 +64,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Build Kotlin 2.3 runtime bridge AAR
+      - name: Build Kotlin-metadata-free Java bridge AAR
         working-directory: iris/spikes/android
-        run: gradle --no-daemon -Pandroid.useAndroidX=true :spike:assembleRelease
+        run: gradle --no-daemon -Pandroid.useAndroidX=true :java-bridge:assembleRelease
 
       - name: Compile production Kotlin 2.1 app against Java-only AAR
         working-directory: iris/spikes/android-reflection
         run: |
           set -Eeuo pipefail
           mkdir -p app/libs
-          aar="$(find "$GITHUB_WORKSPACE/iris/spikes/android/spike/build/outputs/aar" -maxdepth 1 -type f -name '*.aar' -print -quit)"
-          if [ -z "$aar" ]; then
-            echo "::error::Runtime bridge AAR was not produced."
-            find "$GITHUB_WORKSPACE/iris/spikes/android/spike/build/outputs" -maxdepth 4 -type f -print || true
-            exit 1
-          fi
+          aar="$GITHUB_WORKSPACE/iris/spikes/android/java-bridge/build/outputs/aar/java-bridge-release.aar"
+          test -f "$aar" || { echo "::error::Java runtime bridge AAR was not produced."; exit 1; }
           cp "$aar" app/libs/iris-runtime-bridge.aar
           ls -lh app/libs/iris-runtime-bridge.aar
+          unzip -l app/libs/iris-runtime-bridge.aar
           gradle --no-daemon :app:assembleDebug
 
       - name: Initialize LiteRT-LM Engine on Android emulator
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          # GitHub-hosted Linux runners lack KVM; current Emulator 37 exits immediately
-          # with -accel off unless TCG software CPU emulation is explicitly enabled.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
@@ -98,19 +93,6 @@ jobs:
           working-directory: iris/spikes/android-reflection
           script: |
             set -Eeuo pipefail
-
-            dump_emulator_diagnostics() {
-              echo "::group::Android emulator diagnostics"
-              adb devices -l || true
-              adb shell getprop sys.boot_completed || true
-              adb shell getprop ro.build.version.sdk || true
-              adb shell getprop init.svc.bootanim || true
-              adb logcat -d -t 2000 || true
-              echo "::endgroup::"
-            }
-            trap 'status=$?; if [ "$status" -ne 0 ]; then dump_emulator_diagnostics; fi; exit "$status"' EXIT
-
-            echo "Checking that the emulator action handed us a booted device..."
             adb wait-for-device
             booted=false
             for attempt in $(seq 1 60); do
@@ -124,6 +106,4 @@ jobs:
               echo "::error::Emulator did not report sys.boot_completed=1 within 5 minutes."
               exit 1
             fi
-
-            echo "Emulator is ready. Running instrumentation with an independent 8-minute limit..."
             timeout --signal=TERM --kill-after=30s 8m gradle --no-daemon :app:connectedDebugAndroidTest
