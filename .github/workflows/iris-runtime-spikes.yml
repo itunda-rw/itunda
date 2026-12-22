@@ -120,7 +120,7 @@ jobs:
           echo "$MODEL_SHA256  $model" | sha256sum --check -
           test "$(stat -c %s "$model")" -eq 347251840
       - name: Run model load and text-generation test on Android emulator
-        timeout-minutes: 35
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -129,7 +129,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-boot-timeout: 900
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 4096 -cores 4
           working-directory: iris/spikes/android
           script: |
             set -eu
