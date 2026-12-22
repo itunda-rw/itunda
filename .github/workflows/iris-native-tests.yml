@@ -62,6 +62,18 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Build and stage the local LiteRT runtime
+        working-directory: iris/spikes/android
+        run: |
+          set -Eeuo pipefail
+          gradle --no-daemon -Pandroid.useAndroidX=true :spike:assembleRelease :java-bridge:assembleRelease :runtime-adapter:assembleRelease
+          mkdir -p "$GITHUB_WORKSPACE/android/irisapp/libs"
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/java-bridge/build/outputs/aar/java-bridge-release.aar" "$GITHUB_WORKSPACE/android/irisapp/libs/iris-runtime-bridge.aar"
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/spike/build/outputs/aar/spike-release.aar" "$GITHUB_WORKSPACE/android/irisapp/libs/iris-runtime-spike.aar"
+          cp "$GITHUB_WORKSPACE/iris/spikes/android/runtime-adapter/build/outputs/aar/runtime-adapter-release.aar" "$GITHUB_WORKSPACE/android/irisapp/libs/iris-runtime-adapter.aar"
       - name: Run Iris Android unit tests
         working-directory: android
         run: ./gradlew --no-daemon :irisapp:testDebugUnitTest
