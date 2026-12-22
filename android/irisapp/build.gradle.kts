@@ -25,7 +25,7 @@ android {
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
-dependencies {
+dependencies {\n    implementation(files("libs/iris-runtime-bridge.aar"))\n    implementation(files("libs/iris-runtime-spike.aar"))\n    implementation(files("libs/iris-runtime-adapter.aar"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
