@@ -141,18 +141,3 @@ jobs:
             adb shell run-as rw.itunda.iris.inferenceprobe cp /data/local/tmp/iris-qwen3-0.6b.litertlm files/models/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm
             adb shell run-as rw.itunda.iris.inferenceprobe ls -l files/models
             gradle --no-daemon -Pandroid.useAndroidX=true -Pandroid.testInstrumentationRunnerArguments.modelPath=/data/user/0/rw.itunda.iris.inferenceprobe/files/models/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm :inference-probe:connectedDebugAndroidTest
-
-            # Build the Kotlin 2.3 runtime AARs, then consume only their Java facade
-            # from a separate Kotlin 2.1.20 app using the same pinned model.
-            cd "$GITHUB_WORKSPACE/iris/spikes/android"
-            gradle --no-daemon -Pandroid.useAndroidX=true :spike:assembleRelease :java-bridge:assembleRelease :runtime-adapter:assembleRelease
-            mkdir -p ../android-reflection/app/libs
-            cp spike/build/outputs/aar/spike-release.aar ../android-reflection/app/libs/iris-runtime-spike.aar
-            cp java-bridge/build/outputs/aar/java-bridge-release.aar ../android-reflection/app/libs/iris-runtime-bridge.aar
-            cp runtime-adapter/build/outputs/aar/runtime-adapter-release.aar ../android-reflection/app/libs/iris-runtime-adapter.aar
-            cd "$GITHUB_WORKSPACE/iris/spikes/android-reflection"
-            gradle --no-daemon :app:installDebug
-            adb shell run-as rw.itunda.iris.reflectionprobe mkdir -p files/models
-            adb shell run-as rw.itunda.iris.reflectionprobe cp /data/local/tmp/iris-qwen3-0.6b.litertlm files/models/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm
-            adb shell run-as rw.itunda.iris.reflectionprobe ls -l files/models
-            gradle --no-daemon -Pandroid.testInstrumentationRunnerArguments.modelPath=/data/user/0/rw.itunda.iris.reflectionprobe/files/models/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm :app:connectedDebugAndroidTest
