@@ -8,7 +8,7 @@ import rw.itunda.iris.spike.LiteRtLmSpike
  * Calls are intentionally synchronous at this boundary; production callers
  * must dispatch them off the main thread.
  */
-internal class RuntimeAdapter {
+class RuntimeAdapter {
     private val runtime = LiteRtLmSpike()
 
     fun loadBlocking(modelPath: String) {
