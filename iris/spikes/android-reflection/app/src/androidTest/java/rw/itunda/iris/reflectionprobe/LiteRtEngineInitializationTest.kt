@@ -4,6 +4,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assume.assumeNotNull
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import rw.itunda.iris.runtimeadapter.IrisRuntime
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -43,4 +48,36 @@ class LiteRtEngineInitializationTest {
         )
         assertTrue(bridgeClass.getMethod("isEngineClassAvailable").invoke(null) as Boolean)
     }
+    /**
+     * End-to-end Kotlin 2.1 consumer test through the Java-only facade.
+     * CI supplies the verified model path; local runs without it skip this case.
+     */
+    @Test
+    fun javaFacadeLoadsModelAndGeneratesText() {
+        val args = InstrumentationRegistry.getArguments()
+        val modelPath = args.getString("modelPath")
+        assumeNotNull("CI must provide a verified modelPath", modelPath)
+
+        val runtime = IrisRuntime()
+        try {
+            runtime.load(modelPath!!)
+            assertEquals("READY", runtime.status())
+
+            val output = StringBuilder()
+            val completed = CountDownLatch(1)
+            var failure: String? = null
+            runtime.generate("Reply with exactly two words: IRIS READY", object : IrisRuntime.TextListener {
+                override fun onText(text: String) { output.append(text) }
+                override fun onComplete() { completed.countDown() }
+                override fun onError(message: String) { failure = message; completed.countDown() }
+            })
+            assertTrue("Generation timed out", completed.await(180, TimeUnit.SECONDS))
+            assertTrue("Runtime generation failed: $failure", failure == null)
+            assertFalse("Model returned no text", output.toString().isBlank())
+            assertEquals("READY", runtime.status())
+        } finally {
+            runtime.unload()
+        }
+    }
+
 }
