@@ -11,6 +11,7 @@ These are isolated native proof-of-concept projects. They are intentionally outs
 - Automatic tool execution is explicitly disabled. If a model proposes a tool call, the spike fails closed instead of executing or silently discarding it.
 - The Android spike now has explicit model load/unload, runtime status, serialized lifecycle/generation operations, active-generation cancellation, and text/tool/completion events. It remains isolated from the production app and does not yet implement the production interface types.
 - The reflection-only compatibility app compiles with the production Kotlin 2.1.20 toolchain and declares LiteRT-LM as a runtime-only dependency. Its instrumentation test initializes the LiteRT-LM `Engine` class in the target process; it does not load a model or prove JNI inference.
+- A Java-only `IrisRuntimeBridge` facade and factory now wrap the Kotlin 2.3.0 implementation. The public AAR surface uses only Java types and JSON strings; LiteRT-LM and Kotlin metadata stay behind the facade. A factory test checks that the facade can instantiate its hidden implementation. This is a boundary experiment, not yet a production AAR or proof that the Kotlin 2.1.20 app can safely execute model inference against the runtime's newer stdlib.
 
 Run on a machine with Android SDK and a compatible JDK:
 
