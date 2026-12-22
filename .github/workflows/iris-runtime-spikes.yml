@@ -71,8 +71,16 @@ jobs:
       - name: Compile production Kotlin 2.1 app against Java-only AAR
         working-directory: iris/spikes/android-reflection
         run: |
+          set -Eeuo pipefail
           mkdir -p app/libs
-          cp ../android/spike/build/outputs/aar/spike-release.aar app/libs/iris-runtime-bridge.aar
+          aar="$(find "$GITHUB_WORKSPACE/iris/spikes/android/spike/build/outputs/aar" -maxdepth 1 -type f -name '*.aar' -print -quit)"
+          if [ -z "$aar" ]; then
+            echo "::error::Runtime bridge AAR was not produced."
+            find "$GITHUB_WORKSPACE/iris/spikes/android/spike/build/outputs" -maxdepth 4 -type f -print || true
+            exit 1
+          fi
+          cp "$aar" app/libs/iris-runtime-bridge.aar
+          ls -lh app/libs/iris-runtime-bridge.aar
           gradle --no-daemon :app:assembleDebug
 
       - name: Initialize LiteRT-LM Engine on Android emulator
