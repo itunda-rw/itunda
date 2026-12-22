@@ -54,6 +54,7 @@ configurations.configureEach {
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.20")
     runtimeOnly("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+    implementation(files("libs/iris-runtime-bridge.aar"))
 
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
