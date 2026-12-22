@@ -25,4 +25,22 @@ class LiteRtEngineInitializationTest {
 
         assertEquals("com.google.ai.edge.litertlm.Engine", engineClass.name)
     }
+
+    /**
+     * Loads the separately compiled Kotlin 2.3 implementation through its Java-only
+     * AAR surface, then calls into it from the production Kotlin 2.1.20 app process.
+     * This verifies binary/stdlib compatibility only; it does not load model weights.
+     */
+    @Test
+    fun javaFacadeCanInstantiateAndReportRuntimeStatus() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val factoryClass = Class.forName(
+            "rw.itunda.iris.spike.bridge.IrisRuntimeBridgeFactory",
+            true,
+            context.classLoader,
+        )
+        val bridge = factoryClass.getMethod("create").invoke(null)
+        val status = bridge.javaClass.getMethod("statusJson").invoke(bridge) as String
+        org.junit.Assert.assertTrue(status.contains("MODEL_NOT_INSTALLED"))
+    }
 }
