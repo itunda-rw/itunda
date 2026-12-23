@@ -66,6 +66,28 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var brainJob: Job? = null
     private val voice = Voice(app)
 
+    // Declared before init, which already talks and so reads this.
+    private val hearing = Hearing(
+        app, viewModelScope, store, prefs,
+        object : Hearing.Screen {
+            override val brainReady get() = loaded
+            override val deaf: Boolean
+                get() {
+                    // The follow-up window counts from when Jason stops talking.
+                    if (voice.speaking) attention.engaged(SystemClock.elapsedRealtime())
+                    return voice.speaking || busy || looking.value != null
+                }
+            override fun heard(text: String) = overheard(text)
+            override fun status(text: String, percent: Int) = setStatus(text, percent)
+            override fun offerMobileData(offer: Boolean) {
+                if (offer) setupChoice = "mobileears" to "Use mobile data"
+                else if (setupChoice?.first == "mobileears") setupChoice = null
+            }
+            override fun changed() = publish()
+            override fun microphoneFailed() = say("I can't use the microphone right now.")
+        },
+    )
+
     init {
         if (prefs.getBoolean("introduced", false)) begin()
         else {
@@ -93,27 +115,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (brainJob == null) brainJob = viewModelScope.launch { getReady() }
         greetOncePerDay()
     }
-
-    private val hearing = Hearing(
-        app, viewModelScope, store, prefs,
-        object : Hearing.Screen {
-            override val brainReady get() = loaded
-            override val deaf: Boolean
-                get() {
-                    // The follow-up window counts from when Jason stops talking.
-                    if (voice.speaking) attention.engaged(SystemClock.elapsedRealtime())
-                    return voice.speaking || busy || looking.value != null
-                }
-            override fun heard(text: String) = overheard(text)
-            override fun status(text: String, percent: Int) = setStatus(text, percent)
-            override fun offerMobileData(offer: Boolean) {
-                if (offer) setupChoice = "mobileears" to "Use mobile data"
-                else if (setupChoice?.first == "mobileears") setupChoice = null
-            }
-            override fun changed() = publish()
-            override fun microphoneFailed() = say("I can't use the microphone right now.")
-        },
-    )
 
     fun updateEars() = hearing.update()
 
