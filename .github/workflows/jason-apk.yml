@@ -72,6 +72,6 @@ jobs:
           ram-size: 4096M
           disk-size: 8G
           working-directory: jason
-          script: ./gradlew :app:connectedDebugAndroidTest -PjasonAbi=x86_64 --no-daemon --stacktrace || { adb logcat -d | grep -E "JasonSmoke|AndroidRuntime|litert" | tail -80; exit 1; }
+          script: ./gradlew :app:connectedDebugAndroidTest -PjasonAbi=x86_64 --no-daemon --stacktrace || { adb logcat -b crash -d | tail -60; adb logcat -d | grep -E "JasonSmoke|TestRunner|FATAL|sherpa|OfflineTts| F |AssertionError" | tail -80; exit 1; }
       - if: always()
         run: find jason/app/build/outputs/androidTest-results -name '*.txt' -print0 | xargs -0 -r grep -h JasonSmoke || true
