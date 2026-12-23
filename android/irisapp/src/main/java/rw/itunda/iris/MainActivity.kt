@@ -277,6 +277,8 @@ private fun IrisChatScreen() {
             historyReady = true
         }.onFailure {
             persistenceStatus = "Could not open encrypted history. Sending is disabled to protect existing data."
+            setupStage = "Conversation history unavailable"
+            setupError = it.message ?: "Iris couldn't open the saved conversation history."
         }
     }
 
@@ -297,7 +299,7 @@ private fun IrisChatScreen() {
         isThinking -> IrisCharacterState.THINKING
         isGenerating -> IrisCharacterState.WORKING
         isResponding -> IrisCharacterState.RESPONDING
-        !runtimeReady -> IrisCharacterState.PREPARING
+        !runtimeReady || !historyReady -> IrisCharacterState.PREPARING
         else -> IrisCharacterState.IDLE
     }
 
@@ -445,7 +447,7 @@ private fun IrisChatScreen() {
                     Text("YOUR AI COMPANION", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9C5F4))
                 }
                 Surface(color = Color(0xFF172746), shape = RoundedCornerShape(50)) {
-                    Text(if (runtimeReady) "● READY" else if (setupError != null) "● NEEDS HELP" else if (modelDownloadRunning) "● DOWNLOADING" else "● STARTING", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = if (runtimeReady) Color(0xFF7CE6C1) else if (setupError != null) Color(0xFFFFA69A) else Color(0xFFFFD18A), style = MaterialTheme.typography.labelMedium)
+                    Text(if (runtimeReady && historyReady) "● READY" else if (setupError != null) "● NEEDS HELP" else if (modelDownloadRunning) "● DOWNLOADING" else "● STARTING", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = if (runtimeReady && historyReady) Color(0xFF7CE6C1) else if (setupError != null) Color(0xFFFFA69A) else Color(0xFFFFD18A), style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Setup", color = Color.White) }
             }
@@ -469,12 +471,13 @@ private fun IrisChatScreen() {
                 }
             } else {
                 IrisCharacter(state = characterState, modifier = Modifier.fillMaxWidth().height(224.dp).padding(top = 2.dp))
-                if (!runtimeReady) {
+                if (!runtimeReady || !historyReady) {
                     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF172746)), shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(setupStage, color = Color.White, style = MaterialTheme.typography.titleSmall)
                             Text(when {
                                 setupError != null -> "Iris isn't ready yet. Here's what stopped: $setupError"
+                                !historyReady -> "I'm opening your saved conversation history before enabling chat."
                                 modelDownloadRunning -> "I'm downloading the AI model to this phone. You can see the actual progress below."
                                 installedModel != null -> "The model is installed. Iris is starting the AI engine; this can take a few minutes on some phones."
                                 primaryModel == null -> "No AI model is configured in this app build, so I can't answer messages yet."
@@ -486,7 +489,17 @@ private fun IrisChatScreen() {
                                 Text("${(modelDownloadProgress * 100).toInt()}% · ${modelDownloadReceivedBytes / (1024L * 1024L)} MB of ${modelDownloadTotalBytes / (1024L * 1024L)} MB", color = Color(0xFFB9C5F4), style = MaterialTheme.typography.labelSmall)
                                 TextButton(onClick = { modelDownloadJob?.cancel() }) { Text("Pause download", color = Color(0xFFE2DFFF)) }
                             }
-                            if (setupError != null || (!modelDownloadRunning && !runtimeReady && primaryModel != null && installedModel == null)) {
+                            if (!historyReady && !modelDownloadRunning) {
+                                Button(onClick = {
+                                    setupError = null
+                                    setupStage = "Opening saved conversation history…"
+                                    scope.launch {
+                                        runCatching { withContext(Dispatchers.IO) { conversationStore.load() } }
+                                            .onSuccess { restored -> messages.clear(); messages.addAll(restored); historyReady = true; setupError = null; setupStage = "Ready"; persistenceStatus = "Encrypted on-device history" }
+                                            .onFailure { setupStage = "Conversation history unavailable"; setupError = it.message ?: "Could not open saved history." }
+                                    }
+                                }) { Text("Retry opening history") }
+                            } else if (setupError != null || (!modelDownloadRunning && !runtimeReady && primaryModel != null && installedModel == null)) {
                                 Button(onClick = {
                                     setupError = null
                                     modelDownloadStarted = false
