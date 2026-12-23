@@ -14,6 +14,7 @@ class Voice(private val context: Context) {
     private val worker = Executors.newSingleThreadExecutor()
     private val player = Player()
     private var neural: OfflineTts? = null
+    private val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
     @Volatile private var broken = false
 
     private var systemReady = false
@@ -21,13 +22,18 @@ class Voice(private val context: Context) {
     private lateinit var system: TextToSpeech
 
     init {
+        // A "working" mark left behind means the app died inside the speech engine.
+        if (prefs.getBoolean("working", false)) {
+            prefs.edit().putInt("crashes", prefs.getInt("crashes", 0) + 1).putBoolean("working", false).commit()
+        }
+        broken = prefs.getInt("crashes", 0) >= 3
         system = TextToSpeech(context) { result ->
             systemReady = result == TextToSpeech.SUCCESS
             if (systemReady) unsaid?.let { speakSystem(it, after = false) }
             unsaid = null
         }
         // Load ahead of time so that the first sentence does not wait for it.
-        worker.execute { load() }
+        worker.execute { guarded { load() } }
     }
 
     /** [after] queues behind what is already being said instead of replacing it. */
@@ -39,14 +45,24 @@ class Voice(private val context: Context) {
             for (sentence in sentences(text)) {
                 if (mine != player.current()) break
                 try {
-                    val tts = load() ?: return@execute speakSystem(text, after)
-                    val audio = tts.generate(sentence)
+                    val audio = guarded { load()?.generate(sentence) } ?: return@execute speakSystem(text, after)
+                    prefs.edit().putInt("crashes", 0).apply()
                     player.play(audio.samples, audio.sampleRate, mine)
                 } catch (e: Exception) {
                     broken = true
                     return@execute speakSystem(text, after)
                 }
             }
+        }
+    }
+
+    /** Marks the time spent in native speech code, so that a crash there is noticed next start. */
+    private fun <T> guarded(work: () -> T): T {
+        prefs.edit().putBoolean("working", true).commit()
+        try {
+            return work()
+        } finally {
+            prefs.edit().putBoolean("working", false).commit()
         }
     }
 
