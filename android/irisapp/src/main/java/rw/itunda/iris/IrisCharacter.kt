@@ -55,6 +55,15 @@ internal fun IrisCharacter(
         ),
         label = "breathing",
     )
+    val blink by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(110, delayMillis = 2450, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "natural_blink",
+    )
     val sway by motion.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
@@ -173,8 +182,22 @@ internal fun IrisCharacter(
             if (state == IrisCharacterState.THINKING) {
                 drawLine(Color(0xFF493B56), Offset(head.x - eyeOffset - 3f * u, eyeY - 5f * u), Offset(head.x - eyeOffset + 3f * u, eyeY - 7f * u), 2f * u, cap = StrokeCap.Round)
             }
-            drawCircle(Color(0xFF493B56), 2.2f * u, Offset(head.x - eyeOffset, eyeY))
-            drawCircle(Color(0xFF493B56), 2.2f * u, Offset(head.x + eyeOffset, eyeY))
+            val eyeHeight = (4.8f * (1f - blink * 0.88f)).coerceAtLeast(0.7f) * u
+            val eyeWidth = 4.6f * u
+            drawOval(
+                color = Color(0xFF493B56),
+                topLeft = Offset(head.x - eyeOffset - eyeWidth / 2f, eyeY - eyeHeight / 2f),
+                size = Size(eyeWidth, eyeHeight),
+            )
+            drawOval(
+                color = Color(0xFF493B56),
+                topLeft = Offset(head.x + eyeOffset - eyeWidth / 2f, eyeY - eyeHeight / 2f),
+                size = Size(eyeWidth, eyeHeight),
+            )
+            if (blink < 0.15f) {
+                drawCircle(Color.White.copy(alpha = 0.9f), 0.9f * u, Offset(head.x - eyeOffset + 0.8f * u, eyeY - 0.8f * u))
+                drawCircle(Color.White.copy(alpha = 0.9f), 0.9f * u, Offset(head.x + eyeOffset + 0.8f * u, eyeY - 0.8f * u))
+            }
             drawCircle(Color(0xFFFFB2A9).copy(alpha = 0.7f), 4f * u, Offset(head.x - 17f * u, head.y + 9f * u))
             drawCircle(Color(0xFFFFB2A9).copy(alpha = 0.7f), 4f * u, Offset(head.x + 17f * u, head.y + 9f * u))
             drawArc(
@@ -186,6 +209,12 @@ internal fun IrisCharacter(
                 size = Size(12f * u, 8f * u),
                 style = Stroke(width = 2f * u, cap = StrokeCap.Round),
             )
+
+            // Subtle brow changes make focused work readable even without color.
+            if (state == IrisCharacterState.WORKING) {
+                drawLine(Color(0xFF493B56), Offset(head.x - 14f * u, eyeY - 7f * u), Offset(head.x - 7f * u, eyeY - 5f * u), 1.8f * u, cap = StrokeCap.Round)
+                drawLine(Color(0xFF493B56), Offset(head.x + 7f * u, eyeY - 5f * u), Offset(head.x + 14f * u, eyeY - 7f * u), 1.8f * u, cap = StrokeCap.Round)
+            }
 
             // Small light particles orbit the character during focused work.
             if (state == IrisCharacterState.WORKING || state == IrisCharacterState.THINKING) {
