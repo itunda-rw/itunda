@@ -55,7 +55,7 @@ class ManagerTest {
         createCalendar()
         val start = LocalDateTime.now().plusMinutes(30).withSecond(0).withNano(0)
         val result = DeviceTools(context) {}.perform(Action.Event("Fitting", start, 30))
-        assertTrue(result, result.startsWith("Added"))
+        assertTrue(result, result.startsWith("Done"))
 
         val manager = Manager(context)
         manager.enabled = true
