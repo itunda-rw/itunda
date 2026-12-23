@@ -34,7 +34,7 @@ class SmokeTest {
             // Tool use by a 0.6B model is not guaranteed, so this is logged rather than asserted.
             llm.newChat()
             val timer = runBlocking { llm.send("Start a timer for 90 seconds called tea.").toList() }.joinToString("")
-            Log.i("JasonSmoke", "timer: $timer | proposed: ${asked.map { it.summary }}")
+            Log.i("JasonSmoke", "timer: $timer | proposed: ${asked.map { it.question }}")
         }
     }
 }

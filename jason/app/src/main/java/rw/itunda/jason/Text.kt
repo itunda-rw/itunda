@@ -14,3 +14,6 @@ private val THINK = Regex("<think>.*?(</think>|$)", RegexOption.DOT_MATCHES_ALL)
 
 /** Hides the reasoning block some models print before answering. */
 fun visibleText(raw: String): String = raw.replace(THINK, "").trimStart()
+
+/** A reply as it should be read and spoken: no reasoning block and no markdown marks. */
+fun plain(raw: String): String = visibleText(raw).replace("**", "").replace(Regex("(?m)^#+ |`"), "").trim()

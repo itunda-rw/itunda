@@ -45,6 +45,6 @@ class PlanTest {
 
     @Test fun eveningSaysWhenToGetReadyTomorrow() {
         val text = eveningBrief(at(4, 22).toLocalDate(), listOf(meeting), listOf("Call Eric"), prefs)
-        assertTrue(text, "by 14:00" in text && "Call Eric" in text)
+        assertTrue(text, "at 2:00 PM" in text && "Call Eric" in text)
     }
 }

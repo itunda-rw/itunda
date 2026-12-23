@@ -3,9 +3,10 @@
 A standalone Android assistant that runs an open-weight LLM on the phone.
 Separate from the itunda apps: its own Gradle build, nothing shared.
 
-- Model download inside the app (Gemma 4 E2B or Qwen3 0.6B, both Apache-2.0)
+- One screen: Jason. Tap him and type or talk; there are no menus or settings
+- Picks a model for the phone (Gemma 4 E2B or Qwen3 0.6B, both Apache-2.0) and downloads it itself
 - Offline chat via [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)
-- Calendar reading; calendar events, alarms and timers that wait for a Confirm tap
+- Calendar reading; calendar events, alarms and timers that wait for a yes
 - Manager mode: morning briefing, get-ready reminders, evening wrap-up, clash warnings,
   to-dos and remembered preferences (timing is plain code in `Plan.kt`, not the model)
 - Animated character from the web prototype

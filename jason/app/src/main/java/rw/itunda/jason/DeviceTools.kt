@@ -9,21 +9,29 @@ import com.google.ai.edge.litertlm.Tool
 import com.google.ai.edge.litertlm.ToolParam
 import com.google.ai.edge.litertlm.ToolSet
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** Something Jason wants to change. Nothing happens until the person taps Confirm. */
-sealed class Action(val summary: String) {
+/** Something Jason wants to change. Nothing happens until the person says yes. */
+sealed class Action(val question: String) {
     class Event(val title: String, val start: LocalDateTime, val minutes: Int) :
-        Action("Add to calendar: $title, ${start.format(PRETTY)} ($minutes min)")
+        Action("Should I add \"$title\" on ${start.format(PRETTY)}?")
     class Alarm(val hour: Int, val minute: Int, val label: String) :
-        Action("Set alarm: %02d:%02d %s".format(hour, minute, label))
+        Action("Should I set an alarm for %d:%02d %s?".format((hour + 11) % 12 + 1, minute, if (hour < 12) "AM" else "PM"))
     class Timer(val seconds: Int, val label: String) :
-        Action("Start timer: ${seconds / 60} min ${seconds % 60} s $label")
+        Action("Should I start a timer for ${duration(seconds)}?")
 }
 
-private val PRETTY = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm")
-private const val ASKED = "Shown to the user with a Confirm button. It is NOT done yet. Tell them to tap Confirm."
+private fun duration(seconds: Int) = listOfNotNull(
+    (seconds / 3600).takeIf { it > 0 }?.let { "$it h" },
+    (seconds % 3600 / 60).takeIf { it > 0 }?.let { "$it min" },
+    (seconds % 60).takeIf { it > 0 }?.let { "$it sec" },
+).joinToString(" ")
+
+private val PRETTY = DateTimeFormatter.ofPattern("EEE d MMM 'at' h:mm a", Locale.US)
+private const val ASKED = "The user is being asked yes or no. It is NOT done yet."
 
 class DeviceTools(private val context: Context, private val propose: (Action) -> Unit) : ToolSet {
     private val memory = Memory(context)
@@ -90,6 +98,48 @@ class DeviceTools(private val context: Context, private val propose: (Action) ->
         return ASKED
     }
 
+    @Tool(description = "Change when the daily morning or evening briefing happens")
+    fun setBriefingTime(
+        @ToolParam(description = "morning or evening") which: String,
+        @ToolParam(description = "Time as HH:mm in 24-hour time") time: String,
+    ): String {
+        val at = runCatching { LocalTime.parse(time.trim().padStart(5, '0')) }.getOrNull() ?: return "Bad time. Use HH:mm."
+        val manager = Manager(context)
+        manager.prefs = when (which.trim().lowercase()) {
+            "morning" -> manager.prefs.copy(morning = at)
+            "evening" -> manager.prefs.copy(evening = at)
+            else -> return "Say morning or evening."
+        }
+        return "Changed."
+    }
+
+    @Tool(description = "Change how many minutes before an event the user is reminded to get ready")
+    fun setReminderMinutes(@ToolParam(description = "Minutes, 5 to 240") minutes: Int): String {
+        val manager = Manager(context)
+        manager.prefs = manager.prefs.copy(leadMinutes = minutes.coerceIn(5, 240))
+        return "Changed."
+    }
+
+    @Tool(description = "Turn all reminders and briefings on or off")
+    fun setReminders(@ToolParam(description = "true for on") on: Boolean): String {
+        Manager(context).enabled = on
+        return if (on) "Reminders are on." else "Reminders are off."
+    }
+
+    @Tool(description = "Turn Jason's speaking voice on or off")
+    fun setVoice(@ToolParam(description = "true for on") on: Boolean): String {
+        context.getSharedPreferences("jason", Context.MODE_PRIVATE).edit().putBoolean("voice", on).apply()
+        return "Changed."
+    }
+
+    @Tool(description = "Forget something remembered about the user")
+    fun forgetAboutUser(@ToolParam(description = "Words from that fact") words: String): String {
+        val match = memory.facts.filter { words.isNotBlank() && it.contains(words.trim(), true) }.singleOrNull()
+            ?: return "Nothing single matches that."
+        memory.forget(match)
+        return "Forgotten."
+    }
+
     /** Runs a confirmed action and returns what to tell the person. */
     fun perform(action: Action): String = runCatching {
         when (action) {
@@ -110,7 +160,7 @@ class DeviceTools(private val context: Context, private val propose: (Action) ->
 
     private fun clock(intent: Intent): String {
         context.startActivity(intent.putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return "Sent to your Clock app."
+        return "Done. It's in your Clock app."
     }
 
     private fun insert(e: Action.Event): String {
@@ -132,6 +182,6 @@ class DeviceTools(private val context: Context, private val propose: (Action) ->
             put(CalendarContract.Events.EVENT_TIMEZONE, ZoneId.systemDefault().id)
         }
         context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) ?: return "The calendar refused the event."
-        return "Added to your $name calendar."
+        return "Done. I added it to your $name calendar."
     }
 }

@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /*
  * The manager's timing and wording. Plain code on purpose: reminders must not depend on a
@@ -32,7 +33,7 @@ sealed class Nudge(val at: LocalDateTime, val key: String) {
     class Before(at: LocalDateTime, val event: Event) : Nudge(at, "${event.start.toLocalDate()} ${event.start} ${event.title}")
 }
 
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
 /** A briefing that is more than this late is old news and is dropped. */
 private val LATEST = Duration.ofHours(3)
@@ -68,45 +69,46 @@ fun conflicts(events: List<Event>): List<Pair<Event, Event>> {
 }
 
 fun Event.line(): String =
-    (if (allDay) "All day" else start.format(TIME)) + " $title" + (place?.takeIf { it.isNotBlank() }?.let { " @ $it" } ?: "")
+    (if (allDay) "All day" else start.format(TIME)) + ": $title" + (place?.takeIf { it.isNotBlank() }?.let { " at $it" } ?: "")
 
 private fun eventsOn(day: LocalDate, events: List<Event>) =
     events.filter { it.start.toLocalDate() == day }.sortedBy { it.start }
 
+private fun things(count: Int) = if (count == 1) "one thing" else "$count things"
+
 private fun StringBuilder.conflictLines(events: List<Event>) =
-    conflicts(events).forEach { (a, b) -> appendLine("Clash: ${a.title} and ${b.title} overlap at ${b.start.format(TIME)}.") }
+    conflicts(events).forEach { (a, b) -> appendLine("Careful: ${a.title} and ${b.title} are at the same time.") }
 
 fun morningBrief(day: LocalDate, events: List<Event>, tasks: List<String>, prefs: Prefs): String = buildString {
     val today = eventsOn(day, events)
-    if (today.isEmpty()) appendLine("Nothing on your calendar today.")
+    if (today.isEmpty()) appendLine("Your calendar is free today.")
     else {
-        appendLine("Today you have ${today.size} ${if (today.size == 1) "event" else "events"}:")
+        appendLine("You have ${things(today.size)} today.")
         today.forEach { appendLine(it.line()) }
         today.firstOrNull { !it.allDay }?.let {
-            appendLine("Start getting ready by ${it.start.minusMinutes(prefs.leadMinutes.toLong()).format(TIME)}.")
+            appendLine("Start getting ready at ${it.start.minusMinutes(prefs.leadMinutes.toLong()).format(TIME)}.")
         }
     }
     conflictLines(today)
-    if (tasks.isNotEmpty()) appendLine("Still open: ${tasks.take(5).joinToString(", ")}.")
+    if (tasks.isNotEmpty()) appendLine("Don't forget: ${tasks.take(5).joinToString(", ")}.")
 }.trim()
 
 fun eveningBrief(day: LocalDate, events: List<Event>, tasks: List<String>, prefs: Prefs): String = buildString {
     val tomorrow = eventsOn(day.plusDays(1), events)
-    val first = tomorrow.firstOrNull { !it.allDay }
-    if (tomorrow.isEmpty()) appendLine("Tomorrow is clear.")
+    if (tomorrow.isEmpty()) appendLine("You're free tomorrow.")
     else {
-        appendLine("Tomorrow:")
+        appendLine("You have ${things(tomorrow.size)} tomorrow.")
         tomorrow.forEach { appendLine(it.line()) }
     }
-    if (first != null) {
-        appendLine("Be up and getting ready by ${first.start.minusMinutes(prefs.leadMinutes.toLong()).format(TIME)}.")
+    tomorrow.firstOrNull { !it.allDay }?.let {
+        appendLine("Start getting ready at ${it.start.minusMinutes(prefs.leadMinutes.toLong()).format(TIME)}.")
     }
     conflictLines(tomorrow)
-    if (tasks.isNotEmpty()) appendLine("Not done yet: ${tasks.take(5).joinToString(", ")}. Did you finish any of these?")
+    if (tasks.isNotEmpty()) appendLine("Still to do: ${tasks.take(5).joinToString(", ")}. Did you finish any?")
 }.trim()
 
 fun beforeText(now: LocalDateTime, event: Event): String {
     val minutes = (Duration.between(now, event.start).seconds + 59) / 60
-    return "${event.title} starts at ${event.start.format(TIME)}, in $minutes min. Time to get ready." +
-        (event.place?.takeIf { it.isNotBlank() }?.let { " Place: $it." } ?: "")
+    return "${event.title} is in $minutes minutes, at ${event.start.format(TIME)}. Time to get ready." +
+        (event.place?.takeIf { it.isNotBlank() }?.let { " It's at $it." } ?: "")
 }

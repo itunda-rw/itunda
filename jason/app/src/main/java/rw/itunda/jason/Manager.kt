@@ -52,6 +52,18 @@ class Manager(private val context: Context) {
         if (!context.canReadCalendar()) "I can't see your calendar yet. Allow calendar access for Jason in Settings."
         else morningBrief(now.toLocalDate(), events(now), memory.tasks, prefs)
 
+    fun upcoming(now: LocalDateTime = LocalDateTime.now()): List<Event> = events(now).filter { it.end.isAfter(now) }
+
+    fun evening(now: LocalDateTime = LocalDateTime.now()): String =
+        if (!context.canReadCalendar()) "I can't see your calendar yet. Allow calendar access for Jason in Settings."
+        else eveningBrief(now.toLocalDate(), events(now), memory.tasks, prefs)
+
+    /** The latest notification, so that tapping it can show it in full. */
+    fun lastMessage(): Pair<String, String>? {
+        val title = store.getString("title", null) ?: return null
+        return title to store.getString("body", "")!!
+    }
+
     @Synchronized
     fun run(now: LocalDateTime = LocalDateTime.now()) {
         val wake = PendingIntent.getBroadcast(
@@ -92,12 +104,13 @@ class Manager(private val context: Context) {
             is Nudge.Evening -> "Wrapping up today" to eveningBrief(day, events, memory.tasks, prefs)
             is Nudge.Before -> "Up next: ${nudge.event.title}" to beforeText(now, nudge.event)
         }
+        store.edit().putString("title", title).putString("body", body).apply()
         notifications.createNotificationChannel(
             NotificationChannel("manager", "Manager reminders", NotificationManager.IMPORTANCE_HIGH),
         )
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
+            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("reminder", true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         notifications.notify(
             nudge.key.hashCode(),

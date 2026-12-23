@@ -1,175 +1,147 @@
 package rw.itunda.jason
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.view.WindowInsets
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.concurrent.thread
+import kotlinx.coroutines.launch
 
+/** One screen: Jason. Tap him and talk. */
 class MainActivity : ComponentActivity() {
-    private val vm: JasonViewModel by viewModels()
+    private val brain: Brain by viewModels()
+    lateinit var web: WebView
+        private set
+    private var recognizer: SpeechRecognizer? = null
 
+    private val askAll = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        brain.onPermissions()
+    }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) listen()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Alarms are lost if the app is force-stopped, so book again on every open.
         thread { Manager(applicationContext).run() }
-        enableEdgeToEdge()
-        setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFFC0245A))) {
-                Surface(Modifier.fillMaxSize()) {
-                    Box(Modifier.safeDrawingPadding()) {
-                        when {
-                            vm.showManager -> ManagerScreen(vm)
-                            vm.active == null -> Setup(vm)
-                            else -> Chat(vm)
-                        }
-                    }
+        // Voice input only if the phone can do it without sending audio anywhere.
+        brain.micAvailable = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            // Only the bundled page is ever shown, so only it can reach the bridge.
+            settings.blockNetworkLoads = true
+            addJavascriptInterface(Bridge(), "Android")
+            loadUrl("file:///android_asset/jason.html")
+        }
+        val root = FrameLayout(this).apply {
+            addView(web)
+            setOnApplyWindowInsetsListener { view, insets ->
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    WindowInsets.CONSUMED
+                } else insets
+            }
+            fitsSystemWindows = Build.VERSION.SDK_INT < 30
+            setBackgroundColor(0xFF4DB8FF.toInt())
+        }
+        setContentView(root)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { brain.screen.collect { draw(it) } }
+        }
+        if (savedInstanceState == null) fromReminder(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        fromReminder(intent)
+    }
+
+    private fun fromReminder(intent: Intent) {
+        if (!intent.getBooleanExtra("reminder", false)) return
+        val (title, text) = Manager(applicationContext).lastMessage() ?: return
+        brain.showStory("🔔", title, text)
+    }
+
+    private fun draw(state: String) {
+        if (state.isNotEmpty()) web.evaluateJavascript("window.render && render($state)", null)
+    }
+
+    private fun permissions(): Array<String> {
+        val wanted = mutableListOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+        return wanted.toTypedArray()
+    }
+
+    private fun listen() {
+        if (Build.VERSION.SDK_INT < 31) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return askMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+        recognizer?.destroy()
+        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onResults(results: Bundle) {
+                    val text = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    brain.listening(false)
+                    if (text.isNullOrBlank()) brain.say("I didn't catch that.") else brain.hear(text)
                 }
-            }
-        }
-    }
-}
 
-@Composable
-private fun Setup(vm: JasonViewModel) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        Text("Jason", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-        Text("Download a brain once. After that, chat works with no internet and stays on this phone.")
-        Button({ vm.showManager = true }) { Text("My manager") }
-        vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        MODELS.forEach { m ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                    Text(m.title, style = MaterialTheme.typography.titleLarge)
-                    Text(m.note)
-                    when (val s = vm.downloads[m.id] ?: DownloadState.Missing) {
-                        DownloadState.Missing -> Button({ vm.download(m) }) { Text("Download") }
-                        is DownloadState.Failed -> {
-                            Text(s.reason, color = MaterialTheme.colorScheme.error)
-                            Button({ vm.download(m) }) { Text("Try again") }
-                        }
-                        is DownloadState.Running -> {
-                            LinearProgressIndicator({ (s.done.toFloat() / s.total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-                            Text("${s.done / 1_000_000} of ${s.total / 1_000_000} MB" + if (s.waiting) " · waiting for network" else "")
-                            TextButton({ vm.cancel(m) }) { Text("Cancel") }
-                        }
-                        DownloadState.Ready -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button({ vm.open(m) }, enabled = vm.loading == null) {
-                                Text(if (vm.loading == m) "Waking Jason…" else "Start")
-                            }
-                            TextButton({ vm.delete(m) }, enabled = vm.loading == null) { Text("Delete") }
-                        }
-                    }
+                override fun onError(error: Int) {
+                    brain.listening(false)
+                    brain.say("I didn't catch that. You can also type, or use the microphone on your keyboard.")
                 }
-            }
+
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            startListening(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM),
+            )
         }
-        Toggle("Download on Wi-Fi only", vm.wifiOnly) { vm.wifiOnly = it }
-        Toggle("Use GPU (faster; turn off if the app closes)", vm.gpu) { vm.gpu = it }
-    }
-}
-
-@Composable
-private fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(on, change)
-    }
-}
-
-@Composable
-private fun Chat(vm: JasonViewModel) {
-    BackHandler { vm.leave() }
-    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
-    LaunchedEffect(Unit) {
-        askCalendar.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
-    }
-    var draft by remember { mutableStateOf("") }
-    val list = rememberLazyListState()
-    val last = vm.lines.lastOrNull()?.text
-    LaunchedEffect(vm.lines.size, last, vm.pending.size) {
-        val count = vm.lines.size + vm.pending.size
-        if (count > 0) list.scrollToItem(count - 1, Int.MAX_VALUE / 2)
+        brain.listening(true)
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Jason", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            TextButton({ vm.brief() }, enabled = !vm.busy) { Text("Brief me") }
-            TextButton({ vm.showManager = true }) { Text("Manage") }
-            TextButton({ vm.newChat() }, enabled = !vm.busy) { Text("New chat") }
+    override fun onDestroy() {
+        recognizer?.destroy()
+        web.destroy()
+        super.onDestroy()
+    }
+
+    private inner class Bridge {
+        @JavascriptInterface fun ready() = runOnUiThread {
+            brain.publish()
+            draw(brain.screen.value)
         }
-        Avatar(
-            face = when {
-                vm.busy && last.isNullOrEmpty() -> "'Stand','Thinking',false"
-                vm.busy -> "'Stand','Auto',true"
-                vm.pending.isNotEmpty() -> "'Wave','Smile',false"
-                else -> "'Stand','Auto',false"
-            },
-            modifier = Modifier.fillMaxWidth().weight(0.7f),
-        )
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(vm.lines) { line ->
-                Box(Modifier.fillMaxWidth(), if (line.mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Card(colors = CardDefaults.cardColors(if (line.mine) Color(0xFFFFE0EC) else Color(0xFFEAF6FF))) {
-                        SelectionContainer { Text(line.text.ifEmpty { "…" }, Modifier.padding(12.dp)) }
-                    }
-                }
-            }
-            items(vm.pending) { action ->
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(action.summary, fontWeight = FontWeight.Bold)
-                        Row {
-                            Button({ vm.confirm(action) }) { Text("Confirm") }
-                            TextButton({ vm.dismiss(action) }) { Text("Cancel") }
-                        }
-                    }
-                }
-            }
-        }
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("Give Jason a mission") }, maxLines = 4)
-            Spacer(Modifier.width(8.dp))
-            if (vm.busy) Button({ vm.stop() }) { Text("Stop") }
-            else Button({ vm.send(draft); draft = "" }, enabled = draft.isNotBlank()) { Text("Run") }
+        @JavascriptInterface fun say(text: String) = runOnUiThread { brain.hear(text) }
+        @JavascriptInterface fun tap() = runOnUiThread { brain.tap() }
+        @JavascriptInterface fun mic() = runOnUiThread { listen() }
+        @JavascriptInterface fun choose(id: String) = runOnUiThread {
+            if (id == "allow") askAll.launch(permissions()) else brain.choose(id)
         }
     }
-}
-
-/** The animated Jason from the web prototype, drawn from a local asset. */
-@Composable
-private fun Avatar(face: String, modifier: Modifier) {
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.blockNetworkLoads = true
-                loadUrl("file:///android_asset/avatar.html")
-            }
-        },
-        update = { it.evaluateJavascript("window.jason && jason($face)", null) },
-        onRelease = { it.destroy() },
-    )
 }

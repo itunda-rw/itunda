@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -64,10 +66,19 @@ class ManagerTest {
         manager.enabled = false
     }
 
-    @Test fun managerScreenOpens() {
+    @Test fun screenShowsWhatJasonSays() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { androidx.lifecycle.ViewModelProvider(it)[JasonViewModel::class.java].showManager = true }
-            Thread.sleep(3000)
+            Thread.sleep(5000)
+            val latch = CountDownLatch(1)
+            var bubble = ""
+            scenario.onActivity { activity ->
+                activity.web.evaluateJavascript("document.getElementById('bub').textContent") {
+                    bubble = it
+                    latch.countDown()
+                }
+            }
+            assertTrue(latch.await(10, TimeUnit.SECONDS))
+            assertTrue(bubble, "Jason" in bubble)
         }
     }
 }

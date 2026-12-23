@@ -1,6 +1,31 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#4db8ff,#bfeaff 60%,#fff3c9)}canvas#c{display:block;width:100%;height:100%}.row,#app{display:none}</style>
+<style>
+:root{--ink:#1b1430;--c:#ff6f9c}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+body{color:var(--ink);font:700 17px/1.45 "M PLUS Rounded 1c",system-ui,sans-serif;background:linear-gradient(#4db8ff,#bfeaff 45%,#ffd9e6 58%,#fff3c9)}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.row,#app{display:none}
+#bub{position:fixed;top:14px;left:14px;right:14px;max-height:34%;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:18px 18px 18px 3px;box-shadow:5px 5px 0 #1b143055;padding:11px 15px;font-size:19px;white-space:pre-wrap}
+#bub:empty,#heard:empty,#status:empty{display:none}
+#dock{position:fixed;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#heard{align-self:flex-end;background:#fff27a;border:3px solid var(--ink);border-radius:16px 16px 3px 16px;padding:6px 12px;max-width:80%}
+#status{background:#fffc;border-radius:12px;padding:4px 12px;font-size:13px;text-align:center}
+#bar{width:180px;height:8px;border-radius:4px;background:#fff;overflow:hidden}#bar i{display:block;height:100%;background:var(--c)}
+#choices{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#choices button{font:inherit;font-size:21px;color:var(--ink);background:#ffe135;border:4px solid var(--ink);border-radius:26px;box-shadow:4px 4px 0 var(--ink);padding:9px 24px}
+#ask{display:none;width:100%;gap:8px}.talking #ask{display:flex}
+#q,#ask button{font:inherit;border:3px solid var(--ink);border-radius:24px;padding:11px 16px;background:#fff;color:var(--ink)}#q{flex:1;min-width:0}#go{background:var(--c)!important}
+#story{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:linear-gradient(#4db8ff,#ffd9e6)}
+#story .ic{font-size:96px;line-height:1.1}
+#story h1{margin:0;font-size:34px;line-height:1.15;text-align:center;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}
+#story .paper{max-height:48%;overflow:auto;white-space:pre-wrap;background:#fffdf0;padding:16px;transform:rotate(-1deg);box-shadow:8px 9px 0 #1b143055;font-size:18px}
+#story small{opacity:.7}
+</style>
 <canvas id="c"></canvas><div id="app"></div><div class="row" id="f"></div><div class="row" id="b"></div>
+<div id="bub" aria-live="polite"></div>
+<div id="story" role="dialog"><div class="ic"></div><h1></h1><div class="paper"></div><small>Tap to close</small></div>
+<div id="dock"><div id="heard"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div>
+<form id="ask"><button type="button" id="mic" aria-label="Speak">🎤</button><input id="q" placeholder="Tell Jason" aria-label="Tell Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
 <script>
 // nobody walks the same way for long: he drifts between manners of walking, and no two steps match exactly
 // T = seconds per stride, travel = foot travel, arm/elbow = swing and bend, lift = foot clearance, lean/head = forward tilt
@@ -320,5 +345,24 @@ function frame(ms){const t=ms/1000,dt=Math.min(.05,t-last);last=t;
  face.open=was;requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 outfit='Suit';
-window.jason=(m,e,t)=>{mode=m;expr=e;talk=t};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+function render(s){
+  mode=s.mode;expr=s.expr;talk=s.talk;
+  $('bub').textContent=s.bubble;$('heard').textContent=s.heard;$('status').textContent=s.status;
+  $('bar').hidden=s.progress<0;$('bar').firstChild.style.width=s.progress+'%';
+  $('mic').hidden=!s.mic;
+  $('choices').replaceChildren(...s.choices.map(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
+  const t=s.story;$('story').style.display=t?'flex':'none';
+  if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text}
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('button,input,#bub,.paper'))return;
+  if($('story').style.display==='flex'){Android.tap();return}
+  Android.tap();document.body.classList.add('talking');$('q').focus();
+});
+$('ask').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(!t)return;$('q').value='';$('q').blur();document.body.classList.remove('talking');Android.say(t)};
+$('mic').onclick=()=>{$('q').blur();Android.mic()};
+Android.ready();
 </script>
