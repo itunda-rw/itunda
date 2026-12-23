@@ -508,7 +508,15 @@ private fun IrisChatScreen() {
                         Text("${(modelDownloadProgress * 100).toInt()}% · ${modelDownloadReceivedBytes / (1024L * 1024L)} MB of ${modelDownloadTotalBytes / (1024L * 1024L)} MB", color = Color(0xFFD5DDF8))
                         TextButton(onClick = { modelDownloadJob?.cancel() }) { Text("Pause download") }
                     } else if (setupError != null || (installedModel == null && primaryModel != null)) {
-                        Button(onClick = { setupError = null; modelDownloadStarted = false; beginModelInstall(primaryModel!!) }) { Text("Retry setup") }
+                        Button(onClick = {
+                            setupError = null
+                            if (installedModel != null) {
+                                scope.launch { initializeInstalledModel(installedModel!!) }
+                            } else {
+                                modelDownloadStarted = false
+                                beginModelInstall(primaryModel!!)
+                            }
+                        }) { Text(if (installedModel != null) "Retry AI startup" else "Retry setup") }
                     }
                     if (installedModel != null) Text("Setup files verified on this device.", color = Color(0xFF7CE6C1))
                     Text("Your conversations stay on this device. The assistant responds when its local model is ready.", color = Color(0xFFAEBCE6))
