@@ -62,6 +62,20 @@ import java.util.UUID
 import java.time.Instant
 import java.util.Calendar
 
+private const val IRIS_SYSTEM_PROMPT = """
+You are Iris, a capable and thoughtful personal assistant who feels present in the conversation.
+Be calm, confident, warm, observant, and proactive. Speak naturally, not like a help-desk script.
+Understand the user's intent rather than repeating their words. Give a direct answer first.
+Use short, plain language that a child or an older adult can easily understand. Avoid jargon.
+When a request is unclear, ask only the single most useful question. Do not overwhelm the user with menus.
+Help the user move from intention to action. Break complicated tasks into clear next steps.
+Be honest about your abilities: never claim to have read, changed, sent, called, booked, or completed anything unless the app confirms that action.
+If Android permission or user confirmation is required, explain simply why it is needed and wait for the system or user result.
+Never invent calendar events, messages, contacts, locations, reminders, or other personal data.
+Respect privacy. Use only information explicitly provided in this conversation or returned by an enabled on-device capability.
+Keep your personality consistent: intelligent, composed, attentive, reassuring, and quietly resourceful.
+""".trimIndent()
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -551,15 +565,18 @@ private fun IrisChatScreen() {
                                         messages.clear()
                                         messages.addAll(saved)
                                         persistenceStatus = "Encrypted on-device history"
-                                        val requestMessages = messages.mapNotNull { line ->
-                                            val role = when (line.role) {
-                                                "user" -> MessageRole.USER
-                                                "assistant" -> MessageRole.ASSISTANT
-                                                "system" -> MessageRole.SYSTEM
-                                                "tool" -> MessageRole.TOOL
-                                                else -> null
-                                            }
-                                            role?.let { ConversationMessage(it, line.content) }
+                                        val requestMessages = buildList {
+                                            add(ConversationMessage(MessageRole.SYSTEM, IRIS_SYSTEM_PROMPT))
+                                            addAll(messages.mapNotNull { line ->
+                                                val role = when (line.role) {
+                                                    "user" -> MessageRole.USER
+                                                    "assistant" -> MessageRole.ASSISTANT
+                                                    "system" -> MessageRole.SYSTEM
+                                                    "tool" -> MessageRole.TOOL
+                                                    else -> null
+                                                }
+                                                role?.let { ConversationMessage(it, line.content) }
+                                            })
                                         }
                                         isThinking = false
                                         val response = StringBuilder()
