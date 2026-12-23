@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.LiteRtLocalInferenceEngine
 import rw.itunda.iris.ai.ConversationMessage
@@ -86,6 +88,8 @@ private fun IrisChatScreen() {
     var persistenceJob by remember { mutableStateOf<Job?>(null) }
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var isGenerating by remember { mutableStateOf(false) }
+    var isListening by remember { mutableStateOf(false) }
+    var isResponding by remember { mutableStateOf(false) }
     var streamingText by remember { mutableStateOf("") }
     var generationError by remember { mutableStateOf<String?>(null) }
     var runtimeReady by remember { mutableStateOf(false) }
@@ -204,6 +208,13 @@ private fun IrisChatScreen() {
     }
 
     LaunchedEffect(reminderScheduler) { refreshReminders() }
+
+    val characterState = when {
+        isGenerating -> IrisCharacterState.WORKING
+        isListening -> IrisCharacterState.LISTENING
+        isResponding -> IrisCharacterState.RESPONDING
+        else -> IrisCharacterState.IDLE
+    }
 
     if (showMemoryManager) SemanticMemoryManager(onDismiss = { showMemoryManager = false })
 
@@ -409,6 +420,10 @@ private fun IrisChatScreen() {
             }
         }
         if (!showModels) {
+            IrisCharacter(
+                state = characterState,
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+            )
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -420,7 +435,7 @@ private fun IrisChatScreen() {
                             containerColor = if (line.role == "user") MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surfaceVariant,
                         ),
-                    ) { Text(line.content, Modifier.padding(14.dp)) }
+                    ) { Text(line.content, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge) }
                 }
                 if (messages.isEmpty()) {
                     item {
@@ -441,7 +456,8 @@ private fun IrisChatScreen() {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = input, onValueChange = { input = it },
-                    modifier = Modifier.weight(1f), placeholder = { Text("Message Iris…") }, maxLines = 4)
+                    modifier = Modifier.weight(1f).onFocusChanged { isListening = it.isFocused },
+                    placeholder = { Text("Talk to Iris…", style = MaterialTheme.typography.bodyLarge) }, maxLines = 4)
                 Button(
                     onClick = {
                         if (isGenerating) {
@@ -493,6 +509,8 @@ private fun IrisChatScreen() {
                                             messages.clear()
                                             messages.addAll(updated)
                                             streamingText = ""
+                                            isResponding = true
+                                            scope.launch { delay(1800); isResponding = false }
                                         } else {
                                             generationError = "The local model returned an empty response. Please try again."
                                         }
