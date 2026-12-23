@@ -17,3 +17,12 @@ val MODELS = listOf(
         343_000_000L,
     ),
 )
+
+private const val SENSE_VOICE =
+    "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main"
+
+/** The speech-to-text model (SenseVoice, English and Korean among others) and its word list. */
+val EARS = listOf(
+    Model("ears-model", "Ears", "", "sense-voice.int8.onnx", "$SENSE_VOICE/model.int8.onnx", 239_000_000L),
+    Model("ears-tokens", "Ears word list", "", "sense-voice-tokens.txt", "$SENSE_VOICE/tokens.txt", 316_000L),
+)

@@ -14,3 +14,8 @@ mkdir src/main/assets/voice
 tar -xjf voice.tar.bz2 -C src/main/assets/voice --strip-components=1
 rm voice.tar.bz2
 ls src/main/assets/voice
+# Finds where speech starts and ends, for listening.
+rm -rf src/main/assets/ears
+mkdir src/main/assets/ears
+curl -fsSL --retry 3 -o src/main/assets/ears/silero_vad.onnx "$RELEASES/asr-models/silero_vad.onnx"
+sha256sum src/main/assets/ears/silero_vad.onnx

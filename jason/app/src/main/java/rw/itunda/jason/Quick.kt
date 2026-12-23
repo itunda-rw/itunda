@@ -28,6 +28,8 @@ sealed interface Quick {
     /** [number] counts from 1; null means the next one. */
     data class ChangeVoice(val number: Int?) : Quick
     data class Pitch(val higher: Boolean) : Quick
+    data class Look(val reading: Boolean, val front: Boolean) : Quick
+    data class Listen(val on: Boolean) : Quick
 }
 
 private val NOT_A_REQUEST = Regex("\\b(cancel|stop|delete|remove|don't|dont|not)\\b|취소|삭제|하지")
@@ -83,7 +85,7 @@ private fun command(text: String): Quick? {
 }
 
 fun quick(text: String): Quick? {
-    val t = text.trim().lowercase().trimEnd('.', '!', '?').replace('’', '\'')
+    val t = text.trim().lowercase().trimEnd('.', '!', '?', '。', '？').replace('’', '\'')
     when (t) {
         "speed", "speed check", "how fast are you" -> return Quick.Speed
         "use the small brain", "use a smaller brain", "be faster" -> return Quick.SmallBrain
@@ -98,11 +100,18 @@ fun quick(text: String): Quick? {
         "next voice", "another voice", "try another voice", "change your voice", "change voice",
         "다른 목소리", "다음 목소리", "목소리 바꿔", "목소리 바꿔줘",
         -> return Quick.ChangeVoice(null)
+        "what do you see", "look", "look at this", "what is this", "what's this", "뭐가 보여", "뭐가 보여요", "이거 뭐야", "이거 봐", "이게 뭐야",
+        -> return Quick.Look(reading = false, front = false)
+        "read this", "read it", "read this for me", "can you read this", "이거 읽어줘", "읽어줘", "이거 읽어 줘",
+        -> return Quick.Look(reading = true, front = false)
+        "look at me", "can you see me", "나 보여", "나 좀 봐" -> return Quick.Look(reading = false, front = true)
+        "stop listening", "don't listen", "그만 들어", "그만 들어줘" -> return Quick.Listen(false)
+        "start listening", "listen to me", "내 말 들어" -> return Quick.Listen(true)
         "cuter", "cuter voice", "be cuter", "higher voice", "더 귀엽게", "더 귀엽게 해줘" -> return Quick.Pitch(true)
         "lower voice", "deeper voice", "less cute", "더 낮게", "더 낮게 해줘" -> return Quick.Pitch(false)
     }
     Regex("(?:use )?(?:voice|목소리) (\\d{1,2})(?:번)?").matchEntire(t)?.let { return Quick.ChangeVoice(it.groupValues[1].toInt()) }
-    command(text.trim().trimEnd('.', '!', '?').replace('’', '\''))?.let { return it }
+    command(text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null
     DAY_KO.matchEntire(t)?.let { return if (it.groupValues[1] == "내일") Quick.Tomorrow else Quick.Today }
     DAY.matchEntire(t)?.let { m ->

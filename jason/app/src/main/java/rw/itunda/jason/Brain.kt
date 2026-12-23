@@ -2,6 +2,11 @@ package rw.itunda.jason
 
 import android.app.ActivityManager
 import android.app.Application
+import java.io.ByteArrayOutputStream
+import android.util.Base64
+import android.graphics.Bitmap
+import android.content.pm.PackageManager
+import android.Manifest
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -34,14 +39,20 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private val llm = LlmEngine(app, tools)
 
     val screen = MutableStateFlow("")
-    var micAvailable = false
+    /** Set when Jason needs the camera; the screen takes the photo and calls [saw]. */
+    val looking = MutableStateFlow<Quick.Look?>(null)
+    private var ears: Ears? = null
+    private var earsJob: Job? = null
+    private var visible = false
+    private var hearing = false
+    private var seen = ""
+    private var photo: String? = null
 
     private var bubble = ""
     private var heard = ""
     private var status = ""
     private var progress = -1
     private var story: JSONObject? = null
-    private var listening = false
     private var talking = false
     private var busy = false
     private var testing = false
@@ -84,6 +95,114 @@ class Brain(app: Application) : AndroidViewModel(app) {
         greetOncePerDay()
     }
 
+    private fun mayHear() = getApplication<Application>().checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+    /** Downloads the ears once, then listens whenever Jason is on screen and allowed to. */
+    fun updateEars() {
+        if (!prefs.getBoolean("introduced", false)) return
+        val wanted = visible && prefs.getBoolean("ears", true) && mayHear()
+        if (!wanted) {
+            ears?.stop()
+            hearing = false
+            publish()
+            return
+        }
+        ears?.let {
+            listen(it)
+            return
+        }
+        if (earsJob?.isActive == true || prefs.getInt("earCrashes", 0) >= 2) return
+        earsJob = viewModelScope.launch {
+            while (EARS.any { withContext(Dispatchers.IO) { store.state(it) } != DownloadState.Ready }) {
+                // One download at a time: the brain first.
+                if (loaded) EARS.forEach { file ->
+                    when (val state = withContext(Dispatchers.IO) { store.state(file) }) {
+                        DownloadState.Missing -> store.start(file, wifiOnly = true)?.let { setStatus(it, -1) }
+                        is DownloadState.Failed -> {
+                            store.cancel(file)
+                            setStatus("My ears didn't download. ${state.reason}", -1)
+                        }
+                        is DownloadState.Running -> if (file == EARS[0]) {
+                            val percent = (state.done * 100 / state.total).toInt().coerceIn(0, 100)
+                            if (state.waiting) setupChoice = "mobileears" to "Use mobile data"
+                            setStatus("Getting my ears ready… $percent%", percent)
+                        }
+                        DownloadState.Ready -> {}
+                    }
+                }
+                delay(1500)
+            }
+            setStatus("", -1)
+            if (prefs.getBoolean("earsLoading", false)) {
+                prefs.edit().putInt("earCrashes", prefs.getInt("earCrashes", 0) + 1).apply()
+            }
+            prefs.edit().putBoolean("earsLoading", true).commit()
+            try {
+                ears = withContext(Dispatchers.IO) { Ears(getApplication(), store.file(EARS[0]), store.file(EARS[1])) }
+                prefs.edit().remove("earCrashes").apply()
+                updateEars()
+            } catch (e: Exception) {
+                setStatus("My ears aren't working on this phone. You can still type.", -1)
+            } finally {
+                prefs.edit().remove("earsLoading").apply()
+            }
+        }
+    }
+
+    private fun listen(ears: Ears) {
+        ears.start(
+            deaf = { voice.speaking || busy || looking.value != null },
+            heard = { text -> viewModelScope.launch { hear(text) } },
+            failed = {
+                viewModelScope.launch {
+                    hearing = false
+                    say("I can't use the microphone right now.")
+                }
+            },
+        )
+        hearing = true
+        publish()
+    }
+
+    fun onScreen(on: Boolean) {
+        visible = on
+        if (!on) voice.stop()
+        updateEars()
+    }
+
+    /** The microphone button, or "stop listening". */
+    fun setListening(on: Boolean) {
+        prefs.edit().putBoolean("ears", on).remove("earCrashes").apply()
+        updateEars()
+    }
+
+    fun toggleListening() {
+        val on = !hearing
+        setListening(on)
+        say(if (!on) "Okay, I'm not listening." else if (ears != null) "I'm listening." else "I'll listen as soon as my ears are ready.")
+    }
+
+    fun saw(picture: Bitmap?, request: Quick.Look) {
+        looking.value = null
+        if (picture == null) return say("I couldn't use the camera.")
+        viewModelScope.launch {
+            try {
+                val found = withContext(Dispatchers.Default) { lookAt(picture) }
+                val words = describe(found, request.reading)
+                seen = words.take(300)
+                lastChat = 0 // so the next chat knows what was just seen
+                val small = Bitmap.createScaledBitmap(picture, 480, maxOf(1, 480 * picture.height / picture.width), true)
+                val jpeg = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+                photo = "data:image/jpeg;base64," + Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
+                bubble = ""
+                showStory("👁️", "I see", words)
+            } catch (e: Exception) {
+                say("I couldn't make sense of that picture.")
+            }
+        }
+    }
+
     private fun greetOncePerDay() {
         val today = LocalDate.now().toString()
         if (!getApplication<Application>().canReadCalendar() || prefs.getString("greeted", "") == today) return
@@ -100,7 +219,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     fun showStory(icon: String, title: String, text: String) {
-        story = JSONObject().put("icon", icon).put("title", title).put("text", text)
+        story = JSONObject().put("icon", icon).put("title", title).put("text", text).put("photo", photo ?: "")
+        photo = null
         publish()
         speak("$title. $text")
     }
@@ -216,6 +336,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         modelId = model.id
         loaded = true
         lastChat = System.currentTimeMillis()
+        updateEars()
     }
 
     private fun label(on: String) = if (on == "gpu") "Graphics chip" else "${on.removePrefix("cpu")} processor cores"
@@ -257,6 +378,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         when (parts[0]) {
             "yes" -> answer(true)
             "no" -> answer(false)
+            "mobileears" -> EARS.forEach { store.start(it, wifiOnly = false) }
             "mobile" -> model?.let { store.start(it, wifiOnly = false) }
             "retry" -> model?.let { store.start(it, wifiOnly = true) }
         }
@@ -278,8 +400,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (busy) return
         heard = text
         story = null
-        listening = false
-        val word = text.trim().lowercase().trimEnd('.', '!')
+        val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
         if (pending.isNotEmpty() && word in YES) return answer(true)
         if (pending.isNotEmpty() && word in NO) return answer(false)
         pending.clear()
@@ -333,6 +454,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 val pitch = (prefs.getFloat("pitch", DEFAULT_PITCH) + if (request.higher) 0.1f else -0.1f).coerceIn(0.85f, 1.55f)
                 prefs.edit().putFloat("pitch", pitch).putBoolean("voice", true).apply()
                 say("How about this? 이 목소리는 어때요?")
+            }
+            is Quick.Look -> {
+                say(if (request.reading) "Let me read it." else "Let me look.")
+                looking.value = request
+            }
+            is Quick.Listen -> {
+                setListening(request.on)
+                say(if (request.on) "I'm listening." else "Okay, I'm not listening.")
             }
             is Quick.Reminders -> {
                 manager.enabled = request.on
@@ -442,17 +571,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    fun listening(on: Boolean) {
-        listening = on
-        if (on) {
-            voice.stop()
-            bubble = "I'm listening."
-        }
-        publish()
-    }
-
-    private fun seconds(millis: Long) = "${(millis.coerceAtLeast(0) + 500) / 1000} seconds"
-
     fun say(text: String, aloud: Boolean = true) {
         bubble = text
         story = null
@@ -480,7 +598,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val events = manager.upcoming().take(if (brief) 3 else 10)
         val tasks = memory.tasks.take(if (brief) 3 else 15)
         val facts = memory.facts.takeLast(if (brief) 3 else 15)
-        return "Upcoming events:\n" + events.joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }.ifEmpty { "none" } +
+        return (if (seen.isEmpty()) "" else "Your camera just showed: $seen\n") + "Upcoming events:\n" + events.joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }.ifEmpty { "none" } +
             "\nOpen to-dos:\n" + tasks.joinToString("\n").ifEmpty { "none" } +
             "\nAbout the user:\n" + facts.joinToString("\n").ifEmpty { "nothing yet" }
     }
@@ -492,19 +610,21 @@ class Brain(app: Application) : AndroidViewModel(app) {
             add("yes", "Yes")
             add("no", "No")
         } else setupChoice?.let { add(it.first, it.second) }
+            ?: if (prefs.getBoolean("introduced", false) && !mayHear() && prefs.getBoolean("ears", true)) add("hear", "Let Jason hear you") else Unit
         val (mode, expr) = when {
-            busy || listening -> "Stand" to if (busy) "Thinking" else "Smile"
+            busy -> "Stand" to "Thinking"
             pending.isNotEmpty() -> "Wave" to "Smile"
             else -> "Stand" to "Auto"
         }
         screen.value = JSONObject()
             .put("mode", mode).put("expr", expr).put("talk", talking)
-            .put("bubble", bubble).put("heard", heard).put("status", status).put("progress", progress)
-            .put("busy", busy || testing).put("choices", choices).put("mic", micAvailable).put("story", story ?: JSONObject.NULL)
+            .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing && !busy) "👂 Listening" else "" }).put("progress", progress)
+            .put("busy", busy || testing).put("choices", choices).put("mic", mayHear()).put("listening", hearing).put("story", story ?: JSONObject.NULL)
             .toString()
     }
 
     override fun onCleared() {
+        ears?.release()
         voice.shutdown()
         if (!busy) llm.close()
     }
@@ -513,7 +633,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         const val VOICES = 10
         const val SMALL = "qwen3-06b-q4"
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-        val YES = setOf("yes", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
+        val YES = setOf("yes", "yes please", "네 좋아요", "네네", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
         val NO = setOf("no", "nope", "cancel", "don't", "아니", "아니요", "취소")
     }
 }

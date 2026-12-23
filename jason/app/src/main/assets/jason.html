@@ -19,13 +19,14 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #story .ic{font-size:96px;line-height:1.1}
 #story h1{margin:0;font-size:34px;line-height:1.15;text-align:center;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}
 #story .paper{max-height:48%;overflow:auto;white-space:pre-wrap;background:#fffdf0;padding:16px;transform:rotate(-1deg);box-shadow:8px 9px 0 #1b143055;font-size:18px}
-#story small{opacity:.7}
+#story small{opacity:.7}#story img{max-width:80%;max-height:34%;border:4px solid var(--ink);border-radius:12px}#mic.on{background:var(--c)!important}#mic{position:fixed;right:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}.talking #mic{display:none}
 </style>
 <canvas id="c"></canvas><div id="app"></div><div class="row" id="f"></div><div class="row" id="b"></div>
 <div id="bub" aria-live="polite"></div>
-<div id="story" role="dialog"><div class="ic"></div><h1></h1><div class="paper"></div><small>Tap to close</small></div>
+<div id="story" role="dialog"><div class="ic"></div><h1></h1><img alt="What Jason saw" hidden><div class="paper"></div><small>Tap to close</small></div>
+<button type="button" id="mic" aria-label="Listening on or off" hidden>🎤</button>
 <div id="dock"><div id="heard"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div>
-<form id="ask"><button type="button" id="mic" aria-label="Speak">🎤</button><input id="q" placeholder="Tell Jason" aria-label="Tell Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
+<form id="ask"><input id="q" placeholder="Tell Jason" aria-label="Tell Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
 <script>
 // nobody walks the same way for long: he drifts between manners of walking, and no two steps match exactly
 // T = seconds per stride, travel = foot travel, arm/elbow = swing and bend, lift = foot clearance, lean/head = forward tilt
@@ -352,10 +353,10 @@ function render(s){
   mode=s.mode;expr=s.expr;talk=s.talk;window.thinking=s.busy;
   $('bub').textContent=s.bubble;$('heard').textContent=s.heard;$('status').textContent=s.status;
   $('bar').hidden=s.progress<0;$('bar').firstChild.style.width=s.progress+'%';
-  $('mic').hidden=!s.mic;
+  $('mic').hidden=!s.mic;$('mic').classList.toggle('on',s.listening);
   $('choices').replaceChildren(...s.choices.map(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
   const t=s.story;$('story').style.display=t?'flex':'none';
-  if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text}
+  if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text;const p=$('story').querySelector('img');p.hidden=!t.photo;if(t.photo)p.src=t.photo;$('story').querySelector('.ic').hidden=!!t.photo}
 }
 document.addEventListener('click',e=>{
   if(e.target.closest('button,input,#bub,.paper'))return;
@@ -363,6 +364,6 @@ document.addEventListener('click',e=>{
   Android.tap();document.body.classList.add('talking');$('q').focus();
 });
 $('ask').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(!t)return;$('q').value='';$('q').blur();document.body.classList.remove('talking');Android.say(t)};
-$('mic').onclick=()=>{$('q').blur();Android.mic()};
+$('mic').onclick=e=>{e.stopPropagation();Android.mic()};
 Android.ready();
 </script>

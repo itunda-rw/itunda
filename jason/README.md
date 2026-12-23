@@ -9,6 +9,8 @@ Separate from the itunda apps: its own Gradle build, nothing shared.
 - Speaks English and Korean with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
   (OpenRAIL-M model licence) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
   Say "next voice", "voice 3", "cuter" or "lower voice" to change how Jason sounds
+- Listens while on screen (SenseVoice speech-to-text, Silero speech detection, English and Korean)
+- "What do you see" / "read this" takes one photo, labelled and read on the phone with ML Kit
 - Offline chat via [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)
 - Calendar reading; calendar events, alarms and timers that wait for a yes
 - Manager mode: morning briefing, get-ready reminders, evening wrap-up, clash warnings,

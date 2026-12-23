@@ -5,7 +5,9 @@ import android.speech.tts.TextToSpeech
 import com.k2fsa.sherpa.onnx.OfflineTts
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Jason speaking, in English or Korean, with the bundled voice. A phone where that voice fails
@@ -17,6 +19,21 @@ class Voice(private val context: Context) {
     private val speaker = Executors.newSingleThreadExecutor()
     private val player = Player()
     private var neural: OfflineTts? = null
+    private val queued = AtomicInteger()
+
+    /** True while there is anything still being made or played. */
+    val speaking: Boolean get() = queued.get() > 0 || (systemReady && system.isSpeaking)
+
+    private fun ExecutorService.counted(work: () -> Unit) {
+        queued.incrementAndGet()
+        execute {
+            try {
+                work()
+            } finally {
+                queued.decrementAndGet()
+            }
+        }
+    }
     private val prefs = context.getSharedPreferences("voice2", Context.MODE_PRIVATE)
     @Volatile private var broken = false
 
@@ -52,21 +69,21 @@ class Voice(private val context: Context) {
         if (!after) stop()
         if (broken) return speakSystem(text, after)
         val mine = player.current()
-        worker.execute {
+        worker.counted {
             for (sentence in sentences(text)) {
                 if (mine != player.current()) break
                 try {
                     val started = System.currentTimeMillis()
                     val audio = guarded { load()?.speakable(sentence, settings.getInt("voiceNumber", DEFAULT_VOICE)) }
-                        ?: return@execute speakSystem(text, after)
+                        ?: return@counted speakSystem(text, after)
                     lastTiming = "Voice: ${(System.currentTimeMillis() - started) / 100 / 10.0} s to make " +
                         "${audio.samples.size * 10 / audio.sampleRate / 10.0} s of speech."
                     prefs.edit().putInt("crashes", 0).apply()
                     val pitch = settings.getFloat("pitch", DEFAULT_PITCH)
-                    speaker.execute { player.play(audio.samples, audio.sampleRate, mine, pitch) }
+                    speaker.counted { player.play(audio.samples, audio.sampleRate, mine, pitch) }
                 } catch (e: Exception) {
                     broken = true
-                    return@execute speakSystem(text, after)
+                    return@counted speakSystem(text, after)
                 }
             }
         }
