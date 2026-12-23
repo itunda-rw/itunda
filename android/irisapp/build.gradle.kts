@@ -25,6 +25,20 @@ android {
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
+// Keep Kotlin 2.1 app compilation on its matching stdlib. LiteRT-LM is runtime-only
+// and currently brings Kotlin 2.4 at runtime; that newer stdlib must not leak into
+// the app compile classpath where the repository-wide Kotlin 2.1.20 compiler cannot
+// read its metadata. Runtime resolution remains free to use the newer dependency.
+configurations.configureEach {
+    if (name.endsWith("CompileClasspath")) {
+        resolutionStrategy.force(
+            "org.jetbrains.kotlin:kotlin-stdlib:2.1.20",
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.20",
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.1.20",
+        )
+    }
+}
+
 dependencies {
     // Java-only facade keeps the app's Kotlin 2.1 compiler isolated from LiteRT-LM metadata.
     implementation(files("libs/iris-runtime-bridge.aar"))
