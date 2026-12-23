@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SensesTest {
     @get:Rule
-    val permissions: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
+    val permissions: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -53,6 +53,15 @@ class SensesTest {
         assertTrue(korean, "회의" in korean)
         ears.release()
         voice.release()
+    }
+
+    @Test fun keepsListeningNotificationUp() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { ListenService.start(it) }
+            for (i in 1..50) if (!ListenService.running) Thread.sleep(100)
+            assertTrue("listening service did not start", ListenService.running)
+            ListenService.stop(context)
+        }
     }
 
     @Test fun eyesReadASign() {

@@ -3,10 +3,10 @@ package rw.itunda.jason
 import android.app.ActivityManager
 import android.app.Application
 import java.io.ByteArrayOutputStream
+import android.media.AudioManager
+import android.os.SystemClock
 import android.util.Base64
 import android.graphics.Bitmap
-import android.content.pm.PackageManager
-import android.Manifest
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -41,11 +41,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
     val screen = MutableStateFlow("")
     /** Set when Jason needs the camera; the screen takes the photo and calls [saw]. */
     val looking = MutableStateFlow<Quick.Look?>(null)
-    private var ears: Ears? = null
-    private var earsJob: Job? = null
-    private var visible = false
-    private var hearing = false
     private var seen = ""
+    private val attention = Attention()
+    /** The question Jason raised himself, so that the answer teaches him when to speak up. */
+    private var steppedIn: Action? = null
     private var photo: String? = null
 
     private var bubble = ""
@@ -95,97 +94,64 @@ class Brain(app: Application) : AndroidViewModel(app) {
         greetOncePerDay()
     }
 
-    private fun mayHear() = getApplication<Application>().checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED
-
-    /** Downloads the ears once, then listens whenever Jason is on screen and allowed to. */
-    fun updateEars() {
-        if (!prefs.getBoolean("introduced", false)) return
-        val wanted = visible && prefs.getBoolean("ears", true) && mayHear()
-        if (!wanted) {
-            ears?.stop()
-            hearing = false
-            publish()
-            return
-        }
-        ears?.let {
-            listen(it)
-            return
-        }
-        if (earsJob?.isActive == true || prefs.getInt("earCrashes", 0) >= 2) return
-        earsJob = viewModelScope.launch {
-            while (EARS.any { withContext(Dispatchers.IO) { store.state(it) } != DownloadState.Ready }) {
-                // One download at a time: the brain first.
-                if (loaded) EARS.forEach { file ->
-                    when (val state = withContext(Dispatchers.IO) { store.state(file) }) {
-                        DownloadState.Missing -> store.start(file, wifiOnly = true)?.let {
-                            setStatus(it, -1)
-                            return@launch
-                        }
-                        is DownloadState.Failed -> {
-                            store.cancel(file)
-                            setStatus("My ears didn't download. ${state.reason}", -1)
-                            return@launch // tried again the next time Jason is opened
-                        }
-                        is DownloadState.Running -> if (file == EARS[0]) {
-                            val percent = (state.done * 100 / state.total).toInt().coerceIn(0, 100)
-                            if (state.waiting) setupChoice = "mobileears" to "Use mobile data"
-                            else if (setupChoice?.first == "mobileears") setupChoice = null
-                            setStatus("Getting my ears ready… $percent%", percent)
-                        }
-                        DownloadState.Ready -> {}
-                    }
+    private val hearing = Hearing(
+        app, viewModelScope, store, prefs,
+        object : Hearing.Screen {
+            override val brainReady get() = loaded
+            override val deaf: Boolean
+                get() {
+                    // The follow-up window counts from when Jason stops talking.
+                    if (voice.speaking) attention.engaged(SystemClock.elapsedRealtime())
+                    return voice.speaking || busy || looking.value != null
                 }
-                delay(1500)
+            override fun heard(text: String) = overheard(text)
+            override fun status(text: String, percent: Int) = setStatus(text, percent)
+            override fun offerMobileData(offer: Boolean) {
+                if (offer) setupChoice = "mobileears" to "Use mobile data"
+                else if (setupChoice?.first == "mobileears") setupChoice = null
             }
-            setStatus("", -1)
-            if (prefs.getBoolean("earsLoading", false)) {
-                prefs.edit().putInt("earCrashes", prefs.getInt("earCrashes", 0) + 1).apply()
-            }
-            prefs.edit().putBoolean("earsLoading", true).commit()
-            try {
-                ears = withContext(Dispatchers.IO) { Ears(getApplication(), store.file(EARS[0]), store.file(EARS[1])) }
-                prefs.edit().remove("earCrashes").apply()
-                updateEars()
-            } catch (e: Exception) {
-                setStatus("My ears aren't working on this phone. You can still type.", -1)
-            } finally {
-                prefs.edit().remove("earsLoading").apply()
-            }
-        }
-    }
+            override fun changed() = publish()
+            override fun microphoneFailed() = say("I can't use the microphone right now.")
+        },
+    )
 
-    private fun listen(ears: Ears) {
-        ears.start(
-            deaf = { voice.speaking || busy || looking.value != null },
-            heard = { text -> viewModelScope.launch { hear(text) } },
-            failed = {
-                viewModelScope.launch {
-                    hearing = false
-                    say("I can't use the microphone right now.")
-                }
-            },
-        )
-        hearing = true
-        publish()
-    }
+    fun updateEars() = hearing.update()
 
     fun onScreen(on: Boolean) {
-        visible = on
         if (!on) voice.stop()
-        updateEars()
+        hearing.onScreen(on)
     }
 
-    /** The microphone button, or "stop listening". */
-    fun setListening(on: Boolean) {
-        prefs.edit().putBoolean("ears", on).remove("earCrashes").apply()
-        updateEars()
-    }
+    fun setListening(on: Boolean) = hearing.set(on)
 
     fun toggleListening() {
-        val on = !hearing
+        val on = !hearing.listening
         setListening(on)
-        say(if (!on) "Okay, I'm not listening." else if (ears != null) "I'm listening." else "I'll listen as soon as my ears are ready.")
+        say(if (!on) "Okay, I'm not listening." else if (hearing.ready) "I'm listening." else "I'll listen as soon as my ears are ready.")
+    }
+
+    /** Words from the microphone, which may not have been meant for Jason at all. */
+    private fun overheard(text: String) {
+        if (busy) return
+        when (val verdict = attention.judge(text, hearing.visible, SystemClock.elapsedRealtime(), LocalDateTime.now())) {
+            is Attention.Verdict.Answer -> hear(verdict.words)
+            is Attention.Verdict.StepIn -> stepIn(verdict.plan)
+            Attention.Verdict.StayQuiet -> {}
+        }
+    }
+
+    /** Offers to save a plan. He keeps his voice down on a silent phone, or after being turned down. */
+    private fun stepIn(plan: SpokenPlan) {
+        if (manager.upcoming().any { it.start == plan.start }) return
+        val action = Action.Event(plan.title, plan.start, 60)
+        pending.clear()
+        pending += action
+        steppedIn = action
+        val words = "I heard a plan. ${action.question}"
+        val ringing = getApplication<Application>().getSystemService(AudioManager::class.java).ringerMode ==
+            AudioManager.RINGER_MODE_NORMAL
+        say(words, aloud = ringing && prefs.getInt("turnedDown", 0) < 3)
+        if (!hearing.visible) ListenService.tell(getApplication(), words)
     }
 
     fun saw(picture: Bitmap?, request: Quick.Look) {
@@ -392,7 +358,18 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private fun answer(yes: Boolean) {
-        val action = pending.removeFirstOrNull() ?: return
+        val action = pending.firstOrNull() ?: return
+        // Android will not let an app open the clock from the background.
+        if (yes && !hearing.visible && (action is Action.Timer || action is Action.Alarm)) {
+            say("Open me and tap Yes, and I'll set it.")
+            ListenService.tell(getApplication(), action.question)
+            return
+        }
+        pending.removeFirst()
+        if (action === steppedIn) {
+            prefs.edit().putInt("turnedDown", if (yes) 0 else prefs.getInt("turnedDown", 0) + 1).apply()
+            steppedIn = null
+        }
         if (yes) {
             val result = tools.perform(action)
             viewModelScope.launch(Dispatchers.IO) { manager.run() }
@@ -460,7 +437,16 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 prefs.edit().putFloat("pitch", pitch).putBoolean("voice", true).apply()
                 say("How about this? 이 목소리는 어때요?")
             }
-            is Quick.Look -> {
+            Quick.Learned -> say(
+                memory.facts.takeLast(8).joinToString("\n").ifEmpty { "Nothing yet. Tell me what you like, and I'll remember." },
+            )
+            Quick.ForgetLast -> say(
+                memory.facts.lastOrNull()?.let {
+                    memory.forget(it)
+                    "Okay, I forgot: $it"
+                } ?: "There's nothing to forget.",
+            )
+            is Quick.Look -> if (!hearing.visible) say("Open me first, so I can look.") else {
                 say(if (request.reading) "Let me read it." else "Let me look.")
                 looking.value = request
             }
@@ -472,8 +458,22 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 manager.enabled = request.on
                 say(if (request.on) "Reminders are on." else "Reminders are off.")
             }
-            null -> if (loaded) ask(text)
-            else say("I'm still getting ready. For now I can do timers, alarms, today and tomorrow.")
+            null -> understand(text)
+        }
+    }
+
+    /** Plans and facts are picked up by plain code; everything else is a chat. */
+    private fun understand(text: String) {
+        val plan = planIn(text, LocalDateTime.now())
+        val fact = if (plan == null) factIn(text) else null
+        when {
+            plan != null -> offer(Action.Event(plan.title, plan.start, 60))
+            fact != null -> {
+                memory.remember(fact)
+                changed(if (fact.any { it in '가'..'힣' }) "알겠어요. 기억할게요." else "Got it. I'll remember that.")
+            }
+            loaded -> ask(text)
+            else -> say("I'm still getting ready. For now I can do timers, alarms, today and tomorrow.")
         }
     }
 
@@ -582,6 +582,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         bubble = text
         story = null
         talking = true
+        if (pending.isNotEmpty()) attention.engaged(SystemClock.elapsedRealtime())
         publish()
         if (aloud) speak(text)
         viewModelScope.launch {
@@ -617,7 +618,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             add("yes", "Yes")
             add("no", "No")
         } else setupChoice?.let { add(it.first, it.second) }
-            ?: if (prefs.getBoolean("introduced", false) && !mayHear() && prefs.getBoolean("ears", true)) add("hear", "Let Jason hear you") else Unit
+            ?: if (prefs.getBoolean("introduced", false) && !hearing.mayHear() && prefs.getBoolean("ears", true)) add("hear", "Let Jason hear you") else Unit
         val (mode, expr) = when {
             busy -> "Stand" to "Thinking"
             pending.isNotEmpty() -> "Wave" to "Smile"
@@ -625,13 +626,13 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
         screen.value = JSONObject()
             .put("mode", mode).put("expr", expr).put("talk", talking)
-            .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing && !busy) "👂 Listening" else "" }).put("progress", progress)
-            .put("busy", busy || testing).put("choices", choices).put("mic", mayHear()).put("listening", hearing).put("story", story ?: JSONObject.NULL)
+            .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing.listening && !busy) "👂 Listening" else "" }).put("progress", progress)
+            .put("busy", busy || testing).put("choices", choices).put("mic", hearing.mayHear()).put("listening", hearing.listening).put("story", story ?: JSONObject.NULL)
             .toString()
     }
 
     override fun onCleared() {
-        ears?.release()
+        hearing.release()
         voice.shutdown()
         if (!busy) llm.close()
     }

@@ -30,6 +30,8 @@ sealed interface Quick {
     data class Pitch(val higher: Boolean) : Quick
     data class Look(val reading: Boolean, val front: Boolean) : Quick
     data class Listen(val on: Boolean) : Quick
+    data object Learned : Quick
+    data object ForgetLast : Quick
 }
 
 private val NOT_A_REQUEST = Regex("\\b(cancel|stop|delete|remove|don't|dont|not)\\b|취소|삭제|하지")
@@ -105,6 +107,8 @@ fun quick(text: String): Quick? {
         "read this", "read it", "read this for me", "can you read this", "이거 읽어줘", "읽어줘", "이거 읽어 줘",
         -> return Quick.Look(reading = true, front = false)
         "look at me", "can you see me", "나 보여", "나 좀 봐" -> return Quick.Look(reading = false, front = true)
+        "what do you know about me", "what have you learned", "what did you learn", "나에 대해 뭐 알아", "뭘 배웠어", "뭐 배웠어" -> return Quick.Learned
+        "forget that", "forget it", "그거 잊어", "잊어버려", "잊어줘" -> return Quick.ForgetLast
         "stop listening", "don't listen", "그만 들어", "그만 들어줘" -> return Quick.Listen(false)
         "start listening", "listen to me", "내 말 들어" -> return Quick.Listen(true)
         "cuter", "cuter voice", "be cuter", "higher voice", "더 귀엽게", "더 귀엽게 해줘" -> return Quick.Pitch(true)

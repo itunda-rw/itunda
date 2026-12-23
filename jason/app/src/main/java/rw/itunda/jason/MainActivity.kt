@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets
-import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -97,9 +96,6 @@ class MainActivity : ComponentActivity() {
     private fun draw(state: String) {
         if (state.isEmpty()) return
         web.evaluateJavascript("window.render && render($state)", null)
-        // The screen stays on while Jason is listening, as it would in a conversation.
-        if ("\"listening\":true" in state) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun permissions(): Array<String> {
