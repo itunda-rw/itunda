@@ -11,9 +11,9 @@ val MODELS = listOf(
         2_590_000_000L,
     ),
     Model(
-        "qwen3-06b", "Qwen3 0.6B", "Small and quick to try. 614 MB, noticeably less capable.",
-        "Qwen3-0.6B.litertlm",
-        "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm",
-        614_000_000L,
+        "qwen3-06b-q4", "Qwen3 0.6B", "Small and light. 343 MB, noticeably less capable.",
+        "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+        "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+        343_000_000L,
     ),
 )

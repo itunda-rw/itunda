@@ -21,6 +21,10 @@ android {
     System.getenv("JASON_KEYSTORE")?.let { path ->
         signingConfigs.getByName("debug") { storeFile = file(path) }
     }
+    buildTypes {
+        // What goes on the phone: not debuggable, same signature.
+        release { signingConfig = signingConfigs.getByName("debug") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

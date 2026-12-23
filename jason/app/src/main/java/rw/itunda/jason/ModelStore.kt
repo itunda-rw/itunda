@@ -20,6 +20,11 @@ class ModelStore(private val context: Context) {
     private val dir: File get() = File(context.getExternalFilesDir(null), "models").apply { mkdirs() }
 
     fun file(m: Model) = File(dir, m.file)
+
+    /** Removes the heavier small model that earlier versions downloaded. */
+    fun deleteRetired() {
+        File(dir, "Qwen3-0.6B.litertlm").delete()
+    }
     private fun part(m: Model) = File(dir, m.file + ".part")
 
     fun start(m: Model, wifiOnly: Boolean): String? {

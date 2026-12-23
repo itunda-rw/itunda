@@ -3,6 +3,8 @@ package rw.itunda.jason
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.os.Build
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,6 +45,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var listening = false
     private var talking = false
     private var busy = false
+    private var testing = false
     private var loaded = false
     private var usingGpu = false
     private var modelName = ""
@@ -163,59 +166,85 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Loads the model the fastest way for this phone. The first time, it tries both and compares. */
+    /** Loads the model the fastest way for this phone. The first time, it tries several and compares. */
     private suspend fun wake(model: Model) {
         val path = store.file(model).path
-        val notes = withContext(Dispatchers.IO) { notes(model.id == SMALL) }
         val small = model.id == SMALL
-        val gpuAllowed = prefs.getInt("gpuStrikes", 0) < 2
-        var choice = prefs.getString("fast-${model.id}", null)
+        val notes = withContext(Dispatchers.IO) { notes(small) }
         var loadedOn: String? = null
+        // "on" is "gpu", or "cpu" followed by the number of cores to use.
         suspend fun load(on: String) {
-            val mark = if (on == "gpu") "gpuTrying" else "loading"
-            if (on == "gpu") prefs.edit().putBoolean(mark, true).commit() else prefs.edit().putString(mark, model.id).commit()
+            val gpu = on == "gpu"
+            if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit() else prefs.edit().putString("loading", model.id).commit()
             try {
-                withContext(Dispatchers.IO) { llm.load(path, on == "gpu", notes, small) }
+                withContext(Dispatchers.IO) { llm.load(path, gpu, notes, small, on.removePrefix("cpu").toIntOrNull()) }
                 loadedOn = on
             } finally {
-                prefs.edit().remove(mark).apply()
+                prefs.edit().remove(if (gpu) "gpuTrying" else "loading").apply()
             }
         }
-        if (choice == null && gpuAllowed) {
-            setStatus("Finding the fastest way to run. Only this once…", -1)
-            val gpuSpeed = try {
-                load("gpu")
-                prefs.edit().putBoolean("gpuTrying", true).commit()
-                withContext(Dispatchers.IO) { llm.measure() }
-            } catch (e: Exception) {
-                prefs.edit().putInt("gpuStrikes", 2).apply()
-                0.0
-            } finally {
-                prefs.edit().remove("gpuTrying").apply()
+        val gpuAllowed = prefs.getInt("gpuStrikes", 0) < 2
+        var choice = prefs.getString("best-${model.id}", null)
+        if (choice == null) {
+            val options = listOf("cpu2", "cpu4") + if (gpuAllowed) listOf("gpu") else emptyList()
+            val speeds = mutableMapOf<String, Double>()
+            testing = true
+            options.forEachIndexed { i, on ->
+                setStatus("Finding the fastest way to run (${i + 1} of ${options.size}). Only this once…", -1)
+                try {
+                    load(on)
+                    if (on == "gpu") prefs.edit().putBoolean("gpuTrying", true).commit()
+                    speeds[on] = withContext(Dispatchers.IO) { llm.measure() }
+                } catch (e: Exception) {
+                    if (on == "gpu") prefs.edit().putInt("gpuStrikes", 2).apply()
+                } finally {
+                    if (on == "gpu") prefs.edit().remove("gpuTrying").apply()
+                }
             }
-            load("cpu")
-            val cpuSpeed = withContext(Dispatchers.IO) { llm.measure() }
-            choice = if (gpuSpeed > cpuSpeed) "gpu" else "cpu"
-            prefs.edit().putString("fast-${model.id}", choice)
-                .putString("test-${model.id}", "In my test the graphics chip wrote ${gpuSpeed.toInt()} letters a second and the processor ${cpuSpeed.toInt()}.")
-                .apply()
+            testing = false
+            choice = speeds.maxByOrNull { it.value }?.key ?: "cpu4"
+            val report = speeds.entries.joinToString("\n") { "${label(it.key)}: ${"%.1f".format(Locale.US, it.value)} letters a second" }
+            prefs.edit().putString("best-${model.id}", choice).putString("test-${model.id}", report).apply()
         }
-        if (!gpuAllowed || choice == null) choice = "cpu"
+        if (choice == "gpu" && prefs.getInt("gpuStrikes", 0) >= 2) choice = "cpu4"
         if (loadedOn != choice) {
             try {
                 load(choice)
             } catch (e: Exception) {
                 if (choice != "gpu") throw e
                 prefs.edit().putInt("gpuStrikes", 2).apply()
-                load("cpu")
+                load("cpu4")
             }
         }
         prefs.edit().remove("fails-${model.id}").apply()
+        store.deleteRetired()
         usingGpu = loadedOn == "gpu"
         modelName = model.title
         modelId = model.id
         loaded = true
         lastChat = System.currentTimeMillis()
+    }
+
+    private fun label(on: String) = if (on == "gpu") "Graphics chip" else "${on.removePrefix("cpu")} processor cores"
+
+    /** Everything needed to work out why it is slow, on one card to screenshot. */
+    private fun speedReport() {
+        val app = getApplication<Application>()
+        val memoryInfo = ActivityManager.MemoryInfo()
+        app.getSystemService(ActivityManager::class.java).getMemoryInfo(memoryInfo)
+        fun gb(bytes: Long) = "%.1f".format(Locale.US, bytes / 1e9)
+        val saving = app.getSystemService(PowerManager::class.java).isPowerSaveMode
+        val text = listOf(
+            "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
+            "Memory: ${gb(memoryInfo.availMem)} GB free of ${gb(memoryInfo.totalMem)} GB",
+            "Battery saver: ${if (saving) "ON (this slows me down)" else "off"}",
+            if (loaded) "Now: $modelName, ${if (usingGpu) "graphics chip" else "processor"}" else "Still getting ready.",
+            lastSpeed,
+            prefs.getString("test-$modelId", "").orEmpty(),
+        ).joinToString("\n")
+        story = JSONObject().put("icon", "⏱️").put("title", "Speed check").put("text", text)
+        bubble = ""
+        publish()
     }
 
     /** Starts over with another model or processor. */
@@ -265,11 +294,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             is Quick.Alarm -> offer(Action.Alarm(request.hour, request.minute, ""))
             Quick.Today -> showBrief(tomorrow = false)
             Quick.Tomorrow -> showBrief(tomorrow = true)
-            Quick.Speed -> say(
-                if (!loaded) "I'm still getting ready."
-                else "I'm using $modelName on the ${if (usingGpu) "graphics chip" else "main processor"}. $lastSpeed " +
-                    prefs.getString("test-$modelId", ""),
-            )
+            Quick.Speed -> speedReport()
             Quick.SmallBrain, Quick.BigBrain -> {
                 prefs.edit().putBoolean("small", request == Quick.SmallBrain).apply()
                 say("Okay, give me a moment to switch.")
@@ -478,7 +503,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         screen.value = JSONObject()
             .put("mode", mode).put("expr", expr).put("talk", talking)
             .put("bubble", bubble).put("heard", heard).put("status", status).put("progress", progress)
-            .put("busy", busy).put("choices", choices).put("mic", micAvailable).put("story", story ?: JSONObject.NULL)
+            .put("busy", busy || testing).put("choices", choices).put("mic", micAvailable).put("story", story ?: JSONObject.NULL)
             .toString()
     }
 
@@ -488,7 +513,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        const val SMALL = "qwen3-06b"
+        const val SMALL = "qwen3-06b-q4"
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val YES = setOf("yes", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
         val NO = setOf("no", "nope", "cancel", "don't", "아니", "아니요", "취소")

@@ -23,14 +23,15 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     private var small = false
 
     @Synchronized
-    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false) {
+    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null) {
         this.small = small
         close()
         val next = Engine(
             EngineConfig(
                 modelPath = modelPath,
-                backend = if (gpu) Backend.GPU() else Backend.CPU(),
-                maxNumTokens = 4096,
+                backend = if (gpu) Backend.GPU() else Backend.CPU(threads),
+                // A shorter memory for the small model, which also saves the phone's memory.
+                maxNumTokens = if (small) 1024 else 4096,
                 cacheDir = context.cacheDir.path,
             ),
         )
@@ -71,7 +72,7 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     /** Characters written per second on a fixed test, to compare the graphics chip and processor. */
     suspend fun measure(): Double {
         val test = engine!!.createConversation(
-            ConversationConfig(maxOutputToken = 40, thinkingConfig = ThinkingConfig(enableThinking = false)),
+            ConversationConfig(maxOutputToken = 16, thinkingConfig = ThinkingConfig(enableThinking = false)),
         )
         return test.use {
             val started = System.nanoTime()

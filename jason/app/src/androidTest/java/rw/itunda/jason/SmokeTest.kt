@@ -22,11 +22,11 @@ class SmokeTest {
     }
 
     @Test fun smallModelAnswers() {
-        val model = MODELS.first { it.id == "qwen3-06b" }
+        val model = MODELS.first { it.id == "qwen3-06b-q4" }
         val file = File(context.cacheDir, model.file)
         URL(model.url).openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
         LlmEngine(context, DeviceTools(context) {}).use { llm ->
-            llm.load(file.path, gpu = false, small = true)
+            llm.load(file.path, gpu = false, small = true, threads = 4)
             Log.i("JasonSmoke", "test speed: ${runBlocking { llm.measure() }} letters a second")
             val started = System.currentTimeMillis()
             val hello = runBlocking { llm.send("Say hello in five words.").toList() }.joinToString("")
