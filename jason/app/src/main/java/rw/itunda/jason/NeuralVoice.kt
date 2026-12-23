@@ -13,7 +13,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 
 /** Which of the preset voices Jason starts with, and how much higher than recorded he talks. */
 const val DEFAULT_VOICE = 5
-const val DEFAULT_PITCH = 1.15f
+const val DEFAULT_PITCH = 1.2f
 
 /** Loads the bundled Supertonic voices straight from the APK. Nothing is sent anywhere. */
 fun loadVoice(context: Context): OfflineTts = OfflineTts(
