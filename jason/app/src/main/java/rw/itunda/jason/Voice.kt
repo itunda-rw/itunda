@@ -13,6 +13,8 @@ import java.util.concurrent.Executors
  */
 class Voice(private val context: Context) {
     private val worker = Executors.newSingleThreadExecutor()
+    // Playing has its own thread, so the next sentence is made while this one is being heard.
+    private val speaker = Executors.newSingleThreadExecutor()
     private val player = Player()
     private var neural: OfflineTts? = null
     private val prefs = context.getSharedPreferences("voice2", Context.MODE_PRIVATE)
@@ -60,7 +62,8 @@ class Voice(private val context: Context) {
                     lastTiming = "Voice: ${(System.currentTimeMillis() - started) / 100 / 10.0} s to make " +
                         "${audio.samples.size * 10 / audio.sampleRate / 10.0} s of speech."
                     prefs.edit().putInt("crashes", 0).apply()
-                    player.play(audio.samples, audio.sampleRate, mine, settings.getFloat("pitch", DEFAULT_PITCH))
+                    val pitch = settings.getFloat("pitch", DEFAULT_PITCH)
+                    speaker.execute { player.play(audio.samples, audio.sampleRate, mine, pitch) }
                 } catch (e: Exception) {
                     broken = true
                     return@execute speakSystem(text, after)
@@ -109,6 +112,7 @@ class Voice(private val context: Context) {
         stop()
         worker.execute { neural?.release() }
         worker.shutdown()
+        speaker.shutdown()
         system.shutdown()
     }
 }
