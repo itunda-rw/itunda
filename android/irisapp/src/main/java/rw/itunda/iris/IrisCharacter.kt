@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,14 +27,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
-internal enum class IrisCharacterState(val message: String) {
-    IDLE("I'm here. Tell me what you need."),
-    LISTENING("I'm listening."),
-    THINKING("Let me think about that."),
-    WORKING("I'm working on it."),
-    RESPONDING("Here's what I found.")
+internal enum class IrisCharacterState(
+    val message: String,
+    val visualCue: String,
+) {
+    IDLE("I'm here. Tell me what you need.", "?"),
+    LISTENING("I'm listening.", "…"),
+    THINKING("Let me think about that.", "⋯"),
+    WORKING("I'm working on it.", "↗"),
+    RESPONDING("Here's what I found.", "✦")
 }
 
 /**
@@ -86,6 +91,18 @@ internal fun IrisCharacter(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = RoundedCornerShape(18.dp),
+            tonalElevation = 2.dp,
+        ) {
+            Text(
+                state.visualCue,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
