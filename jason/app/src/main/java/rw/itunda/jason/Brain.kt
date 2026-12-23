@@ -59,6 +59,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var usingGpu = false
     private var modelName = ""
     private var modelId = ""
+    private var light = true
+    private var roomy = false
     private var lastSpeed = "I haven't answered anything yet."
     private var lastChat = 0L
     private val pending = mutableListOf<Action>()
@@ -202,7 +204,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val memoryInfo = ActivityManager.MemoryInfo()
         getApplication<Application>().getSystemService(ActivityManager::class.java).getMemoryInfo(memoryInfo)
         val small = MODELS.first { it.id == SMALL }
-        val big = memoryInfo.totalMem > 7_000_000_000L && !prefs.getBoolean("small", false)
+        // Phones with less memory start small, but may try the big brain if asked to.
+        roomy = memoryInfo.totalMem > 7_000_000_000L
+        val big = !prefs.getBoolean("small", !roomy)
         var model = if (big) MODELS.first { it.id == "gemma4-e2b" } else small
         // A "gpuTrying" mark left behind means the app died while using the graphics chip.
         if (prefs.getBoolean("gpuTrying", false)) {
@@ -215,6 +219,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (model != small && prefs.getInt("fails-${model.id}", 0) >= 2) {
             store.delete(model)
             model = small
+            say("The big brain didn't fit on this phone, so I'm using my small one.")
         }
         while (!loaded) {
             when (val state = withContext(Dispatchers.IO) { store.state(model) }) {
@@ -254,7 +259,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     /** Loads the model the fastest way for this phone. The first time, it tries several and compares. */
     private suspend fun wake(model: Model) {
         val path = store.file(model).path
-        val small = model.id == SMALL
+        // Without much memory, even the big brain gets the short prompt and no tools.
+        val small = model.id == SMALL || !roomy
+        light = small
         val notes = withContext(Dispatchers.IO) { notes(small) }
         var loadedOn: String? = null
         // "on" is "gpu", or "cpu" followed by the number of cores to use.
@@ -271,7 +278,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val gpuAllowed = prefs.getInt("gpuStrikes", 0) < 2
         var choice = prefs.getString("best-${model.id}", null)
         if (choice == null) {
-            val options = listOf("cpu2", "cpu4") + if (gpuAllowed) listOf("gpu") else emptyList()
+            // A big model on a phone short of memory is loaded once, on the processor, not three times over.
+            val options = if (model.id != SMALL && !roomy) listOf("cpu4")
+            else listOf("cpu2", "cpu4") + if (gpuAllowed) listOf("gpu") else emptyList()
             val speeds = mutableMapOf<String, Double>()
             testing = true
             options.forEachIndexed { i, on ->
@@ -394,7 +403,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Speed -> speedReport()
             Quick.SmallBrain, Quick.BigBrain -> {
-                prefs.edit().putBoolean("small", request == Quick.SmallBrain).apply()
+                prefs.edit().putBoolean("small", request == Quick.SmallBrain).remove("fails-gemma4-e2b").apply()
                 say("Okay, give me a moment to switch.")
                 reload()
             }
@@ -528,7 +537,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) {
                     // A fresh chat now and then keeps the time and schedule current.
-                    if (System.currentTimeMillis() - lastChat > 30 * 60_000) llm.newChat(notes(modelId == SMALL))
+                    if (System.currentTimeMillis() - lastChat > 30 * 60_000) llm.newChat(notes(light))
                     try {
                         stream()
                     } catch (e: CancellationException) {
@@ -536,7 +545,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     } catch (e: Exception) {
                         if (raw.isNotEmpty()) throw e
                         // Usually the chat grew too long. Start over and ask once more.
-                        llm.newChat(notes(modelId == SMALL))
+                        llm.newChat(notes(light))
                         stream()
                     }
                 }
