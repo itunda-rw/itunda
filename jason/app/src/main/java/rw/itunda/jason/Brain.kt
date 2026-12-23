@@ -5,7 +5,6 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
-import android.speech.tts.TextToSpeech
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.DayOfWeek
@@ -55,15 +54,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private val pending = mutableListOf<Action>()
     private var setupChoice: Pair<String, String>? = null
     private var brainJob: Job? = null
-    private var speech: TextToSpeech? = null
-    private var speechReady = false
-    private var unsaid: String? = null
+    private val voice = Voice(app)
 
     init {
-        speech = TextToSpeech(app) { result ->
-            speechReady = result == TextToSpeech.SUCCESS
-            if (speechReady) unsaid?.let(::speak)
-        }
         if (prefs.getBoolean("introduced", false)) begin()
         else {
             setupChoice = "allow" to "Yes, go ahead"
@@ -326,7 +319,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             }
             is Quick.Voice -> {
                 prefs.edit().putBoolean("voice", request.on).apply()
-                if (!request.on) speech?.stop()
+                if (!request.on) voice.stop()
                 say(if (request.on) "Okay, I'll talk." else "Okay, I'll be quiet.")
             }
             is Quick.Reminders -> {
@@ -431,8 +424,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     fun tap() {
-        unsaid = null
-        speech?.stop()
+        voice.stop()
         if (busy) llm.stop()
         story = null
         publish()
@@ -441,7 +433,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     fun listening(on: Boolean) {
         listening = on
         if (on) {
-            speech?.stop()
+            voice.stop()
             bubble = "I'm listening."
         }
         publish()
@@ -463,14 +455,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private fun speak(text: String, after: Boolean = false) {
-        if (!prefs.getBoolean("voice", true)) return
-        if (!speechReady) {
-            unsaid = text
-            return
-        }
-        unsaid = null
-        speech?.language = if (text.any { it in '가'..'힣' }) Locale.KOREAN else Locale.US
-        speech?.speak(text, if (after) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, "jason")
+        if (prefs.getBoolean("voice", true)) voice.speak(text, after)
     }
 
     private fun setStatus(text: String, percent: Int) {
@@ -508,7 +493,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        speech?.shutdown()
+        voice.shutdown()
         if (!busy) llm.close()
     }
 
