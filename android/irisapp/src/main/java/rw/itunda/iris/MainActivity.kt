@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.LiteRtLocalInferenceEngine
 import rw.itunda.iris.ai.ConversationMessage
@@ -120,6 +121,11 @@ private fun IrisChatScreen() {
     var modelDownloadProgress by remember { mutableFloatStateOf(0f) }
     var modelDownloadRunning by remember { mutableStateOf(false) }
     var modelDownloadStarted by remember { mutableStateOf(false) }
+    var modelDownloadJob by remember { mutableStateOf<Job?>(null) }
+    var modelDownloadReceivedBytes by remember { mutableLongStateOf(0L) }
+    var modelDownloadTotalBytes by remember { mutableLongStateOf(0L) }
+    var setupStage by remember { mutableStateOf("Checking this device…") }
+    var setupError by remember { mutableStateOf<String?>(null) }
     var installedModel by remember { mutableStateOf<InstalledModel?>(null) }
     var showModels by remember { mutableStateOf(false) }
     var showMemoryManager by remember { mutableStateOf(false) }
@@ -207,44 +213,61 @@ private fun IrisChatScreen() {
         if (modelDownloadRunning || modelDownloadStarted) return
         modelDownloadStarted = true
         modelDownloadRunning = true
-        modelInstallStatus = "Preparing Iris…"
-        scope.launch {
+        modelDownloadProgress = 0f
+        modelDownloadReceivedBytes = 0L
+        modelDownloadTotalBytes = model.sizeBytes
+        setupStage = "Connecting to the model server…"
+        setupError = null
+        modelInstallStatus = "Starting the on-device AI download…"
+        modelDownloadJob = scope.launch {
             try {
                 val installed = modelDownloader.downloadAndInstall(model, licenseAccepted = true) { progress ->
                     scope.launch {
                         modelDownloadProgress = progress.fraction
-                        modelInstallStatus = "Preparing Iris: ${(progress.fraction * 100).toInt()}%"
+                        modelDownloadReceivedBytes = progress.receivedBytes
+                        modelDownloadTotalBytes = progress.totalBytes
+                        setupStage = "Downloading Iris's AI model"
+                        modelInstallStatus = "Downloaded ${(progress.fraction * 100).toInt()}%"
                     }
                 }
                 installedModel = installed
                 modelDownloadProgress = 1f
-                modelInstallStatus = "Iris setup complete."
+                modelInstallStatus = "Download verified. Starting Iris's AI…"
+                setupStage = "Starting the on-device AI…"
             } catch (cancelled: CancellationException) {
+                modelInstallStatus = "Download paused. Its partial file is kept for resuming."
+                setupStage = "Download paused"
                 throw cancelled
             } catch (error: Exception) {
-                modelInstallStatus = error.message ?: "Iris setup could not finish. Reopen the app to resume."
+                setupError = error.message ?: error.javaClass.simpleName
+                modelInstallStatus = "Iris couldn't download the AI model."
+                setupStage = "Setup needs attention"
                 modelDownloadStarted = false
             } finally {
                 modelDownloadRunning = false
+                modelDownloadJob = null
             }
         }
     }
 
     LaunchedEffect(primaryModel?.id) {
         val model = primaryModel ?: return@LaunchedEffect
+        setupStage = "Checking whether the AI model is already installed…"
         installedModel = withContext(Dispatchers.IO) { storage.findInstalled(model) }
-        if (installedModel != null) modelInstallStatus = "Iris setup files verified."
+        if (installedModel != null) { modelInstallStatus = "AI model verified on this device."; setupStage = "Starting the on-device AI…" }
         else beginModelInstall(model)
     }
 
 
     LaunchedEffect(inference, storage, conversationStore) {
+        setupStage = "Checking the local AI runtime…"
         runtimeStatus = runCatching {
             val status = inference.getStatus()
             status.detail ?: status.state.name
         }.getOrElse { "Local AI runtime status unavailable." }
         storageStatus = runCatching {
-            val bytes = withContext(Dispatchers.IO) { storage.availableBytes() }            "Available device storage: ${bytes / (1024L * 1024L * 1024L)} GB"
+            val bytes = withContext(Dispatchers.IO) { storage.availableBytes() }
+            "Available device storage: ${bytes / (1024L * 1024L * 1024L)} GB"
         }.getOrElse { "Storage information is currently unavailable." }
         runCatching {
             val restored = withContext(Dispatchers.IO) { conversationStore.load() }
@@ -260,17 +283,12 @@ private fun IrisChatScreen() {
     LaunchedEffect(installedModel?.id) {
         val model = installedModel ?: return@LaunchedEffect
         runtimeReady = false
-        runtimeStatus = "Loading local assistant…"
-        runCatching { inference.load(model.file.absolutePath) }
-            .onSuccess {
-                runtimeReady = true
-                runtimeStatus = "Ready on this device"
-                modelInstallStatus = "Iris is ready."
-            }
-            .onFailure {
-                runtimeReady = false
-                runtimeStatus = it.message ?: "Local assistant could not start."
-            }
+        setupStage = "Loading the AI model into memory…"
+        runtimeStatus = "Iris is starting. This can take a few minutes on some phones."
+        modelInstallStatus = "Model downloaded and verified. Initializing the AI engine…"
+        runCatching { withTimeout(180_000) { inference.load(model.file.absolutePath) } }
+            .onSuccess { runtimeReady = true; runtimeStatus = "Ready on this device"; modelInstallStatus = "Iris is ready."; setupStage = "Ready"; setupError = null }
+            .onFailure { runtimeReady = false; setupStage = "AI startup failed"; setupError = it.message ?: it.javaClass.simpleName; runtimeStatus = "Iris couldn't start the on-device AI."; modelInstallStatus = "The model is installed, but the AI engine did not start." }
     }
 
     LaunchedEffect(reminderScheduler) { refreshReminders() }
@@ -427,7 +445,7 @@ private fun IrisChatScreen() {
                     Text("YOUR AI COMPANION", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9C5F4))
                 }
                 Surface(color = Color(0xFF172746), shape = RoundedCornerShape(50)) {
-                    Text(if (runtimeReady) "● READY" else "● PREPARING", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = if (runtimeReady) Color(0xFF7CE6C1) else Color(0xFFFFD18A), style = MaterialTheme.typography.labelMedium)
+                    Text(if (runtimeReady) "● READY" else if (setupError != null) "● NEEDS HELP" else if (modelDownloadRunning) "● DOWNLOADING" else "● STARTING", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = if (runtimeReady) Color(0xFF7CE6C1) else if (setupError != null) Color(0xFFFFA69A) else Color(0xFFFFD18A), style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Setup", color = Color.White) }
             }
@@ -436,16 +454,56 @@ private fun IrisChatScreen() {
                     Text("Iris setup", style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(storageStatus, color = Color(0xFFD5DDF8))
                     Text(modelInstallStatus, color = Color(0xFFD5DDF8))
+                    Text("Current step: $setupStage", color = Color(0xFFD5DDF8))
                     Text(runtimeStatus, color = Color(0xFFAEBCE6))
+                    if (setupError != null) Text("What went wrong: $setupError", color = Color(0xFFFFB4AB))
                     if (modelDownloadRunning) {
                         LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFF9B91FF))
-                        Text("Iris is preparing in the background. You can leave this screen; setup will resume when you return.", color = Color(0xFFD5DDF8))
-                    } else if (installedModel == null && primaryModel != null) Button(onClick = { beginModelInstall(primaryModel) }) { Text("Retry setup") }
+                        Text("${(modelDownloadProgress * 100).toInt()}% · ${modelDownloadReceivedBytes / (1024L * 1024L)} MB of ${modelDownloadTotalBytes / (1024L * 1024L)} MB", color = Color(0xFFD5DDF8))
+                        TextButton(onClick = { modelDownloadJob?.cancel() }) { Text("Pause download") }
+                    } else if (setupError != null || (installedModel == null && primaryModel != null)) {
+                        Button(onClick = { setupError = null; modelDownloadStarted = false; beginModelInstall(primaryModel!!) }) { Text("Retry setup") }
+                    }
                     if (installedModel != null) Text("Setup files verified on this device.", color = Color(0xFF7CE6C1))
                     Text("Your conversations stay on this device. The assistant responds when its local model is ready.", color = Color(0xFFAEBCE6))
                 }
             } else {
                 IrisCharacter(state = characterState, modifier = Modifier.fillMaxWidth().height(224.dp).padding(top = 2.dp))
+                if (!runtimeReady) {
+                    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF172746)), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(setupStage, color = Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text(when {
+                                setupError != null -> "Iris isn't ready yet. Here's what stopped: $setupError"
+                                modelDownloadRunning -> "I'm downloading the AI model to this phone. You can see the actual progress below."
+                                installedModel != null -> "The model is installed. Iris is starting the AI engine; this can take a few minutes on some phones."
+                                primaryModel == null -> "No AI model is configured in this app build, so I can't answer messages yet."
+                                !historyReady -> "I'm opening your saved conversation history before enabling chat."
+                                else -> "I'm checking the app and preparing the on-device AI. If a step fails, I'll explain it here."
+                            }, color = Color(0xFFD5DDF8), style = MaterialTheme.typography.bodySmall)
+                            if (modelDownloadRunning) {
+                                LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFF9B91FF))
+                                Text("${(modelDownloadProgress * 100).toInt()}% · ${modelDownloadReceivedBytes / (1024L * 1024L)} MB of ${modelDownloadTotalBytes / (1024L * 1024L)} MB", color = Color(0xFFB9C5F4), style = MaterialTheme.typography.labelSmall)
+                                TextButton(onClick = { modelDownloadJob?.cancel() }) { Text("Pause download", color = Color(0xFFE2DFFF)) }
+                            }
+                            if (setupError != null || (!modelDownloadRunning && !runtimeReady && primaryModel != null && installedModel == null)) {
+                                Button(onClick = {
+                                    setupError = null
+                                    modelDownloadStarted = false
+                                    if (installedModel != null) {
+                                        setupStage = "Retrying AI startup…"
+                                        scope.launch {
+                                            runCatching { withTimeout(180_000) { inference.load(installedModel!!.file.absolutePath) } }
+                                                .onSuccess { runtimeReady = true; setupStage = "Ready"; setupError = null; modelInstallStatus = "Iris is ready." }
+                                                .onFailure { setupStage = "AI startup failed"; setupError = it.message ?: it.javaClass.simpleName }
+                                        }
+                                    } else if (primaryModel != null) beginModelInstall(primaryModel)
+                                }) { Text(if (installedModel != null) "Retry AI startup" else "Retry download") }
+                            }
+                            TextButton(onClick = { showModels = true }) { Text("Open setup details", color = Color(0xFFE2DFFF)) }
+                        }
+                    }
+                }
                 if (messages.isEmpty()) {
                     Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("I'm here with you.", style = MaterialTheme.typography.headlineSmall, color = Color.White)
