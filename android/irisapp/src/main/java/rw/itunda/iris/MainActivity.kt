@@ -12,7 +12,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,7 +88,6 @@ private fun IrisChatScreen() {
     var persistenceJob by remember { mutableStateOf<Job?>(null) }
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var isGenerating by remember { mutableStateOf(false) }
-    var isListening by remember { mutableStateOf(false) }
     var isThinking by remember { mutableStateOf(false) }
     var isResponding by remember { mutableStateOf(false) }
     var streamingText by remember { mutableStateOf("") }
@@ -260,7 +258,6 @@ private fun IrisChatScreen() {
     val characterState = when {
         isThinking -> IrisCharacterState.THINKING
         isGenerating -> IrisCharacterState.WORKING
-        isListening -> IrisCharacterState.LISTENING
         isResponding -> IrisCharacterState.RESPONDING
         else -> IrisCharacterState.IDLE
     }
@@ -505,7 +502,7 @@ private fun IrisChatScreen() {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = input, onValueChange = { input = it },
-                    modifier = Modifier.weight(1f).onFocusChanged { isListening = it.isFocused },
+                    modifier = Modifier.weight(1f),
                     placeholder = { Text("Talk to Iris…", style = MaterialTheme.typography.bodyLarge) }, maxLines = 4)
                 Button(
                     onClick = {
