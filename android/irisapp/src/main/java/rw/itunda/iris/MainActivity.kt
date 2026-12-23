@@ -58,6 +58,7 @@ import rw.itunda.iris.models.ModelStorage
 import rw.itunda.iris.tools.LocalReminderScheduler
 import rw.itunda.iris.tools.ReminderRecord
 import rw.itunda.iris.tools.PreparedReminder
+import rw.itunda.iris.tools.CalendarAgendaReader
 import java.util.UUID
 import java.time.Instant
 import java.util.Calendar
@@ -132,7 +133,53 @@ private fun IrisChatScreen() {
     }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var historyReady by remember { mutableStateOf(false) }
+    var pendingCalendarPrompt by remember { mutableStateOf<String?>(null) }
+    val calendarReader = remember { CalendarAgendaReader(context) }
     val messages = remember { mutableStateListOf<StoredConversationMessage>() }
+    fun isCalendarRequest(text: String): Boolean {
+        val normalized = text.lowercase()
+        val asksForSchedule = listOf("schedule", "calendar", "appointments", "events", "일정", "약속", "캘린더").any { normalized.contains(it) }
+        val asksForToday = listOf("today", "this day", "오늘", "금일").any { normalized.contains(it) }
+        return asksForSchedule && asksForToday
+    }
+
+    suspend fun appendCalendarResult(message: String) {
+        val assistant = StoredConversationMessage(
+            id = UUID.randomUUID().toString(),
+            role = "assistant",
+            content = message,
+            createdAtEpochMillis = System.currentTimeMillis(),
+        )
+        val updated = withContext(Dispatchers.IO) { conversationStore.append(assistant) }
+        messages.clear()
+        messages.addAll(updated)
+        isGenerating = false
+        isThinking = false
+        isResponding = true
+        delay(1600)
+        isResponding = false
+    }
+
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val originalPrompt = pendingCalendarPrompt
+        pendingCalendarPrompt = null
+        if (originalPrompt != null) {
+            scope.launch {
+                isGenerating = true
+                isThinking = true
+                val answer = if (!granted) {
+                    "I can't see your calendar yet because calendar access wasn't allowed. You can still ask me other questions."
+                } else {
+                    runCatching { withContext(Dispatchers.IO) { calendarReader.today().asPlainLanguage() } }
+                        .getOrElse { "I couldn't read your calendar. Please check that a calendar is available on this phone and try again." }
+                }
+                appendCalendarResult(answer)
+            }
+        }
+    }
+
     val availableModels = remember { catalog.availableModels() }
 
     val primaryModel = availableModels.firstOrNull()
@@ -467,7 +514,7 @@ private fun IrisChatScreen() {
                             generationJob?.cancel()
                         } else {
                             val prompt = input.trim()
-                            if (prompt.isNotEmpty() && runtimeReady && historyReady) {
+                            if (prompt.isNotEmpty() && historyReady && (runtimeReady || isCalendarRequest(prompt))) {
                                 val pending = StoredConversationMessage(
                                     id = UUID.randomUUID().toString(), role = "user", content = prompt,
                                     createdAtEpochMillis = System.currentTimeMillis(),
@@ -478,6 +525,28 @@ private fun IrisChatScreen() {
                                 streamingText = ""
                                 isGenerating = true
                                 isThinking = true
+                                if (isCalendarRequest(prompt)) {
+                                    generationJob = scope.launch {
+                                        try {
+                                            persistenceJob?.join()
+                                            val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }
+                                            messages.clear()
+                                            messages.addAll(saved)
+                                            if (calendarReader.hasPermission()) {
+                                                appendCalendarResult(withContext(Dispatchers.IO) { calendarReader.today().asPlainLanguage() })
+                                            } else {
+                                                pendingCalendarPrompt = prompt
+                                                isGenerating = false
+                                                isThinking = false
+                                                calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                                            }
+                                        } catch (error: Exception) {
+                                            generationError = error.message ?: "I couldn't read your calendar."
+                                            isGenerating = false
+                                            isThinking = false
+                                        }
+                                    }
+                                } else {
                                 generationJob = scope.launch {
                                     try {
                                         persistenceJob?.join()
@@ -530,10 +599,11 @@ private fun IrisChatScreen() {
                                         runtimeStatus = runCatching { inference.getStatus().state.name }.getOrDefault("Runtime status unavailable")
                                     }
                                 }
+                                }
                             }
                         }
                     },
-                    enabled = isGenerating || (input.isNotBlank() && runtimeReady && historyReady),
+                    enabled = isGenerating || (input.isNotBlank() && historyReady && (runtimeReady || isCalendarRequest(input))),
                 ) { Text(if (isGenerating) "Stop" else "Send") }
             }
         } else {
