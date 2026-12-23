@@ -18,6 +18,10 @@ android {
         // Phones are arm64. CI's emulator test passes -PjasonAbi=x86_64.
         ndk { abiFilters += (project.findProperty("jasonAbi") as String? ?: "arm64-v8a") }
     }
+    // CI passes its own saved key, so every build has the same signature.
+    System.getenv("JASON_KEYSTORE")?.let { path ->
+        signingConfigs.getByName("debug") { storeFile = file(path) }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -22,8 +22,15 @@ jobs:
       # and the downloaded model is kept.
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: jason-debug-keystore-v1
+          path: ~/jason-debug.keystore
+          key: jason-debug-keystore-v2
+      - name: Create the signing key once
+        run: |
+          test -f ~/jason-debug.keystore || keytool -genkeypair -keystore ~/jason-debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Jason Debug"
+          keytool -list -keystore ~/jason-debug.keystore -storepass android | grep -i fingerprint
+          echo "JASON_KEYSTORE=$HOME/jason-debug.keystore" >> "$GITHUB_ENV"
       - name: Check the model download links
         run: |
           for url in $(grep -o 'https://huggingface.co[^"]*' jason/app/src/main/java/rw/itunda/jason/Models.kt); do
