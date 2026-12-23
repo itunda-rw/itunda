@@ -28,8 +28,8 @@ android {
 dependencies {
     // Java-only facade keeps the app's Kotlin 2.1 compiler isolated from LiteRT-LM metadata.
     implementation(files("libs/iris-runtime-bridge.aar"))
-    implementation(files("libs/iris-runtime-spike.aar"))
-    implementation(files("libs/iris-runtime-adapter.aar"))
+    runtimeOnly(files("libs/iris-runtime-spike.aar"))
+    runtimeOnly(files("libs/iris-runtime-adapter.aar"))
     runtimeOnly("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     runtimeOnly("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
