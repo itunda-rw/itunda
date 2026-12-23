@@ -9,6 +9,7 @@ on:
       - "android/settings.gradle.kts"
       - "android/build.gradle.kts"
       - "android/gradle/**"
+      - "android/gradle.properties"
       - "ios/IrisApp/**"
       - "ios/Core/DesignSystem/**"
       - "ios/Project.swift"
