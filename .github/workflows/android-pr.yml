@@ -96,18 +96,26 @@ jobs:
         working-directory: android
         run: ./gradlew help --stacktrace
 
-      - name: Assemble Android debug APK
+      - name: Assemble Android debug APKs
         working-directory: android
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug :irisapp:assembleDebug --stacktrace
 
       - name: Run Android unit tests
         working-directory: android
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest :irisapp:testDebugUnitTest --stacktrace
 
-      - name: Upload validated Android debug APK
+      - name: Upload validated Itunda Android debug APK
         uses: actions/upload-artifact@v4
         with:
           name: itunda-android-debug-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload validated Iris Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: iris-android-debug-${{ github.run_number }}
+          path: android/irisapp/build/outputs/apk/debug/irisapp-debug.apk
           if-no-files-found: error
           retention-days: 7
