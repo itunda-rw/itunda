@@ -40,6 +40,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var talking = false
     private var busy = false
     private var loaded = false
+    private var usingGpu = false
+    private var modelName = ""
+    private var lastSpeed = "I haven't answered anything yet."
     private var lastChat = 0L
     private val pending = mutableListOf<Action>()
     private var setupChoice: Pair<String, String>? = null
@@ -106,7 +109,12 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val memoryInfo = ActivityManager.MemoryInfo()
         getApplication<Application>().getSystemService(ActivityManager::class.java).getMemoryInfo(memoryInfo)
         val small = MODELS.first { it.id == "qwen3-06b" }
-        var model = if (memoryInfo.totalMem > 7_000_000_000L) MODELS.first { it.id == "gemma4-e2b" } else small
+        val big = memoryInfo.totalMem > 7_000_000_000L && !prefs.getBoolean("small", false)
+        var model = if (big) MODELS.first { it.id == "gemma4-e2b" } else small
+        // A "gpuTrying" mark left behind means the app died while using the graphics chip.
+        if (prefs.getBoolean("gpuTrying", false)) {
+            prefs.edit().putInt("gpuStrikes", prefs.getInt("gpuStrikes", 0) + 1).remove("gpuTrying").apply()
+        }
         // A "loading" mark left behind means the app died while loading that model.
         if (prefs.getString("loading", null) == model.id) {
             prefs.edit().putInt("fails-${model.id}", prefs.getInt("fails-${model.id}", 0) + 1).remove("loading").apply()
@@ -136,15 +144,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 DownloadState.Ready -> {
                     setupChoice = null
                     setStatus("Waking up…", -1)
-                    prefs.edit().putString("loading", model.id).commit()
                     try {
-                        withContext(Dispatchers.IO) { llm.load(store.file(model).path, false, notes()) }
-                        loaded = true
-                        lastChat = System.currentTimeMillis()
-                        prefs.edit().remove("loading").remove("fails-${model.id}").apply()
+                        wake(model)
                         setStatus("", -1)
                     } catch (e: Exception) {
-                        prefs.edit().remove("loading").apply()
                         if (model == small) return setStatus("I couldn't wake up. Close me and open me again. (${e.message})", -1)
                         store.delete(model)
                         model = small
@@ -152,6 +155,45 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 }
             }
             delay(1000)
+        }
+    }
+
+    /** Loads on the graphics chip, which is much faster, and falls back to the processor. */
+    private suspend fun wake(model: Model) {
+        val path = store.file(model).path
+        val notes = withContext(Dispatchers.IO) { notes() }
+        usingGpu = prefs.getInt("gpuStrikes", 0) < 2
+        if (usingGpu) {
+            prefs.edit().putBoolean("gpuTrying", true).commit()
+            try {
+                withContext(Dispatchers.IO) { llm.load(path, true, notes) }
+            } catch (e: Exception) {
+                prefs.edit().putInt("gpuStrikes", 2).apply()
+                usingGpu = false
+            }
+            prefs.edit().remove("gpuTrying").apply()
+        }
+        if (!usingGpu) {
+            prefs.edit().putString("loading", model.id).commit()
+            try {
+                withContext(Dispatchers.IO) { llm.load(path, false, notes) }
+            } finally {
+                prefs.edit().remove("loading").apply()
+            }
+            prefs.edit().remove("fails-${model.id}").apply()
+        }
+        modelName = model.title
+        loaded = true
+        lastChat = System.currentTimeMillis()
+    }
+
+    /** Starts over with another model or processor. */
+    private fun reload() {
+        brainJob?.cancel()
+        loaded = false
+        brainJob = viewModelScope.launch {
+            withContext(Dispatchers.IO) { llm.close() }
+            getReady()
         }
     }
 
@@ -187,12 +229,33 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (pending.isNotEmpty() && word in YES) return answer(true)
         if (pending.isNotEmpty() && word in NO) return answer(false)
         pending.clear()
-        when {
-            loaded -> ask(text)
-            "tomorrow" in word || "내일" in word -> showBrief(tomorrow = true)
-            listOf("today", "schedule", "오늘", "일정").any { it in word } -> showBrief(tomorrow = false)
-            else -> say("I'm still getting ready. For now I can tell you about today or tomorrow.")
+        when (val request = quick(text)) {
+            is Quick.Timer -> offer(Action.Timer(request.seconds, ""))
+            is Quick.Alarm -> offer(Action.Alarm(request.hour, request.minute, ""))
+            Quick.Today -> showBrief(tomorrow = false)
+            Quick.Tomorrow -> showBrief(tomorrow = true)
+            Quick.Speed -> say(
+                if (!loaded) "I'm still getting ready."
+                else "I'm using $modelName on the ${if (usingGpu) "graphics chip" else "main processor"}. $lastSpeed",
+            )
+            Quick.SmallBrain, Quick.BigBrain -> {
+                prefs.edit().putBoolean("small", request == Quick.SmallBrain).apply()
+                say("Okay, give me a moment to switch.")
+                reload()
+            }
+            Quick.GraphicsOff -> {
+                prefs.edit().putInt("gpuStrikes", 2).apply()
+                say("Okay, I'll stop using the graphics chip.")
+                reload()
+            }
+            null -> if (loaded) ask(text)
+            else say("I'm still getting ready. For now I can do timers, alarms, today and tomorrow.")
         }
+    }
+
+    private fun offer(action: Action) {
+        pending += action
+        say(action.question)
     }
 
     private fun ask(text: String) {
@@ -201,13 +264,26 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
         viewModelScope.launch {
             val raw = StringBuilder()
+            var spoken = 0
+            var firstWord = 0L
+            val started = System.currentTimeMillis()
             suspend fun stream() = llm.send(text).collect { piece ->
                 raw.append(piece)
                 withContext(Dispatchers.Main) {
-                    bubble = plain(raw.toString()).ifEmpty { "Let me see…" }
+                    val shown = plain(raw.toString())
+                    if (shown.isNotEmpty() && firstWord == 0L) firstWord = System.currentTimeMillis()
+                    bubble = shown.ifEmpty { "Let me see…" }
                     publish()
+                    // Read each sentence as soon as it is complete instead of waiting for the end.
+                    val end = shown.indexOfLast { it in ".!?\n" } + 1
+                    if (end > spoken) {
+                        speak(shown.substring(spoken, end), after = spoken > 0)
+                        spoken = end
+                    }
                 }
             }
+            val unproven = usingGpu && !prefs.getBoolean("gpuProven", false)
+            if (unproven) prefs.edit().putBoolean("gpuTrying", true).commit()
             try {
                 withContext(Dispatchers.IO) {
                     // A fresh chat now and then keeps the time and schedule current.
@@ -224,13 +300,29 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 lastChat = System.currentTimeMillis()
-                say(pending.firstOrNull()?.question ?: plain(raw.toString()).ifEmpty { "Sorry, can you say that another way?" })
+                if (unproven) prefs.edit().putBoolean("gpuProven", true).apply()
+                lastSpeed = "My last answer started after ${seconds(firstWord - started)} and finished after ${seconds(lastChat - started)}."
+                val question = pending.firstOrNull()?.question
+                val reply = plain(raw.toString())
+                when {
+                    question != null -> say(question)
+                    reply.isEmpty() -> say("Sorry, can you say that another way?")
+                    else -> {
+                        if (reply.length > spoken) speak(reply.substring(spoken), after = spoken > 0)
+                        say(reply, aloud = false)
+                    }
+                }
             } catch (e: CancellationException) {
                 say("Okay, I stopped.")
             } catch (e: Exception) {
                 lastChat = 0
-                say("Sorry, something went wrong. Please ask me again.")
+                if (unproven) {
+                    prefs.edit().putInt("gpuStrikes", 2).apply()
+                    say("The graphics chip didn't work, so I'm switching. Please ask me again in a moment.")
+                    reload()
+                } else say("Sorry, something went wrong. Please ask me again.")
             } finally {
+                if (unproven) prefs.edit().remove("gpuTrying").apply()
                 busy = false
                 publish()
             }
@@ -254,12 +346,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    fun say(text: String) {
+    private fun seconds(millis: Long) = "${(millis.coerceAtLeast(0) + 500) / 1000} seconds"
+
+    fun say(text: String, aloud: Boolean = true) {
         bubble = text
         story = null
         talking = true
         publish()
-        speak(text)
+        if (aloud) speak(text)
         viewModelScope.launch {
             delay((text.length * 60L).coerceIn(1000, 8000))
             talking = false
@@ -267,7 +361,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun speak(text: String) {
+    private fun speak(text: String, after: Boolean = false) {
         if (!prefs.getBoolean("voice", true)) return
         if (!speechReady) {
             unsaid = text
@@ -275,7 +369,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
         unsaid = null
         speech?.language = if (text.any { it in '가'..'힣' }) Locale.KOREAN else Locale.US
-        speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jason")
+        speech?.speak(text, if (after) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, "jason")
     }
 
     private fun setStatus(text: String, percent: Int) {
@@ -306,7 +400,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         screen.value = JSONObject()
             .put("mode", mode).put("expr", expr).put("talk", talking)
             .put("bubble", bubble).put("heard", heard).put("status", status).put("progress", progress)
-            .put("choices", choices).put("mic", micAvailable).put("story", story ?: JSONObject.NULL)
+            .put("busy", busy).put("choices", choices).put("mic", micAvailable).put("story", story ?: JSONObject.NULL)
             .toString()
     }
 
