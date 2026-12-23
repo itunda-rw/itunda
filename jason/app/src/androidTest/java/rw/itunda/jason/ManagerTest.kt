@@ -1,0 +1,73 @@
+package rw.itunda.jason
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.ContentValues
+import android.provider.CalendarContract
+import android.provider.CalendarContract.Calendars
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import java.time.LocalDateTime
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Real calendar and real notifications on the emulator. */
+@RunWith(AndroidJUnit4::class)
+class ManagerTest {
+    @get:Rule
+    val permissions: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.READ_CALENDAR,
+        Manifest.permission.WRITE_CALENDAR,
+        Manifest.permission.POST_NOTIFICATIONS,
+    )
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun createCalendar() {
+        val account = "jason-test"
+        val uri = Calendars.CONTENT_URI.buildUpon()
+            .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+            .appendQueryParameter(Calendars.ACCOUNT_NAME, account)
+            .appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
+            .build()
+        context.contentResolver.insert(
+            uri,
+            ContentValues().apply {
+                put(Calendars.ACCOUNT_NAME, account)
+                put(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
+                put(Calendars.NAME, account)
+                put(Calendars.CALENDAR_DISPLAY_NAME, account)
+                put(Calendars.CALENDAR_ACCESS_LEVEL, Calendars.CAL_ACCESS_OWNER)
+                put(Calendars.OWNER_ACCOUNT, account)
+                put(Calendars.VISIBLE, 1)
+                put(Calendars.SYNC_EVENTS, 1)
+            },
+        )
+    }
+
+    @Test fun eventAddedByJasonGetsAReminder() {
+        createCalendar()
+        val start = LocalDateTime.now().plusMinutes(30).withSecond(0).withNano(0)
+        val result = DeviceTools(context) {}.perform(Action.Event("Fitting", start, 30))
+        assertTrue(result, result.startsWith("Added"))
+
+        val manager = Manager(context)
+        manager.enabled = true
+        Thread.sleep(2000)
+        val titles = context.getSystemService(NotificationManager::class.java).activeNotifications
+            .map { it.notification.extras.getString("android.title") }
+        assertTrue(titles.toString(), "Up next: Fitting" in titles)
+        manager.enabled = false
+    }
+
+    @Test fun managerScreenOpens() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { androidx.lifecycle.ViewModelProvider(it)[JasonViewModel::class.java].showManager = true }
+            Thread.sleep(3000)
+        }
+    }
+}

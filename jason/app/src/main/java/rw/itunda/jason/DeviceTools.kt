@@ -1,17 +1,13 @@
 package rw.itunda.jason
 
-import android.Manifest
-import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import com.google.ai.edge.litertlm.Tool
 import com.google.ai.edge.litertlm.ToolParam
 import com.google.ai.edge.litertlm.ToolSet
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -30,31 +26,36 @@ private val PRETTY = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm")
 private const val ASKED = "Shown to the user with a Confirm button. It is NOT done yet. Tell them to tap Confirm."
 
 class DeviceTools(private val context: Context, private val propose: (Action) -> Unit) : ToolSet {
+    private val memory = Memory(context)
 
     @Tool(description = "Read the user's calendar events")
     fun listCalendarEvents(
         @ToolParam(description = "First day, as yyyy-MM-dd") startDate: String,
         @ToolParam(description = "How many days to read, 1 to 31") days: Int,
     ): String {
-        if (!canUseCalendar()) return "Calendar permission is not granted."
+        if (!context.canReadCalendar()) return "Calendar permission is not granted."
         val start = parseStamp("$startDate 00:00") ?: return "Bad date. Use yyyy-MM-dd."
-        val zone = ZoneId.systemDefault()
-        val from = start.atZone(zone).toInstant().toEpochMilli()
-        val to = start.plusDays(days.coerceIn(1, 31).toLong()).atZone(zone).toInstant().toEpochMilli()
-        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
-            .also { ContentUris.appendId(it, from); ContentUris.appendId(it, to) }.build()
-        val columns = arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY)
-        val out = mutableListOf<String>()
-        context.contentResolver.query(uri, columns, null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { c ->
-            while (c.moveToNext() && out.size < 30) {
-                val allDay = c.getInt(2) == 1
-                // All-day events are stored at UTC midnight.
-                val at = Instant.ofEpochMilli(c.getLong(1)).atZone(if (allDay) ZoneId.of("UTC") else zone)
-                val whenText = if (allDay) "${at.toLocalDate()} all day" else at.toLocalDateTime().format(PRETTY)
-                out += "$whenText: ${c.getString(0) ?: "(no title)"}"
-            }
-        }
-        return if (out.isEmpty()) "No events." else out.joinToString("\n")
+        val events = readEvents(context, start, start.plusDays(days.coerceIn(1, 31).toLong())).take(30)
+        return if (events.isEmpty()) "No events." else events.joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }
+    }
+
+    @Tool(description = "Add a to-do to the user's list")
+    fun addTask(@ToolParam(description = "What needs doing") task: String): String {
+        memory.addTask(task)
+        return "Saved to the to-do list."
+    }
+
+    @Tool(description = "List the user's open to-dos")
+    fun listTasks(): String = memory.tasks.joinToString("\n").ifEmpty { "No open to-dos." }
+
+    @Tool(description = "Mark one to-do as done")
+    fun completeTask(@ToolParam(description = "Words from that to-do") task: String): String =
+        memory.completeTask(task)?.let { "Done: $it" } ?: "No single to-do matches. Use listTasks first."
+
+    @Tool(description = "Remember a lasting fact or preference about the user")
+    fun rememberAboutUser(@ToolParam(description = "One short sentence") fact: String): String {
+        memory.remember(fact)
+        return "Remembered."
     }
 
     @Tool(description = "Propose a new calendar event for the user to confirm")
@@ -89,9 +90,6 @@ class DeviceTools(private val context: Context, private val propose: (Action) ->
         return ASKED
     }
 
-    private fun canUseCalendar() =
-        context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
-
     /** Runs a confirmed action and returns what to tell the person. */
     fun perform(action: Action): String = runCatching {
         when (action) {
@@ -116,7 +114,7 @@ class DeviceTools(private val context: Context, private val propose: (Action) ->
     }
 
     private fun insert(e: Action.Event): String {
-        if (!canUseCalendar()) return "Allow calendar access first."
+        if (!context.canReadCalendar()) return "Allow calendar access first."
         val cal = CalendarContract.Calendars.CONTENT_URI
         val columns = arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
         val writable = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}" +

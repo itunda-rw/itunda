@@ -25,18 +25,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     private val vm: JasonViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Alarms are lost if the app is force-stopped, so book again on every open.
+        thread { Manager(applicationContext).run() }
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFFC0245A))) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.safeDrawingPadding()) {
-                        if (vm.active == null) Setup(vm) else Chat(vm)
+                        when {
+                            vm.showManager -> ManagerScreen(vm)
+                            vm.active == null -> Setup(vm)
+                            else -> Chat(vm)
+                        }
                     }
                 }
             }
@@ -49,6 +56,7 @@ private fun Setup(vm: JasonViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Text("Jason", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
         Text("Download a brain once. After that, chat works with no internet and stays on this phone.")
+        Button({ vm.showManager = true }) { Text("My manager") }
         vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         MODELS.forEach { m ->
             Card(Modifier.fillMaxWidth()) {
@@ -106,7 +114,9 @@ private fun Chat(vm: JasonViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Jason · ${vm.active?.title}", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            Text("Jason", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            TextButton({ vm.brief() }, enabled = !vm.busy) { Text("Brief me") }
+            TextButton({ vm.showManager = true }) { Text("Manage") }
             TextButton({ vm.newChat() }, enabled = !vm.busy) { Text("New chat") }
         }
         Avatar(

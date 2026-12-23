@@ -63,4 +63,4 @@ jobs:
           working-directory: jason
           script: ./gradlew :app:connectedDebugAndroidTest -PjasonAbi=x86_64 --no-daemon --stacktrace || { adb logcat -d | grep -E "JasonSmoke|AndroidRuntime|litert" | tail -80; exit 1; }
       - if: always()
-        run: find jason/app/build/outputs/androidTest-results -name 'logcat*SmallModel*' -o -name 'logcat*smallModel*' | xargs -r grep -h JasonSmoke || true
+        run: find jason/app/build/outputs/androidTest-results -name '*.txt' -print0 | xargs -0 -r grep -h JasonSmoke || true

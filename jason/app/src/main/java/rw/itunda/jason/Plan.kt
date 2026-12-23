@@ -1,0 +1,112 @@
+package rw.itunda.jason
+
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+/*
+ * The manager's timing and wording. Plain code on purpose: reminders must not depend on a
+ * small language model getting a date right.
+ */
+
+data class Event(
+    val title: String,
+    val start: LocalDateTime,
+    val end: LocalDateTime,
+    val allDay: Boolean = false,
+    val place: String? = null,
+)
+
+data class Prefs(
+    val morning: LocalTime = LocalTime.of(7, 0),
+    val evening: LocalTime = LocalTime.of(22, 0),
+    /** Time needed to get ready and travel, before an event starts. */
+    val leadMinutes: Int = 60,
+)
+
+sealed class Nudge(val at: LocalDateTime, val key: String) {
+    class Morning(at: LocalDateTime) : Nudge(at, "${at.toLocalDate()} morning")
+    class Evening(at: LocalDateTime) : Nudge(at, "${at.toLocalDate()} evening")
+    class Before(at: LocalDateTime, val event: Event) : Nudge(at, "${event.start.toLocalDate()} ${event.start} ${event.title}")
+}
+
+private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+/** A briefing that is more than this late is old news and is dropped. */
+private val LATEST = Duration.ofHours(3)
+
+private fun nudges(now: LocalDateTime, events: List<Event>, prefs: Prefs): List<Nudge> {
+    val days = listOf(-1L, 0L, 1L).map { now.toLocalDate().plusDays(it) }
+    return days.map { Nudge.Morning(it.atTime(prefs.morning)) } +
+        days.map { Nudge.Evening(it.atTime(prefs.evening)) } +
+        events.filter { !it.allDay }.map { Nudge.Before(it.start.minusMinutes(prefs.leadMinutes.toLong()), it) }
+}
+
+/** What should be shown now and has not been shown yet. */
+fun dueNudges(now: LocalDateTime, events: List<Event>, prefs: Prefs, shown: Set<String>): List<Nudge> =
+    nudges(now, events, prefs).filter {
+        !it.at.isAfter(now) && it.key !in shown && when (it) {
+            is Nudge.Before -> now.isBefore(it.event.start)
+            else -> Duration.between(it.at, now) < LATEST
+        }
+    }
+
+/** When to wake up next. Never more than 30 minutes away, so calendar edits are picked up. */
+fun nextWake(now: LocalDateTime, events: List<Event>, prefs: Prefs): LocalDateTime {
+    val cap = now.plusMinutes(30)
+    return nudges(now, events, prefs).map { it.at }.filter { it.isAfter(now) && it.isBefore(cap) }.minOrNull() ?: cap
+}
+
+/** Pairs of timed events that overlap. */
+fun conflicts(events: List<Event>): List<Pair<Event, Event>> {
+    val timed = events.filter { !it.allDay }.sortedBy { it.start }
+    return timed.flatMapIndexed { i, first ->
+        timed.drop(i + 1).takeWhile { it.start.isBefore(first.end) }.map { first to it }
+    }
+}
+
+fun Event.line(): String =
+    (if (allDay) "All day" else start.format(TIME)) + " $title" + (place?.takeIf { it.isNotBlank() }?.let { " @ $it" } ?: "")
+
+private fun eventsOn(day: LocalDate, events: List<Event>) =
+    events.filter { it.start.toLocalDate() == day }.sortedBy { it.start }
+
+private fun StringBuilder.conflictLines(events: List<Event>) =
+    conflicts(events).forEach { (a, b) -> appendLine("Clash: ${a.title} and ${b.title} overlap at ${b.start.format(TIME)}.") }
+
+fun morningBrief(day: LocalDate, events: List<Event>, tasks: List<String>, prefs: Prefs): String = buildString {
+    val today = eventsOn(day, events)
+    if (today.isEmpty()) appendLine("Nothing on your calendar today.")
+    else {
+        appendLine("Today you have ${today.size} ${if (today.size == 1) "event" else "events"}:")
+        today.forEach { appendLine(it.line()) }
+        today.firstOrNull { !it.allDay }?.let {
+            appendLine("Start getting ready by ${it.start.minusMinutes(prefs.leadMinutes.toLong()).format(TIME)}.")
+        }
+    }
+    conflictLines(today)
+    if (tasks.isNotEmpty()) appendLine("Still open: ${tasks.take(5).joinToString(", ")}.")
+}.trim()
+
+fun eveningBrief(day: LocalDate, events: List<Event>, tasks: List<String>, prefs: Prefs): String = buildString {
+    val tomorrow = eventsOn(day.plusDays(1), events)
+    val first = tomorrow.firstOrNull { !it.allDay }
+    if (tomorrow.isEmpty()) appendLine("Tomorrow is clear.")
+    else {
+        appendLine("Tomorrow:")
+        tomorrow.forEach { appendLine(it.line()) }
+    }
+    if (first != null) {
+        appendLine("Be up and getting ready by ${first.start.minusMinutes(prefs.leadMinutes.toLong()).format(TIME)}.")
+    }
+    conflictLines(tomorrow)
+    if (tasks.isNotEmpty()) appendLine("Not done yet: ${tasks.take(5).joinToString(", ")}. Did you finish any of these?")
+}.trim()
+
+fun beforeText(now: LocalDateTime, event: Event): String {
+    val minutes = (Duration.between(now, event.start).seconds + 59) / 60
+    return "${event.title} starts at ${event.start.format(TIME)}, in $minutes min. Time to get ready." +
+        (event.place?.takeIf { it.isNotBlank() }?.let { " Place: $it." } ?: "")
+}
