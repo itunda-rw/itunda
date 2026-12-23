@@ -34,7 +34,7 @@ private val ENGLISH = listOf("one", "two", "three", "four", "five", "six", "seve
 private val KOREAN = listOf("한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한", "열두")
 private val KOREAN_DAYS = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
 
-private fun dayIn(text: String, today: LocalDate): LocalDate? {
+internal fun dayIn(text: String, today: LocalDate): LocalDate? {
     if ("모레" in text || "day after tomorrow" in text) return today.plusDays(2)
     if ("내일" in text || "tomorrow" in text) return today.plusDays(1)
     if ("오늘" in text || Regex("\\b(today|tonight)\\b").containsMatchIn(text)) return today
@@ -44,7 +44,7 @@ private fun dayIn(text: String, today: LocalDate): LocalDate? {
     return today.plusDays(((weekday.value - today.dayOfWeek.value + 7) % 7).toLong())
 }
 
-private fun timeIn(text: String): LocalTime? {
+internal fun timeIn(text: String): LocalTime? {
     var hour: Int
     var minute = 0
     var afternoon: Boolean? = null

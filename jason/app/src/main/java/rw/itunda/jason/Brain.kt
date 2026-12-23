@@ -60,6 +60,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var modelName = ""
     private var modelId = ""
     private var light = true
+    private var friendly = false
     private var roomy = false
     private var lastSpeed = "I haven't answered anything yet."
     private var lastChat = 0L
@@ -67,6 +68,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var setupChoice: Pair<String, String>? = null
     private var brainJob: Job? = null
     private val voice = Voice(app)
+
+    private val journal = Journal(app)
+    private var briefing = false
 
     // Declared before init, which already talks and so reads this.
     private val hearing = Hearing(
@@ -123,9 +127,17 @@ class Brain(app: Application) : AndroidViewModel(app) {
     fun onScreen(on: Boolean) {
         if (!on) voice.stop()
         hearing.onScreen(on)
+        if (on && !briefing && !busy && pending.isEmpty()) journal.takeDue(LocalDateTime.now())?.let(::followUp)
     }
 
     fun setListening(on: Boolean) = hearing.set(on)
+
+    private fun followUp(question: String) {
+        journal.record("(nothing yet)", question, LocalDateTime.now())
+        lastChat = 0 // so the next chat knows what was just asked
+        attention.engaged(SystemClock.elapsedRealtime())
+        say(question)
+    }
 
     fun toggleListening() {
         val on = !hearing.listening
@@ -185,10 +197,18 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private fun showBrief(tomorrow: Boolean) {
+        briefing = true
         viewModelScope.launch {
             val text = withContext(Dispatchers.IO) { if (tomorrow) manager.evening() else manager.briefing() }
             val title = if (tomorrow) "Tomorrow" else "Your day"
-            showStory(if (tomorrow) "🌙" else "☀️", title, text)
+            val question = journal.takeDue(LocalDateTime.now())
+            if (question != null) {
+                journal.record("(nothing yet)", question, LocalDateTime.now())
+                lastChat = 0
+                attention.engaged(SystemClock.elapsedRealtime())
+            }
+            showStory(if (tomorrow) "🌙" else "☀️", title, listOfNotNull(text, question).joinToString("\n"))
+            briefing = false
         }
     }
 
@@ -262,6 +282,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         // Without much memory, even the big brain gets the short prompt and no tools.
         val small = model.id == SMALL || !roomy
         light = small
+        friendly = small && model.id != SMALL
         val notes = withContext(Dispatchers.IO) { notes(small) }
         var loadedOn: String? = null
         // "on" is "gpu", or "cpu" followed by the number of cores to use.
@@ -392,6 +413,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (busy) return
         heard = text
         story = null
+        journal.notice(text, LocalDateTime.now())
         val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
         if (pending.isNotEmpty() && word in YES) return answer(true)
         if (pending.isNotEmpty() && word in NO) return answer(false)
@@ -450,6 +472,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
             Quick.Learned -> say(
                 memory.facts.takeLast(8).joinToString("\n").ifEmpty { "Nothing yet. Tell me what you like, and I'll remember." },
             )
+            Quick.ForgetChats -> {
+                journal.clear()
+                lastChat = 0
+                say("Okay, I've forgotten what we talked about.")
+            }
             Quick.ForgetLast -> say(
                 memory.facts.lastOrNull()?.let {
                     memory.forget(it)
@@ -554,6 +581,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 lastSpeed = "My last answer started after ${seconds(firstWord - started)} and finished after ${seconds(lastChat - started)}."
                 val question = pending.firstOrNull()?.question
                 val reply = plain(raw.toString())
+                if (reply.isNotEmpty()) journal.record(text, reply, LocalDateTime.now())
                 when {
                     question != null -> say(question)
                     reply.isEmpty() -> say("Sorry, can you say that another way?")
@@ -618,7 +646,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val facts = memory.facts.takeLast(if (brief) 3 else 15)
         return (if (seen.isEmpty()) "" else "Your camera just showed: $seen\n") + "Upcoming events:\n" + events.joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }.ifEmpty { "none" } +
             "\nOpen to-dos:\n" + tasks.joinToString("\n").ifEmpty { "none" } +
-            "\nAbout the user:\n" + facts.joinToString("\n").ifEmpty { "nothing yet" }
+            "\nAbout the user:\n" + facts.joinToString("\n").ifEmpty { "nothing yet" } +
+            if (friendly) "\nEarlier talk:\n" + journal.recent(LocalDateTime.now()).ifEmpty { "none" } else ""
     }
 
     fun publish() {
