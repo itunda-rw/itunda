@@ -20,9 +20,9 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     private var engine: Engine? = null
     private var chat: Conversation? = null
 
-    @Synchronized
     private var small = false
 
+    @Synchronized
     fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false) {
         this.small = small
         close()
