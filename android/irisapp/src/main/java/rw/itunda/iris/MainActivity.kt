@@ -89,6 +89,7 @@ private fun IrisChatScreen() {
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var isGenerating by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(false) }
+    var isThinking by remember { mutableStateOf(false) }
     var isResponding by remember { mutableStateOf(false) }
     var streamingText by remember { mutableStateOf("") }
     var generationError by remember { mutableStateOf<String?>(null) }
@@ -210,6 +211,7 @@ private fun IrisChatScreen() {
     LaunchedEffect(reminderScheduler) { refreshReminders() }
 
     val characterState = when {
+        isThinking -> IrisCharacterState.THINKING
         isGenerating -> IrisCharacterState.WORKING
         isListening -> IrisCharacterState.LISTENING
         isResponding -> IrisCharacterState.RESPONDING
@@ -475,6 +477,7 @@ private fun IrisChatScreen() {
                                 generationError = null
                                 streamingText = ""
                                 isGenerating = true
+                                isThinking = true
                                 generationJob = scope.launch {
                                     try {
                                         persistenceJob?.join()
@@ -492,6 +495,7 @@ private fun IrisChatScreen() {
                                             }
                                             role?.let { ConversationMessage(it, line.content) }
                                         }
+                                        isThinking = false
                                         val response = StringBuilder()
                                         inference.generate(GenerationRequest(requestMessages)) { event ->
                                             if (event is GenerationEvent.TextDelta) {
@@ -521,6 +525,7 @@ private fun IrisChatScreen() {
                                         generationError = error.message ?: "Local response failed."
                                     } finally {
                                         isGenerating = false
+                                        isThinking = false
                                         streamingText = ""
                                         runtimeStatus = runCatching { inference.getStatus().state.name }.getOrDefault("Runtime status unavailable")
                                     }
