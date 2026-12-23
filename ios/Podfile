@@ -121,3 +121,10 @@ end
 target 'FeatureShop' do
   pod 'MapLibre'
 end
+
+# Standalone Iris also consumes CoreDesignSystem, whose RouteMiniMap implementation
+# imports MapLibre. Give the Iris app target its own CocoaPods linkage so the dynamic
+# MapLibre framework is embedded in IrisApp at simulator/device launch.
+target 'IrisApp' do
+  pod 'MapLibre'
+end
