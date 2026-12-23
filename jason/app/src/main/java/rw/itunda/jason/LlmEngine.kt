@@ -21,17 +21,20 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     private var chat: Conversation? = null
 
     private var small = false
+    /** A capable model on a phone short of memory: no tools, but room for a fuller answer. */
+    private var detailed = false
 
     @Synchronized
-    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null) {
+    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null, detailed: Boolean = false) {
         this.small = small
+        this.detailed = detailed
         close()
         val next = Engine(
             EngineConfig(
                 modelPath = modelPath,
                 backend = if (gpu) Backend.GPU() else Backend.CPU(threads),
                 // A shorter memory for the small model, which also saves the phone's memory.
-                maxNumTokens = if (small) 1024 else 4096,
+                maxNumTokens = if (!small) 4096 else if (detailed) 2048 else 1024,
                 cacheDir = context.cacheDir.path,
             ),
         )
@@ -46,9 +49,14 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
         val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm"))
         chat = engine!!.createConversation(
             ConversationConfig(
-                maxOutputToken = if (small) 120 else 220,
+                maxOutputToken = if (small && !detailed) 120 else 220,
                 systemInstruction = Contents.of(
-                    if (small) {
+                    if (detailed) {
+                        "You are Jason, a warm, practical personal manager. It is $now. Reply in the user's language, " +
+                            "as a friend would talk. Use every detail they gave and suggest concrete things to do, " +
+                            "with times when it helps, in three or four short sentences with no lists or symbols. " +
+                            "You cannot add or change anything yourself.\n" + notes
+                    } else if (small) {
                         // Every extra word here is read before each new chat, so keep it very short.
                         "You are Jason, a friendly personal manager. It is $now. Answer in one or two short sentences. " +
                             "You cannot add or change anything yourself.\n" + notes

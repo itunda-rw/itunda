@@ -269,7 +269,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val gpu = on == "gpu"
             if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit() else prefs.edit().putString("loading", model.id).commit()
             try {
-                withContext(Dispatchers.IO) { llm.load(path, gpu, notes, small, on.removePrefix("cpu").toIntOrNull()) }
+                withContext(Dispatchers.IO) { llm.load(path, gpu, notes, small, on.removePrefix("cpu").toIntOrNull(), detailed = small && model.id != SMALL) }
                 loadedOn = on
             } finally {
                 prefs.edit().remove(if (gpu) "gpuTrying" else "loading").apply()
