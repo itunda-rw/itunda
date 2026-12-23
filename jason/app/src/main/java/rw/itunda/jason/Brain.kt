@@ -571,6 +571,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
+    private fun seconds(millis: Long) = "${(millis.coerceAtLeast(0) + 500) / 1000} seconds"
+
     fun say(text: String, aloud: Boolean = true) {
         bubble = text
         story = null
