@@ -297,7 +297,7 @@ private fun IrisChatScreen() {
             while (isActive) {
                 delay(1_000)
                 startupElapsedSeconds += 1
-                val status = runCatching { inference.getStatus() }.getOrNull()
+                val status = withContext(Dispatchers.IO) { runCatching { inference.getStatus() }.getOrNull() }
                 runtimeStatus = status?.detail ?: when (status?.state?.name) {
                     "LOADING" -> "The model is being loaded into phone memory."
                     "READY" -> "The local AI engine reports ready."
@@ -310,7 +310,7 @@ private fun IrisChatScreen() {
             }
         }
         try {
-            inference.load(model.file.absolutePath)
+            withContext(Dispatchers.IO) { inference.load(model.file.absolutePath) }
             runtimeReady = true
             runtimeStatus = "Ready on this device"
             modelInstallStatus = "Iris is ready."
