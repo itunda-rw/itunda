@@ -531,7 +531,7 @@ private fun IrisChatScreen() {
                                 setupError != null -> "Iris isn't ready yet. Here's what stopped: $setupError"
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
                                 modelDownloadRunning -> "I'm downloading the AI model to this phone. You can see the actual progress below."
-                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine is taking longer than expected. I am still checking its real status; chat stays disabled until it is ready."
+                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine has not finished after 3 minutes. Chat stays disabled until it is ready. To retry safely, close Iris completely from Recent Apps and reopen it; Iris will load the installed model again automatically."
                                 installedModel != null -> "The model is installed. Iris is starting the AI engine. I will keep showing elapsed time and runtime status instead of leaving you with a vague loading message."
                                 primaryModel == null -> "No AI model is configured in this app build, so I can't answer messages yet."
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
