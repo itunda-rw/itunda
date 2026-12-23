@@ -48,7 +48,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.LiteRtLocalInferenceEngine
 import rw.itunda.iris.ai.ConversationMessage
@@ -125,6 +124,7 @@ private fun IrisChatScreen() {
     var modelDownloadReceivedBytes by remember { mutableLongStateOf(0L) }
     var modelDownloadTotalBytes by remember { mutableLongStateOf(0L) }
     var setupStage by remember { mutableStateOf("Checking this device…") }
+    var startupElapsedSeconds by remember { mutableIntStateOf(0) }
     var setupError by remember { mutableStateOf<String?>(null) }
     var installedModel by remember { mutableStateOf<InstalledModel?>(null) }
     var showModels by remember { mutableStateOf(false) }
@@ -237,6 +237,7 @@ private fun IrisChatScreen() {
             } catch (cancelled: CancellationException) {
                 modelInstallStatus = "Download paused. Its partial file is kept for resuming."
                 setupStage = "Download paused"
+                modelDownloadStarted = false
                 throw cancelled
             } catch (error: Exception) {
                 setupError = error.message ?: error.javaClass.simpleName
@@ -282,15 +283,54 @@ private fun IrisChatScreen() {
         }
     }
 
+    suspend fun initializeInstalledModel(model: InstalledModel) {
+        runtimeReady = false
+        startupElapsedSeconds = 0
+        setupStage = "Loading the AI model into memory…"
+        runtimeStatus = "Iris is starting the local AI engine. This step can take several minutes on some phones."
+        modelInstallStatus = "Model downloaded and verified. Initializing the AI engine…"
+        setupError = null
+        // LiteRT initializes through a blocking native call. A coroutine timeout cannot
+        // safely stop that native call, so report elapsed time and real runtime status.
+        val monitor = scope.launch {
+            while (kotlinx.coroutines.isActive) {
+                delay(1_000)
+                startupElapsedSeconds += 1
+                val status = runCatching { inference.getStatus() }.getOrNull()
+                runtimeStatus = status?.detail ?: when (status?.state?.name) {
+                    "LOADING" -> "The model is being loaded into phone memory."
+                    "READY" -> "The local AI engine reports ready."
+                    else -> "Waiting for the local AI engine to finish initializing."
+                }
+                if (startupElapsedSeconds >= 180 && !runtimeReady) {
+                    setupStage = "AI startup is taking longer than expected"
+                    modelInstallStatus = "Still initializing after ${startupElapsedSeconds / 60} min ${startupElapsedSeconds % 60} sec. Iris has not marked itself ready."
+                }
+            }
+        }
+        try {
+            inference.load(model.file.absolutePath)
+            runtimeReady = true
+            runtimeStatus = "Ready on this device"
+            modelInstallStatus = "Iris is ready."
+            setupStage = "Ready"
+            setupError = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            runtimeReady = false
+            setupStage = "AI startup failed"
+            setupError = error.message ?: error.javaClass.simpleName
+            runtimeStatus = "Iris couldn't start the on-device AI."
+            modelInstallStatus = "The model is installed, but the AI engine did not start."
+        } finally {
+            monitor.cancel()
+        }
+    }
+
     LaunchedEffect(installedModel?.id) {
         val model = installedModel ?: return@LaunchedEffect
-        runtimeReady = false
-        setupStage = "Loading the AI model into memory…"
-        runtimeStatus = "Iris is starting. This can take a few minutes on some phones."
-        modelInstallStatus = "Model downloaded and verified. Initializing the AI engine…"
-        runCatching { withTimeout(180_000) { inference.load(model.file.absolutePath) } }
-            .onSuccess { runtimeReady = true; runtimeStatus = "Ready on this device"; modelInstallStatus = "Iris is ready."; setupStage = "Ready"; setupError = null }
-            .onFailure { runtimeReady = false; setupStage = "AI startup failed"; setupError = it.message ?: it.javaClass.simpleName; runtimeStatus = "Iris couldn't start the on-device AI."; modelInstallStatus = "The model is installed, but the AI engine did not start." }
+        initializeInstalledModel(model)
     }
 
     LaunchedEffect(reminderScheduler) { refreshReminders() }
@@ -458,6 +498,9 @@ private fun IrisChatScreen() {
                     Text(modelInstallStatus, color = Color(0xFFD5DDF8))
                     Text("Current step: $setupStage", color = Color(0xFFD5DDF8))
                     Text(runtimeStatus, color = Color(0xFFAEBCE6))
+                    if (installedModel != null && !runtimeReady) {
+                        Text("Time spent initializing: ${startupElapsedSeconds / 60} min ${startupElapsedSeconds % 60} sec", color = Color(0xFFB9C5F4))
+                    }
                     if (setupError != null) Text("What went wrong: $setupError", color = Color(0xFFFFB4AB))
                     if (modelDownloadRunning) {
                         LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFF9B91FF))
@@ -479,7 +522,8 @@ private fun IrisChatScreen() {
                                 setupError != null -> "Iris isn't ready yet. Here's what stopped: $setupError"
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
                                 modelDownloadRunning -> "I'm downloading the AI model to this phone. You can see the actual progress below."
-                                installedModel != null -> "The model is installed. Iris is starting the AI engine; this can take a few minutes on some phones."
+                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine is taking longer than expected. I am still checking its real status; chat stays disabled until it is ready."
+                                installedModel != null -> "The model is installed. Iris is starting the AI engine. I will keep showing elapsed time and runtime status instead of leaving you with a vague loading message."
                                 primaryModel == null -> "No AI model is configured in this app build, so I can't answer messages yet."
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
                                 else -> "I'm checking the app and preparing the on-device AI. If a step fails, I'll explain it here."
@@ -506,9 +550,7 @@ private fun IrisChatScreen() {
                                     if (installedModel != null) {
                                         setupStage = "Retrying AI startup…"
                                         scope.launch {
-                                            runCatching { withTimeout(180_000) { inference.load(installedModel!!.file.absolutePath) } }
-                                                .onSuccess { runtimeReady = true; setupStage = "Ready"; setupError = null; modelInstallStatus = "Iris is ready." }
-                                                .onFailure { setupStage = "AI startup failed"; setupError = it.message ?: it.javaClass.simpleName }
+                                            initializeInstalledModel(installedModel!!)
                                         }
                                     } else if (primaryModel != null) beginModelInstall(primaryModel)
                                 }) { Text(if (installedModel != null) "Retry AI startup" else "Retry download") }
