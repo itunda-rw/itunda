@@ -34,6 +34,7 @@ internal enum class IrisCharacterState(
     val message: String,
     val visualCue: String,
 ) {
+    PREPARING("I'm getting ready for you.", "…"),
     IDLE("I'm here. Tell me what you need.", "?"),
     LISTENING("I'm listening.", "…"),
     THINKING("Let me think about that.", "⋯"),
@@ -79,6 +80,7 @@ internal fun IrisCharacter(
         label = "sway",
     )
     val accent = when (state) {
+        IrisCharacterState.PREPARING -> Color(0xFF9B91FF)
         IrisCharacterState.LISTENING -> Color(0xFF63D9D1)
         IrisCharacterState.THINKING -> Color(0xFF9B91FF)
         IrisCharacterState.WORKING -> Color(0xFF8F89FF)
