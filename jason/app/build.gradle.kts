@@ -25,6 +25,8 @@ android {
         // What goes on the phone: not debuggable, same signature.
         release { signingConfig = signingConfigs.getByName("debug") }
     }
+    // The voice models are read straight from the APK, which is faster uncompressed.
+    androidResources { noCompress += listOf("onnx", "bin") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

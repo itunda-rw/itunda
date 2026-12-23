@@ -25,6 +25,9 @@ sealed interface Quick {
     data class Lead(val minutes: Int) : Quick
     data class Voice(val on: Boolean) : Quick
     data class Reminders(val on: Boolean) : Quick
+    /** [number] counts from 1; null means the next one. */
+    data class ChangeVoice(val number: Int?) : Quick
+    data class Pitch(val higher: Boolean) : Quick
 }
 
 private val NOT_A_REQUEST = Regex("\\b(cancel|stop|delete|remove|don't|dont|not)\\b|취소|삭제|하지")
@@ -92,7 +95,13 @@ fun quick(text: String): Quick? {
         "you can talk", "talk to me", "voice on" -> return Quick.Voice(true)
         "reminders off", "turn off reminders" -> return Quick.Reminders(false)
         "reminders on", "turn on reminders" -> return Quick.Reminders(true)
+        "next voice", "another voice", "try another voice", "change your voice", "change voice",
+        "다른 목소리", "다음 목소리", "목소리 바꿔", "목소리 바꿔줘",
+        -> return Quick.ChangeVoice(null)
+        "cuter", "cuter voice", "be cuter", "higher voice", "더 귀엽게", "더 귀엽게 해줘" -> return Quick.Pitch(true)
+        "lower voice", "deeper voice", "less cute", "더 낮게", "더 낮게 해줘" -> return Quick.Pitch(false)
     }
+    Regex("(?:use )?(?:voice|목소리) (\\d{1,2})(?:번)?").matchEntire(t)?.let { return Quick.ChangeVoice(it.groupValues[1].toInt()) }
     command(text.trim().trimEnd('.', '!', '?').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null
     DAY_KO.matchEntire(t)?.let { return if (it.groupValues[1] == "내일") Quick.Tomorrow else Quick.Today }

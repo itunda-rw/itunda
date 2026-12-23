@@ -4,45 +4,47 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.PlaybackParams
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
-import java.io.File
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 
-/** Loads the bundled Piper voice. It runs on the phone; nothing is sent anywhere. */
-fun loadVoice(context: Context): OfflineTts {
-    // The speech engine reads real files, so the voice is copied out of the APK once.
-    val dir = File(context.filesDir, "voice-norman")
-    val done = File(dir, ".complete")
-    if (!done.exists()) {
-        copyAssets(context, "voice", dir)
-        done.createNewFile()
-    }
-    val model = dir.listFiles()!!.first { it.name.endsWith(".onnx") }
-    return OfflineTts(
-        config = OfflineTtsConfig(
-            model = OfflineTtsModelConfig(
-                vits = OfflineTtsVitsModelConfig(
-                    model = model.path,
-                    tokens = File(dir, "tokens.txt").path,
-                    dataDir = File(dir, "espeak-ng-data").path,
-                ),
-                numThreads = 2,
+/** Which of the preset voices Jason starts with, and how much higher than recorded he talks. */
+const val DEFAULT_VOICE = 5
+const val DEFAULT_PITCH = 1.15f
+
+/** Loads the bundled Supertonic voices straight from the APK. Nothing is sent anywhere. */
+fun loadVoice(context: Context): OfflineTts = OfflineTts(
+    assetManager = context.assets,
+    config = OfflineTtsConfig(
+        model = OfflineTtsModelConfig(
+            supertonic = OfflineTtsSupertonicModelConfig(
+                durationPredictor = "voice/duration_predictor.int8.onnx",
+                textEncoder = "voice/text_encoder.int8.onnx",
+                vectorEstimator = "voice/vector_estimator.int8.onnx",
+                vocoder = "voice/vocoder.int8.onnx",
+                ttsJson = "voice/tts.json",
+                unicodeIndexer = "voice/unicode_indexer.bin",
+                voiceStyle = "voice/voice.bin",
             ),
+            numThreads = 2,
         ),
-    )
+    ),
+)
+
+/** Korean if a good part of the sentence is Hangul, otherwise English. */
+fun languageOf(sentence: String): String {
+    val hangul = sentence.count { it in '가'..'힣' }
+    val latin = sentence.count { it in 'a'..'z' || it in 'A'..'Z' }
+    return if (hangul > 0 && hangul * 2 >= latin) "ko" else "en"
 }
 
-private fun copyAssets(context: Context, from: String, to: File) {
-    val children = context.assets.list(from).orEmpty()
-    if (children.isEmpty()) {
-        context.assets.open(from).use { input -> to.outputStream().use { input.copyTo(it) } }
-    } else {
-        to.mkdirs()
-        children.forEach { copyAssets(context, "$from/$it", File(to, it)) }
-    }
-}
+fun OfflineTts.speakable(sentence: String, voice: Int) = generateWithConfig(
+    sentence,
+    GenerationConfig(sid = voice, speed = 1.05f, numSteps = 5, extra = mapOf("lang" to languageOf(sentence))),
+)
 
 private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")
 private val UNSPOKEN = Regex("[\\p{So}\\p{Cs}\\x{FE0F}\\x{200D}*_#`\"]")
@@ -67,10 +69,13 @@ class Player {
     }
 
     /** Call from one background thread only. Does nothing if [stop] was called since [mine]. */
-    fun play(samples: FloatArray, rate: Int, mine: Int) {
+    fun play(samples: FloatArray, rate: Int, mine: Int, pitch: Float) {
         val out = synchronized(this) {
             if (mine != turn) return
-            (track ?: create(rate).also { track = it }).also { it.play() }
+            (track ?: create(rate).also { track = it }).also {
+                it.playbackParams = PlaybackParams().setPitch(pitch).setSpeed(1f)
+                it.play()
+            }
         }
         var at = 0
         while (at < samples.size && mine == turn) {

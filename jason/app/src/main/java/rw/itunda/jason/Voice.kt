@@ -3,19 +3,26 @@ package rw.itunda.jason
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import com.k2fsa.sherpa.onnx.OfflineTts
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Jason speaking. English uses the bundled natural voice. Korean, which that voice cannot read,
- * and any phone where it fails to load, use Android's built-in voice.
+ * Jason speaking, in English or Korean, with the bundled voice. A phone where that voice fails
+ * falls back to Android's built-in one.
  */
 class Voice(private val context: Context) {
     private val worker = Executors.newSingleThreadExecutor()
     private val player = Player()
     private var neural: OfflineTts? = null
-    private val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("voice2", Context.MODE_PRIVATE)
     @Volatile private var broken = false
+
+    private val settings = context.getSharedPreferences("jason", Context.MODE_PRIVATE)
+
+    /** How long the last sentence took to make, for the speed check. */
+    @Volatile var lastTiming = ""
+        private set
 
     private var systemReady = false
     private var unsaid: String? = null
@@ -27,6 +34,8 @@ class Voice(private val context: Context) {
             prefs.edit().putInt("crashes", prefs.getInt("crashes", 0) + 1).putBoolean("working", false).commit()
         }
         broken = prefs.getInt("crashes", 0) >= 3
+        // The earlier English-only voice was unpacked here.
+        File(context.filesDir, "voice-norman").deleteRecursively()
         system = TextToSpeech(context) { result ->
             systemReady = result == TextToSpeech.SUCCESS
             if (systemReady) unsaid?.let { speakSystem(it, after = false) }
@@ -39,15 +48,19 @@ class Voice(private val context: Context) {
     /** [after] queues behind what is already being said instead of replacing it. */
     fun speak(text: String, after: Boolean = false) {
         if (!after) stop()
-        if (broken || text.any { it in '가'..'힣' }) return speakSystem(text, after)
+        if (broken) return speakSystem(text, after)
         val mine = player.current()
         worker.execute {
             for (sentence in sentences(text)) {
                 if (mine != player.current()) break
                 try {
-                    val audio = guarded { load()?.generate(sentence) } ?: return@execute speakSystem(text, after)
+                    val started = System.currentTimeMillis()
+                    val audio = guarded { load()?.speakable(sentence, settings.getInt("voiceNumber", DEFAULT_VOICE)) }
+                        ?: return@execute speakSystem(text, after)
+                    lastTiming = "Voice: ${(System.currentTimeMillis() - started) / 100 / 10.0} s to make " +
+                        "${audio.samples.size * 10 / audio.sampleRate / 10.0} s of speech."
                     prefs.edit().putInt("crashes", 0).apply()
-                    player.play(audio.samples, audio.sampleRate, mine)
+                    player.play(audio.samples, audio.sampleRate, mine, settings.getFloat("pitch", DEFAULT_PITCH))
                 } catch (e: Exception) {
                     broken = true
                     return@execute speakSystem(text, after)

@@ -37,6 +37,13 @@ class QuickTest {
         assertEquals(Quick.Voice(false), quick("Stop talking out loud"))
     }
 
+    @Test fun voice() {
+        assertEquals(Quick.ChangeVoice(null), quick("Next voice"))
+        assertEquals(Quick.ChangeVoice(3), quick("voice 3"))
+        assertEquals(Quick.ChangeVoice(7), quick("목소리 7번"))
+        assertEquals(Quick.Pitch(true), quick("더 귀엽게"))
+    }
+
     @Test fun leavesEverythingElseToTheModel() {
         assertNull(quick("cancel the 5 minute timer"))
         assertNull(quick("set an alarm for 7 pm on Friday"))

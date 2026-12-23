@@ -233,6 +233,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             "Battery saver: ${if (saving) "ON (this slows me down)" else "off"}",
             if (loaded) "Now: $modelName, ${if (usingGpu) "graphics chip" else "processor"}" else "Still getting ready.",
             lastSpeed,
+            voice.lastTiming,
             prefs.getString("test-$modelId", "").orEmpty(),
         ).joinToString("\n")
         story = JSONObject().put("icon", "⏱️").put("title", "Speed check").put("text", text)
@@ -321,6 +322,17 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 prefs.edit().putBoolean("voice", request.on).apply()
                 if (!request.on) voice.stop()
                 say(if (request.on) "Okay, I'll talk." else "Okay, I'll be quiet.")
+            }
+            is Quick.ChangeVoice -> {
+                val current = prefs.getInt("voiceNumber", DEFAULT_VOICE)
+                val next = request.number?.let { (it - 1).coerceIn(0, VOICES - 1) } ?: ((current + 1) % VOICES)
+                prefs.edit().putInt("voiceNumber", next).putBoolean("voice", true).apply()
+                say("Hi, I'm Jason! This is voice ${next + 1}. 안녕하세요, 저는 제이슨이에요.")
+            }
+            is Quick.Pitch -> {
+                val pitch = (prefs.getFloat("pitch", DEFAULT_PITCH) + if (request.higher) 0.1f else -0.1f).coerceIn(0.85f, 1.55f)
+                prefs.edit().putFloat("pitch", pitch).putBoolean("voice", true).apply()
+                say("How about this? 이 목소리는 어때요?")
             }
             is Quick.Reminders -> {
                 manager.enabled = request.on
@@ -498,6 +510,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        const val VOICES = 10
         const val SMALL = "qwen3-06b-q4"
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val YES = setOf("yes", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
