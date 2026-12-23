@@ -12,6 +12,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -237,8 +244,7 @@ private fun IrisChatScreen() {
             status.detail ?: status.state.name
         }.getOrElse { "Local AI runtime status unavailable." }
         storageStatus = runCatching {
-            val bytes = withContext(Dispatchers.IO) { storage.availableBytes() }
-            "Available device storage: ${bytes / (1024L * 1024L * 1024L)} GB"
+            val bytes = withContext(Dispatchers.IO) { storage.availableBytes() }            "Available device storage: ${bytes / (1024L * 1024L * 1024L)} GB"
         }.getOrElse { "Storage information is currently unavailable." }
         runCatching {
             val restored = withContext(Dispatchers.IO) { conversationStore.load() }
@@ -413,226 +419,125 @@ private fun IrisChatScreen() {
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("Iris", style = MaterialTheme.typography.headlineLarge)
-                Text("Your personal assistant", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!showModels) {
-                    TextButton(onClick = { showMemoryManager = true }) { Text("Memories") }
-                    TextButton(onClick = { refreshReminders(); showReminderManager = true }) { Text("My reminders") }
-                    TextButton(onClick = {
-                        editingReminderId = null
-                        reminderTitle = ""
-                        reminderDateTime = System.currentTimeMillis() + 5 * 60 * 1000L
-                        showReminderEditor = true
-                    }) { Text("Reminder") }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080D20), Color(0xFF111B3A), Color(0xFF211A43))))) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("IRIS", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                    Text("YOUR AI COMPANION", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9C5F4))
                 }
-                if (!showModels && messages.isNotEmpty()) {
-                    TextButton(onClick = { showClearConfirmation = true }) { Text("Clear") }
+                Surface(color = Color(0xFF172746), shape = RoundedCornerShape(50)) {
+                    Text(if (runtimeReady) "● READY" else "● PREPARING", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = if (runtimeReady) Color(0xFF7CE6C1) else Color(0xFFFFD18A), style = MaterialTheme.typography.labelMedium)
                 }
-                Button(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Setup") }
+                TextButton(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Setup", color = Color.White) }
             }
-        }
-        Card(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(if (showModels) "Iris setup" else "Your personal assistant",
-                    style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (showModels) "${availableModels.size} approved models available. No unverified model can be installed."
-                    else when {
-                        runtimeReady -> "Ready to help"
-                        modelDownloadRunning || installedModel == null -> "Iris is getting ready…"
-                        else -> "Iris needs attention. Open Setup for details."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                if (showModels) {
-                    Text(
-                        runtimeStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        modelInstallStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 4.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (showModels) {
+                Column(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Iris setup", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(storageStatus, color = Color(0xFFD5DDF8))
+                    Text(modelInstallStatus, color = Color(0xFFD5DDF8))
+                    Text(runtimeStatus, color = Color(0xFFAEBCE6))
                     if (modelDownloadRunning) {
-                        LinearProgressIndicator(
-                            progress = modelDownloadProgress,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        )
-                    }
+                        LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFF9B91FF))
+                        Text("Iris is preparing in the background. You can leave this screen; setup will resume when you return.", color = Color(0xFFD5DDF8))
+                    } else if (installedModel == null && primaryModel != null) Button(onClick = { beginModelInstall(primaryModel) }) { Text("Retry setup") }
+                    if (installedModel != null) Text("Setup files verified on this device.", color = Color(0xFF7CE6C1))
+                    Text("Your conversations stay on this device. The assistant responds when its local model is ready.", color = Color(0xFFAEBCE6))
                 }
-            }
-        }
-        if (!showModels) {
-            IrisCharacter(
-                state = characterState,
-                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-            )
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(messages, key = { it.id }) { line ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (line.role == "user") MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                        ),
-                    ) { Text(line.content, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge) }
-                }
+            } else {
+                IrisCharacter(state = characterState, modifier = Modifier.fillMaxWidth().height(224.dp).padding(top = 2.dp))
                 if (messages.isEmpty()) {
-                    item {
-                        Text("Ask Iris to help plan your day, find information, or organize tasks. Your encrypted conversation history stays on this device.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("I'm here with you.", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                        Text("Tell me what you want to get done.", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFB9C5F4), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { input = "Show my schedule today" }) { Text("🗓 My day", color = Color(0xFFE2DFFF)) }
+                            TextButton(onClick = { editingReminderId = null; reminderTitle = ""; reminderDateTime = System.currentTimeMillis() + 5 * 60 * 1000L; showReminderEditor = true }) { Text("⏰ Reminder", color = Color(0xFFE2DFFF)) }
+                        }
                     }
-                }
-            }
-            Text(persistenceStatus, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (generationError != null) {
-                Text(generationError!!, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp))
-            }
-            if (streamingText.isNotEmpty()) {
-                Card(Modifier.fillMaxWidth()) { Text(streamingText, Modifier.padding(14.dp)) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = input, onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Talk to Iris…", style = MaterialTheme.typography.bodyLarge) }, maxLines = 4)
-                Button(
-                    onClick = {
-                        if (isGenerating) {
-                            inference.cancelActiveGeneration()
-                            generationJob?.cancel()
-                        } else {
-                            val prompt = input.trim()
-                            if (prompt.isNotEmpty() && historyReady && (runtimeReady || isCalendarRequest(prompt))) {
-                                val pending = StoredConversationMessage(
-                                    id = UUID.randomUUID().toString(), role = "user", content = prompt,
-                                    createdAtEpochMillis = System.currentTimeMillis(),
-                                )
-                                messages.add(pending)
-                                input = ""
-                                generationError = null
-                                streamingText = ""
-                                isGenerating = true
-                                isThinking = true
-                                if (isCalendarRequest(prompt)) {
-                                    generationJob = scope.launch {
-                                        try {
-                                            persistenceJob?.join()
-                                            val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }
-                                            messages.clear()
-                                            messages.addAll(saved)
-                                            if (calendarReader.hasPermission()) {
-                                                appendCalendarResult(withContext(Dispatchers.IO) { calendarReader.today().asPlainLanguage() })
-                                            } else {
-                                                pendingCalendarPrompt = prompt
-                                                isGenerating = false
-                                                isThinking = false
-                                                calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-                                            }
-                                        } catch (error: Exception) {
-                                            generationError = error.message ?: "I couldn't read your calendar."
-                                            isGenerating = false
-                                            isThinking = false
-                                        }
+                } else {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        items(messages, key = { it.id }) { line ->
+                            val fromUser = line.role == "user"
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(0.88f),
+                                    color = if (fromUser) Color(0xFF514A91) else Color(0xFF172746),
+                                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (fromUser) 5.dp else 18.dp, bottomStart = if (fromUser) 18.dp else 5.dp),
+                                ) {
+                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                        Text(if (fromUser) "YOU" else "IRIS", style = MaterialTheme.typography.labelSmall, color = if (fromUser) Color(0xFFE1DDFF) else Color(0xFF8FE5D0))
+                                        Text(line.content, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                                     }
-                                } else {
-                                generationJob = scope.launch {
-                                    try {
-                                        persistenceJob?.join()
-                                        val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }
-                                        messages.clear()
-                                        messages.addAll(saved)
-                                        persistenceStatus = "Encrypted on-device history"
-                                        val requestMessages = buildList {
-                                            add(ConversationMessage(MessageRole.SYSTEM, IRIS_SYSTEM_PROMPT))
-                                            addAll(messages.mapNotNull { line ->
-                                                val role = when (line.role) {
-                                                    "user" -> MessageRole.USER
-                                                    "assistant" -> MessageRole.ASSISTANT
-                                                    "system" -> MessageRole.SYSTEM
-                                                    "tool" -> MessageRole.TOOL
-                                                    else -> null
-                                                }
-                                                role?.let { ConversationMessage(it, line.content) }
-                                            })
-                                        }
-                                        isThinking = false
-                                        val response = StringBuilder()
-                                        inference.generate(GenerationRequest(requestMessages)) { event ->
-                                            if (event is GenerationEvent.TextDelta) {
-                                                response.append(event.text)
-                                                scope.launch { streamingText = response.toString() }
-                                            }
-                                        }
-                                        val answer = response.toString().trim()
-                                        if (answer.isNotEmpty()) {
-                                            val assistant = StoredConversationMessage(
-                                                id = UUID.randomUUID().toString(), role = "assistant", content = answer,
-                                                createdAtEpochMillis = System.currentTimeMillis(),
-                                            )
-                                            val updated = withContext(Dispatchers.IO) { conversationStore.append(assistant) }
-                                            messages.clear()
-                                            messages.addAll(updated)
-                                            streamingText = ""
-                                            isResponding = true
-                                            scope.launch { delay(1800); isResponding = false }
-                                        } else {
-                                            generationError = "The local model returned an empty response. Please try again."
-                                        }
-                                    } catch (cancelled: CancellationException) {
-                                        generationError = "Response stopped."
-                                        throw cancelled
-                                    } catch (error: Exception) {
-                                        generationError = error.message ?: "Local response failed."
-                                    } finally {
-                                        isGenerating = false
-                                        isThinking = false
-                                        streamingText = ""
-                                        runtimeStatus = runCatching { inference.getStatus().state.name }.getOrDefault("Runtime status unavailable")
-                                    }
-                                }
                                 }
                             }
                         }
-                    },
-                    enabled = isGenerating || (input.isNotBlank() && historyReady && (runtimeReady || isCalendarRequest(input))),
-                ) { Text(if (isGenerating) "Stop" else "Send") }
-            }
-        } else {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Iris setup")
-                Text(storageStatus)
-                Text(modelInstallStatus)
-                if (modelDownloadRunning) {
-                    LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth())
-                    Text("Preparing the on-device assistant. Keep Iris open; setup will resume automatically if interrupted.")
-                } else if (installedModel == null && primaryModel != null) {
-                    Button(onClick = { beginModelInstall(primaryModel) }) { Text("Retry setup") }
+                    }
                 }
-                if (installedModel != null) Text("Setup files verified on this device.")
-                Text("Your messages are processed on this device. Responses are available when the local model is ready.")
+                if (generationError != null) Text(generationError!!, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
+                if (streamingText.isNotEmpty()) Surface(color = Color(0xFF172746), shape = RoundedCornerShape(16.dp)) { Text(streamingText, Modifier.fillMaxWidth().padding(14.dp), color = Color.White) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f),
+                        placeholder = { Text("Give Iris a mission…", color = Color(0xFF9CAAD1)) }, maxLines = 3, shape = RoundedCornerShape(28.dp),
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFF9B91FF), unfocusedBorderColor = Color(0xFF53618B), cursorColor = Color(0xFFB9AEFF)),
+                    )
+                    Button(
+                        onClick = {
+                            if (isGenerating) { inference.cancelActiveGeneration(); generationJob?.cancel() }
+                            else {
+                                val prompt = input.trim()
+                                if (prompt.isNotEmpty() && historyReady && (runtimeReady || isCalendarRequest(prompt))) {
+                                    val pending = StoredConversationMessage(id = UUID.randomUUID().toString(), role = "user", content = prompt, createdAtEpochMillis = System.currentTimeMillis())
+                                    messages.add(pending); input = ""; generationError = null; streamingText = ""; isGenerating = true; isThinking = true
+                                    if (isCalendarRequest(prompt)) {
+                                        generationJob = scope.launch {
+                                            try {
+                                                persistenceJob?.join()
+                                                val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }; messages.clear(); messages.addAll(saved)
+                                                if (calendarReader.hasPermission()) appendCalendarResult(withContext(Dispatchers.IO) { calendarReader.today().asPlainLanguage() })
+                                                else { pendingCalendarPrompt = prompt; isGenerating = false; isThinking = false; calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR) }
+                                            } catch (error: Exception) { generationError = error.message ?: "I couldn't read your calendar."; isGenerating = false; isThinking = false }
+                                        }
+                                    } else {
+                                        generationJob = scope.launch {
+                                            try {
+                                                persistenceJob?.join()
+                                                val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }; messages.clear(); messages.addAll(saved); persistenceStatus = "Encrypted on-device history"
+                                                val requestMessages = buildList {
+                                                    add(ConversationMessage(MessageRole.SYSTEM, IRIS_SYSTEM_PROMPT))
+                                                    addAll(messages.mapNotNull { line ->
+                                                        val role = when (line.role) { "user" -> MessageRole.USER; "assistant" -> MessageRole.ASSISTANT; "system" -> MessageRole.SYSTEM; "tool" -> MessageRole.TOOL; else -> null }
+                                                        role?.let { ConversationMessage(it, line.content) }
+                                                    })
+                                                }
+                                                isThinking = false
+                                                val response = StringBuilder()
+                                                inference.generate(GenerationRequest(requestMessages)) { event -> if (event is GenerationEvent.TextDelta) { response.append(event.text); scope.launch { streamingText = response.toString() } } }
+                                                val answer = response.toString().trim()
+                                                if (answer.isNotEmpty()) {
+                                                    val assistant = StoredConversationMessage(id = UUID.randomUUID().toString(), role = "assistant", content = answer, createdAtEpochMillis = System.currentTimeMillis())
+                                                    val updated = withContext(Dispatchers.IO) { conversationStore.append(assistant) }; messages.clear(); messages.addAll(updated); streamingText = ""; isResponding = true; scope.launch { delay(1800); isResponding = false }
+                                                } else generationError = "The local model returned an empty response. Please try again."
+                                            } catch (cancelled: CancellationException) { generationError = "Response stopped."; throw cancelled }
+                                            catch (error: Exception) { generationError = error.message ?: "Local response failed." }
+                                            finally { isGenerating = false; isThinking = false; streamingText = ""; runtimeStatus = runCatching { inference.getStatus().state.name }.getOrDefault("Runtime status unavailable") }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        enabled = isGenerating || (input.isNotBlank() && historyReady && (runtimeReady || isCalendarRequest(input))),
+                        shape = RoundedCornerShape(28.dp),
+                    ) { Text(if (isGenerating) "Stop" else "➤") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showMemoryManager = true }) { Text("✧ Memory", color = Color(0xFFCDD5F4)) }
+                    TextButton(onClick = { refreshReminders(); showReminderManager = true }) { Text("◷ Reminders", color = Color(0xFFCDD5F4)) }
+                    TextButton(onClick = { if (messages.isNotEmpty()) showClearConfirmation = true }) { Text("⌫ Clear", color = Color(0xFFCDD5F4)) }
+                }
+                Text(persistenceStatus, Modifier.fillMaxWidth(), color = Color(0xFF8392BC), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
-}
+}}
