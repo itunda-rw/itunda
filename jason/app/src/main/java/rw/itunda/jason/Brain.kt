@@ -118,14 +118,19 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 // One download at a time: the brain first.
                 if (loaded) EARS.forEach { file ->
                     when (val state = withContext(Dispatchers.IO) { store.state(file) }) {
-                        DownloadState.Missing -> store.start(file, wifiOnly = true)?.let { setStatus(it, -1) }
+                        DownloadState.Missing -> store.start(file, wifiOnly = true)?.let {
+                            setStatus(it, -1)
+                            return@launch
+                        }
                         is DownloadState.Failed -> {
                             store.cancel(file)
                             setStatus("My ears didn't download. ${state.reason}", -1)
+                            return@launch // tried again the next time Jason is opened
                         }
                         is DownloadState.Running -> if (file == EARS[0]) {
                             val percent = (state.done * 100 / state.total).toInt().coerceIn(0, 100)
                             if (state.waiting) setupChoice = "mobileears" to "Use mobile data"
+                            else if (setupChoice?.first == "mobileears") setupChoice = null
                             setStatus("Getting my ears ready… $percent%", percent)
                         }
                         DownloadState.Ready -> {}
