@@ -325,7 +325,7 @@ function sticker(r){const c=cv.width,h=cv.height;if(cut.width!==c||cut.height!==
  g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-over';
  tint('#fff');for(let i=0;i<20;i++)g.drawImage(cut,Math.cos(i*Math.PI/10)*8*r,Math.sin(i*Math.PI/10)*8*r);
  tint('#7a2f5c');g.globalAlpha=.25;g.drawImage(cut,9*r,13*r);g.restore()}
-function frame(ms){if(ms-(window.drawn||0)<(window.thinking?120:32)){requestAnimationFrame(frame);return}window.drawn=ms;const t=ms/1000,dt=Math.min(.05,t-last);last=t;
+function frame(ms){if(ms-(window.drawn||0)<(window.thinking?250:32)){requestAnimationFrame(frame);return}window.drawn=ms;const t=ms/1000,dt=Math.min(.05,t-last);last=t;
  const r=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
  g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);g.lineJoin='round';g.lineCap='round';
  if(t>autoAt){const l=['Calm','Calm','Smile','Grin','Calm','Wink'];auto=l[Math.floor(Math.random()*l.length)];autoAt=t+(auto==='Wink'?.7:1.8+Math.random()*2.5)}

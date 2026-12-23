@@ -1,5 +1,7 @@
 package rw.itunda.jason
 
+import java.time.LocalTime
+
 /**
  * Requests simple enough to understand with plain code, so they are instant and never depend on
  * the model. Anything unclear returns null and goes to the model.
@@ -13,6 +15,16 @@ sealed interface Quick {
     data object SmallBrain : Quick
     data object BigBrain : Quick
     data object GraphicsOff : Quick
+    /** [day] is "today", "tomorrow", a weekday name, or empty for the next such time. */
+    data class Event(val title: String, val day: String, val time: LocalTime) : Quick
+    data class Remember(val fact: String) : Quick
+    data class AddTask(val task: String) : Quick
+    data class Done(val words: String) : Quick
+    data object Tasks : Quick
+    data class Briefing(val morning: Boolean, val time: LocalTime) : Quick
+    data class Lead(val minutes: Int) : Quick
+    data class Voice(val on: Boolean) : Quick
+    data class Reminders(val on: Boolean) : Quick
 }
 
 private val NOT_A_REQUEST = Regex("\\b(cancel|stop|delete|remove|don't|dont|not)\\b|취소|삭제|하지")
@@ -23,6 +35,50 @@ private val ALARM = Regex("(?:please )?(?:(?:set )?(?:an |the )?alarm (?:for|at)
 private val DAY = Regex("(?:what(?:'s| is) (?:on )?|brief me(?: on| for)? ?|(?:show (?:me )?)?my schedule(?: for)? ?)?(today|tomorrow)?(?:'s schedule)?")
 private val DAY_KO = Regex("(오늘|내일)\\s*(일정|스케줄).{0,8}")
 
+private const val CLOCK = "(\\d{1,2})(?::(\\d\\d))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?"
+private const val DAYS = "today|tomorrow|(?:on )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+private fun words(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
+private val EVENT = words("(?:please )?(?:add|schedule|book|put|i have|remind me to) (?:(?:a|an) )?(.+?)(?: ($DAYS))? at $CLOCK(?: ($DAYS))?")
+private val REMEMBER = words("(?:please )?remember (?:that )?(.+)")
+private val TASK = words("(?:please )?(?:add (?:a )?to-?do:? |add to my (?:to-?do )?list:? |remind me to )(.+)")
+private val DONE = words("(?:i(?:'ve| have)? )?(?:finished|done with|completed) (.+)")
+private val BRIEFING = words(".*\\b(morning|evening) briefing (?:at|to) $CLOCK")
+private val WAKE_BRIEFING = words("wake me (?:up )?with (?:the |my )?briefing at $CLOCK")
+private val LEAD = words("remind me (\\d{1,3}) ?(?:minutes?|mins?) before.*")
+
+/** A clock time as people say it. With no am or pm, 1 to 7 means afternoon or evening. */
+private fun clock(hourText: String, minuteText: String, half: String, morning: Boolean? = null): LocalTime? {
+    var hour = hourText.toInt()
+    val minute = minuteText.toIntOrNull() ?: 0
+    if (half.isNotEmpty()) {
+        if (hour !in 1..12) return null
+        hour = hour % 12 + if (half.startsWith("p", true)) 12 else 0
+    } else if (hour in 1..11) {
+        if (morning == false || (morning == null && hour <= 7)) hour += 12
+    }
+    return if (hour in 0..23 && minute in 0..59) LocalTime.of(hour, minute) else null
+}
+
+/** Things to save or change. These keep the person's own capitals. */
+private fun command(text: String): Quick? {
+    WAKE_BRIEFING.matchEntire(text)?.destructured?.let { (h, m, half) ->
+        return clock(h, m, half, morning = true)?.let { Quick.Briefing(true, it) }
+    }
+    BRIEFING.matchEntire(text)?.destructured?.let { (which, h, m, half) ->
+        val morning = which.equals("morning", true)
+        return clock(h, m, half, morning)?.let { Quick.Briefing(morning, it) }
+    }
+    LEAD.matchEntire(text)?.let { return Quick.Lead(it.groupValues[1].toInt()) }
+    EVENT.matchEntire(text)?.destructured?.let { (title, before, h, m, half, after) ->
+        val day = before.ifEmpty { after }.lowercase().removePrefix("on ")
+        return clock(h, m, half)?.let { Quick.Event(title.replaceFirstChar(Char::uppercase), day, it) }
+    }
+    TASK.matchEntire(text)?.let { return Quick.AddTask(it.groupValues[1]) }
+    REMEMBER.matchEntire(text)?.let { return Quick.Remember(it.groupValues[1]) }
+    DONE.matchEntire(text)?.let { return Quick.Done(it.groupValues[1]) }
+    return null
+}
+
 fun quick(text: String): Quick? {
     val t = text.trim().lowercase().trimEnd('.', '!', '?').replace('’', '\'')
     when (t) {
@@ -31,7 +87,13 @@ fun quick(text: String): Quick? {
         "use the big brain", "be smarter" -> return Quick.BigBrain
         "graphics off" -> return Quick.GraphicsOff
         "brief me", "my schedule" -> return Quick.Today
+        "to-dos", "todos", "my to-do list", "what do i need to do" -> return Quick.Tasks
+        "stop talking", "be quiet", "stop talking out loud", "voice off" -> return Quick.Voice(false)
+        "you can talk", "talk to me", "voice on" -> return Quick.Voice(true)
+        "reminders off", "turn off reminders" -> return Quick.Reminders(false)
+        "reminders on", "turn on reminders" -> return Quick.Reminders(true)
     }
+    command(text.trim().trimEnd('.', '!', '?').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null
     DAY_KO.matchEntire(t)?.let { return if (it.groupValues[1] == "내일") Quick.Tomorrow else Quick.Today }
     DAY.matchEntire(t)?.let { m ->

@@ -25,16 +25,13 @@ class SmokeTest {
         val model = MODELS.first { it.id == "qwen3-06b" }
         val file = File(context.cacheDir, model.file)
         URL(model.url).openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
-        val asked = mutableListOf<Action>()
-        LlmEngine(context, DeviceTools(context) { asked += it }).use { llm ->
-            llm.load(file.path, gpu = false)
+        LlmEngine(context, DeviceTools(context) {}).use { llm ->
+            llm.load(file.path, gpu = false, small = true)
+            Log.i("JasonSmoke", "test speed: ${runBlocking { llm.measure() }} letters a second")
+            val started = System.currentTimeMillis()
             val hello = runBlocking { llm.send("Say hello in five words.").toList() }.joinToString("")
-            Log.i("JasonSmoke", "hello: $hello")
+            Log.i("JasonSmoke", "hello after ${System.currentTimeMillis() - started} ms: $hello")
             assertTrue("empty reply", visibleText(hello).isNotBlank())
-            // Tool use by a 0.6B model is not guaranteed, so this is logged rather than asserted.
-            llm.newChat()
-            val timer = runBlocking { llm.send("Start a timer for 90 seconds called tea.").toList() }.joinToString("")
-            Log.i("JasonSmoke", "timer: $timer | proposed: ${asked.map { it.question }}")
         }
     }
 }

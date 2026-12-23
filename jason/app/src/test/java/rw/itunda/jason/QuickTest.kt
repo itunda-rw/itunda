@@ -1,5 +1,6 @@
 package rw.itunda.jason
 
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -26,10 +27,18 @@ class QuickTest {
         assertEquals(Quick.Today, quick("오늘 일정 알려줘"))
     }
 
+    @Test fun eventsAndSettings() {
+        assertEquals(Quick.Event("Meeting with Eric", "tomorrow", LocalTime.of(15, 0)), quick("Add a meeting with Eric tomorrow at 3"))
+        assertEquals(Quick.Event("Dentist", "friday", LocalTime.of(9, 30)), quick("book dentist at 9:30 am on Friday"))
+        assertEquals(Quick.Briefing(true, LocalTime.of(6, 30)), quick("wake me with the briefing at 6:30"))
+        assertEquals(Quick.Lead(90), quick("Remind me 90 minutes before meetings"))
+        assertEquals(Quick.Remember("I don't like early meetings"), quick("Remember I don't like early meetings."))
+        assertEquals(Quick.AddTask("cancel the gym"), quick("remind me to cancel the gym"))
+        assertEquals(Quick.Voice(false), quick("Stop talking out loud"))
+    }
+
     @Test fun leavesEverythingElseToTheModel() {
         assertNull(quick("cancel the 5 minute timer"))
-        assertNull(quick("add a meeting today at 3"))
-        assertNull(quick("wake me with the briefing at 6:30"))
         assertNull(quick("set an alarm for 7 pm on Friday"))
         assertNull(quick("what"))
     }

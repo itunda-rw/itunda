@@ -6,8 +6,12 @@ import android.content.Context
 import android.speech.tts.TextToSpeech
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +46,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var loaded = false
     private var usingGpu = false
     private var modelName = ""
+    private var modelId = ""
     private var lastSpeed = "I haven't answered anything yet."
     private var lastChat = 0L
     private val pending = mutableListOf<Action>()
@@ -108,7 +113,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private suspend fun getReady() {
         val memoryInfo = ActivityManager.MemoryInfo()
         getApplication<Application>().getSystemService(ActivityManager::class.java).getMemoryInfo(memoryInfo)
-        val small = MODELS.first { it.id == "qwen3-06b" }
+        val small = MODELS.first { it.id == SMALL }
         val big = memoryInfo.totalMem > 7_000_000_000L && !prefs.getBoolean("small", false)
         var model = if (big) MODELS.first { it.id == "gemma4-e2b" } else small
         // A "gpuTrying" mark left behind means the app died while using the graphics chip.
@@ -158,31 +163,57 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Loads on the graphics chip, which is much faster, and falls back to the processor. */
+    /** Loads the model the fastest way for this phone. The first time, it tries both and compares. */
     private suspend fun wake(model: Model) {
         val path = store.file(model).path
-        val notes = withContext(Dispatchers.IO) { notes() }
-        usingGpu = prefs.getInt("gpuStrikes", 0) < 2
-        if (usingGpu) {
-            prefs.edit().putBoolean("gpuTrying", true).commit()
+        val notes = withContext(Dispatchers.IO) { notes(model.id == SMALL) }
+        val small = model.id == SMALL
+        val gpuAllowed = prefs.getInt("gpuStrikes", 0) < 2
+        var choice = prefs.getString("fast-${model.id}", null)
+        var loadedOn: String? = null
+        suspend fun load(on: String) {
+            val mark = if (on == "gpu") "gpuTrying" else "loading"
+            if (on == "gpu") prefs.edit().putBoolean(mark, true).commit() else prefs.edit().putString(mark, model.id).commit()
             try {
-                withContext(Dispatchers.IO) { llm.load(path, true, notes) }
+                withContext(Dispatchers.IO) { llm.load(path, on == "gpu", notes, small) }
+                loadedOn = on
+            } finally {
+                prefs.edit().remove(mark).apply()
+            }
+        }
+        if (choice == null && gpuAllowed) {
+            setStatus("Finding the fastest way to run. Only this once…", -1)
+            val gpuSpeed = try {
+                load("gpu")
+                prefs.edit().putBoolean("gpuTrying", true).commit()
+                withContext(Dispatchers.IO) { llm.measure() }
             } catch (e: Exception) {
                 prefs.edit().putInt("gpuStrikes", 2).apply()
-                usingGpu = false
-            }
-            prefs.edit().remove("gpuTrying").apply()
-        }
-        if (!usingGpu) {
-            prefs.edit().putString("loading", model.id).commit()
-            try {
-                withContext(Dispatchers.IO) { llm.load(path, false, notes) }
+                0.0
             } finally {
-                prefs.edit().remove("loading").apply()
+                prefs.edit().remove("gpuTrying").apply()
             }
-            prefs.edit().remove("fails-${model.id}").apply()
+            load("cpu")
+            val cpuSpeed = withContext(Dispatchers.IO) { llm.measure() }
+            choice = if (gpuSpeed > cpuSpeed) "gpu" else "cpu"
+            prefs.edit().putString("fast-${model.id}", choice)
+                .putString("test-${model.id}", "In my test the graphics chip wrote ${gpuSpeed.toInt()} letters a second and the processor ${cpuSpeed.toInt()}.")
+                .apply()
         }
+        if (!gpuAllowed || choice == null) choice = "cpu"
+        if (loadedOn != choice) {
+            try {
+                load(choice)
+            } catch (e: Exception) {
+                if (choice != "gpu") throw e
+                prefs.edit().putInt("gpuStrikes", 2).apply()
+                load("cpu")
+            }
+        }
+        prefs.edit().remove("fails-${model.id}").apply()
+        usingGpu = loadedOn == "gpu"
         modelName = model.title
+        modelId = model.id
         loaded = true
         lastChat = System.currentTimeMillis()
     }
@@ -236,7 +267,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Speed -> say(
                 if (!loaded) "I'm still getting ready."
-                else "I'm using $modelName on the ${if (usingGpu) "graphics chip" else "main processor"}. $lastSpeed",
+                else "I'm using $modelName on the ${if (usingGpu) "graphics chip" else "main processor"}. $lastSpeed " +
+                    prefs.getString("test-$modelId", ""),
             )
             Quick.SmallBrain, Quick.BigBrain -> {
                 prefs.edit().putBoolean("small", request == Quick.SmallBrain).apply()
@@ -248,9 +280,53 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 say("Okay, I'll stop using the graphics chip.")
                 reload()
             }
+            is Quick.Event -> offer(Action.Event(request.title, dateFor(request.day, request.time), 60))
+            is Quick.Remember -> {
+                memory.remember(request.fact)
+                changed("Okay, I'll remember that.")
+            }
+            is Quick.AddTask -> {
+                memory.addTask(request.task)
+                changed("Added to your to-do list.")
+            }
+            is Quick.Done -> changed(memory.completeTask(request.words)?.let { "Nice. I ticked off $it." } ?: "I couldn't find that one on your list.")
+            Quick.Tasks -> say(memory.tasks.joinToString("\n").ifEmpty { "Your to-do list is empty." })
+            is Quick.Briefing -> {
+                manager.prefs = if (request.morning) manager.prefs.copy(morning = request.time) else manager.prefs.copy(evening = request.time)
+                say("Okay, your ${if (request.morning) "morning" else "evening"} briefing is at ${request.time.format(CLOCK_FORMAT)}.")
+            }
+            is Quick.Lead -> {
+                manager.prefs = manager.prefs.copy(leadMinutes = request.minutes.coerceIn(5, 240))
+                say("Okay, I'll remind you ${manager.prefs.leadMinutes} minutes before.")
+            }
+            is Quick.Voice -> {
+                prefs.edit().putBoolean("voice", request.on).apply()
+                if (!request.on) speech?.stop()
+                say(if (request.on) "Okay, I'll talk." else "Okay, I'll be quiet.")
+            }
+            is Quick.Reminders -> {
+                manager.enabled = request.on
+                say(if (request.on) "Reminders are on." else "Reminders are off.")
+            }
             null -> if (loaded) ask(text)
             else say("I'm still getting ready. For now I can do timers, alarms, today and tomorrow.")
         }
+    }
+
+    private fun dateFor(day: String, time: LocalTime): LocalDateTime {
+        val today = LocalDate.now()
+        val date = when (day) {
+            "today" -> today
+            "tomorrow" -> today.plusDays(1)
+            "" -> if (time.isAfter(LocalTime.now())) today else today.plusDays(1)
+            else -> today.with(TemporalAdjusters.next(DayOfWeek.valueOf(day.uppercase())))
+        }
+        return date.atTime(time)
+    }
+
+    private fun changed(reply: String) {
+        lastChat = 0 // the notes changed, so the next chat reads them again
+        say(reply)
     }
 
     private fun offer(action: Action) {
@@ -287,7 +363,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) {
                     // A fresh chat now and then keeps the time and schedule current.
-                    if (System.currentTimeMillis() - lastChat > 30 * 60_000) llm.newChat(notes())
+                    if (System.currentTimeMillis() - lastChat > 30 * 60_000) llm.newChat(notes(modelId == SMALL))
                     try {
                         stream()
                     } catch (e: CancellationException) {
@@ -295,7 +371,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     } catch (e: Exception) {
                         if (raw.isNotEmpty()) throw e
                         // Usually the chat grew too long. Start over and ask once more.
-                        llm.newChat(notes())
+                        llm.newChat(notes(modelId == SMALL))
                         stream()
                     }
                 }
@@ -378,11 +454,13 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    private fun notes(): String {
-        val events = manager.upcoming().take(10)
+    private fun notes(brief: Boolean): String {
+        val events = manager.upcoming().take(if (brief) 3 else 10)
+        val tasks = memory.tasks.take(if (brief) 3 else 15)
+        val facts = memory.facts.takeLast(if (brief) 3 else 15)
         return "Upcoming events:\n" + events.joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }.ifEmpty { "none" } +
-            "\nOpen to-dos:\n" + memory.tasks.take(15).joinToString("\n").ifEmpty { "none" } +
-            "\nAbout the user:\n" + memory.facts.takeLast(15).joinToString("\n").ifEmpty { "nothing yet" }
+            "\nOpen to-dos:\n" + tasks.joinToString("\n").ifEmpty { "none" } +
+            "\nAbout the user:\n" + facts.joinToString("\n").ifEmpty { "nothing yet" }
     }
 
     fun publish() {
@@ -410,6 +488,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        const val SMALL = "qwen3-06b"
+        val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val YES = setOf("yes", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
         val NO = setOf("no", "nope", "cancel", "don't", "아니", "아니요", "취소")
     }
