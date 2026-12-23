@@ -273,6 +273,7 @@ private fun IrisChatScreen() {
         isThinking -> IrisCharacterState.THINKING
         isGenerating -> IrisCharacterState.WORKING
         isResponding -> IrisCharacterState.RESPONDING
+        !runtimeReady -> IrisCharacterState.PREPARING
         else -> IrisCharacterState.IDLE
     }
 
@@ -446,34 +447,31 @@ private fun IrisChatScreen() {
                     style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (showModels) "${availableModels.size} approved models available. No unverified model can be installed."
-                    else runtimeStatus,
+                    else when {
+                        runtimeReady -> "Ready to help"
+                        modelDownloadRunning || installedModel == null -> "Iris is getting ready…"
+                        else -> "Iris needs attention. Open Setup for details."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 6.dp),
                 )
-                if (!showModels) {
+                if (showModels) {
+                    Text(
+                        runtimeStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Text(
                         modelInstallStatus,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (modelDownloadRunning) {
                         LinearProgressIndicator(
                             progress = modelDownloadProgress,
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        )
-                    }
-                    if (installedModel == null) {
-                        TextButton(
-                            onClick = { showModels = true },
-                            modifier = Modifier.padding(top = 2.dp),
-                        ) { Text(if (modelDownloadRunning) "View setup progress" else "View setup status") }
-                    } else {
-                        Text(
-                            "Iris setup files are verified on this device. Local assistant replies will be enabled after runtime verification.",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 6.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
