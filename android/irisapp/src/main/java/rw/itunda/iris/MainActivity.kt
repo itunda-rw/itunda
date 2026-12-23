@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.LiteRtLocalInferenceEngine
 import rw.itunda.iris.ai.ConversationMessage
@@ -293,7 +294,7 @@ private fun IrisChatScreen() {
         // LiteRT initializes through a blocking native call. A coroutine timeout cannot
         // safely stop that native call, so report elapsed time and real runtime status.
         val monitor = scope.launch {
-            while (kotlinx.coroutines.isActive) {
+            while (isActive) {
                 delay(1_000)
                 startupElapsedSeconds += 1
                 val status = runCatching { inference.getStatus() }.getOrNull()
