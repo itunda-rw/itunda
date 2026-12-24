@@ -27,12 +27,12 @@ class Inbox(
 
     fun add(note: Note, pause: Long = PAUSE) {
         fresh += note
-        wait(pause)
+        after(pause)
     }
 
     /** Still typing: give them time to finish. */
     fun typing() {
-        if (fresh.isNotEmpty()) wait(PAUSE)
+        if (fresh.isNotEmpty()) after(PAUSE)
     }
 
     /** Held back until what he is doing now is finished. */
@@ -42,10 +42,10 @@ class Inbox(
 
     /** Something finished, so there may be a message to get to. */
     fun poke() {
-        if (fresh.isNotEmpty() || later.isNotEmpty()) wait(300)
+        if (fresh.isNotEmpty() || later.isNotEmpty()) after(300)
     }
 
-    private fun wait(millis: Long) {
+    private fun after(millis: Long) {
         timer?.cancel()
         timer = scope.launch {
             delay(millis)
