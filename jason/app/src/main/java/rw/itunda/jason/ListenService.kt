@@ -82,19 +82,5 @@ class ListenService : Service() {
         private fun open(context: Context) = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-
-        /** Shows a question Jason wants to ask while he is off screen. Tapping it opens him. */
-        fun tell(context: Context, words: String) {
-            val manager = context.getSystemService(NotificationManager::class.java)
-            val note = Notification.Builder(context, channel(context, "asking", "Jason speaking up", NotificationManager.IMPORTANCE_DEFAULT))
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("Jason")
-                .setStyle(Notification.BigTextStyle().bigText(words))
-                .setContentText(words)
-                .setContentIntent(open(context))
-                .setAutoCancel(true)
-                .build()
-            runCatching { manager.notify(2, note) }
-        }
     }
 }

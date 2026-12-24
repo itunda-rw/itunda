@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -36,6 +38,7 @@
             </intent-filter>
         </activity>
         <service android:name=".ListenService" android:exported="false" android:foregroundServiceType="microphone" />
+        <receiver android:name=".ReplyReceiver" android:exported="false" />
         <receiver android:name=".ManagerReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

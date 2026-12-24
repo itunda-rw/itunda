@@ -12,7 +12,7 @@ function act(){
   mode=reacting?felt.mode:state.mode;
   expr=reacting?felt.expr:attending?'Smile':state.expr;
   // Come closer to talk face to face; step back for gestures that need the whole body.
-  close=!state.story&&mode==='Stand'&&(state.talk||state.busy||attending||reacting||line!=='');
+  close=!state.story&&!document.body.classList.contains('chatting')&&mode==='Stand'&&(state.talk||state.busy||attending||reacting||line!=='');
   // Full frame rate while he reacts; slower only while quietly thinking, to leave power for the answer.
   window.thinking=state.busy&&!reacting;
   const text=line||state.bubble;

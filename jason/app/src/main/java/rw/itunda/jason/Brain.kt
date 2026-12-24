@@ -18,6 +18,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,17 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private val voice = Voice(app)
 
     private val journal = Journal(app)
+    private val chat = ChatLog(app)
+    /** The chat screen is open: everything stays silent and the microphone is ignored. */
+    private var chatting = false
+    /** The words being answered were typed, so the answer is written and not spoken. */
+    private var quiet = false
+    /** They came from a message notification, so the answer goes back the same way. */
+    private var byMessage = false
+    private var ringing: String? = null
+    private var inCall = false
+    /** Set when the screen should step aside after a call. */
+    val leave = MutableStateFlow(false)
     /** Calls into the page that are too frequent or brief to be part of the screen's state. */
     val acting = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var feel: JSONObject? = null
@@ -87,7 +99,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 get() {
                     // The follow-up window counts from when Jason stops talking.
                     if (voice.speaking) attention.engaged(SystemClock.elapsedRealtime())
-                    return voice.speaking || busy || looking.value != null
+                    return chatting || voice.speaking || busy || looking.value != null
                 }
             override fun heard(text: String) = overheard(text)
             override fun attending(on: Boolean) {
@@ -104,6 +116,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     )
 
     init {
+        Reach.onReply = { text -> viewModelScope.launch { replied(text) } }
         voice.onLevel = { acting.tryEmit("lip($it)") }
         voice.onLine = { acting.tryEmit("caption(${JSONObject.quote(it)})") }
         if (prefs.getBoolean("introduced", false)) begin()
@@ -121,7 +134,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         manager.enabled = true
         if (first) {
             say(
-                if (getApplication<Application>().canReadCalendar()) "Thank you. Tap me any time and just tell me what you need."
+                if (getApplication<Application>().canReadCalendar()) "Thank you. Just talk to me, or use the chat button when you can't talk."
                 else "I can't see your calendar yet. You can allow it in Android Settings.",
             )
         }
@@ -135,10 +148,71 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     fun updateEars() = hearing.update()
 
+    fun openChat(open: Boolean) {
+        chatting = open
+        if (open) {
+            voice.stop()
+            story = null
+        }
+        publish()
+    }
+
+    /** Typed in the chat: answered in writing. */
+    fun text(words: String) = take(words, typed = true, message = false)
+
+    private fun replied(words: String) {
+        if (busy) {
+            chat.add(mine = true, text = words)
+            return Reach.message(getApplication(), "Give me a second, then send that again.")
+        }
+        take(words, typed = true, message = true)
+    }
+
+    private fun take(words: String, typed: Boolean, message: Boolean) {
+        quiet = typed
+        byMessage = message
+        hear(words)
+    }
+
+    fun ring(reason: String) {
+        ringing = reason
+        say("Jason is calling…", aloud = false, log = false)
+    }
+
+    fun answerCall(reason: String) {
+        Reach.hush(getApplication())
+        ringing = null
+        inCall = true
+        chatting = false
+        quiet = false
+        byMessage = false
+        lastChat = 0
+        attention.engaged(SystemClock.elapsedRealtime())
+        journal.record("(a phone call)", reason, LocalDateTime.now())
+        say("Hi, it's me. $reason", log = false)
+    }
+
+    private fun endCall() {
+        Reach.hush(getApplication())
+        ringing = null
+        inCall = false
+        voice.stop()
+        leave.value = true
+        say("Bye!", aloud = false, log = false)
+    }
+
     fun onScreen(on: Boolean) {
         if (!on) voice.stop()
         hearing.onScreen(on)
-        if (on && !briefing && !busy && pending.isEmpty()) journal.takeDue(LocalDateTime.now())?.let(::followUp)
+        if (!on) return
+        leave.value = false
+        quiet = false
+        byMessage = false
+        val waiting = chat.waiting
+        if (waiting != null && !busy) {
+            chat.waiting = null
+            text(waiting)
+        } else if (!briefing && !busy && pending.isEmpty()) journal.takeDue(LocalDateTime.now())?.let(::followUp)
     }
 
     fun setListening(on: Boolean) = hearing.set(on)
@@ -160,7 +234,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private fun overheard(text: String) {
         if (busy) return
         when (val verdict = attention.judge(text, hearing.visible, SystemClock.elapsedRealtime(), LocalDateTime.now())) {
-            is Attention.Verdict.Answer -> hear(verdict.words)
+            is Attention.Verdict.Answer -> take(verdict.words, typed = false, message = false)
             is Attention.Verdict.StepIn -> stepIn(verdict.plan)
             Attention.Verdict.StayQuiet -> {}
         }
@@ -174,10 +248,15 @@ class Brain(app: Application) : AndroidViewModel(app) {
         pending += action
         steppedIn = action
         val words = "I heard a plan. ${action.question}"
-        val ringing = getApplication<Application>().getSystemService(AudioManager::class.java).ringerMode ==
-            AudioManager.RINGER_MODE_NORMAL
-        say(words, aloud = ringing && prefs.getInt("turnedDown", 0) < 3)
-        if (!hearing.visible) ListenService.tell(getApplication(), words)
+        if (!hearing.visible) {
+            // Not in a conversation, so a message rather than a voice out of nowhere.
+            quiet = true
+            say(words, log = false)
+            return Reach.message(getApplication(), words)
+        }
+        quiet = false
+        val ringer = getApplication<Application>().getSystemService(AudioManager::class.java).ringerMode
+        say(words, aloud = ringer == AudioManager.RINGER_MODE_NORMAL && prefs.getInt("turnedDown", 0) < 3)
     }
 
     fun saw(picture: Bitmap?, request: Quick.Look) {
@@ -224,6 +303,12 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     fun showStory(icon: String, title: String, text: String) {
+        if (chatting || quiet) {
+            // In the chat, or by message, it is written there instead of shown full screen and read out.
+            photo = null
+            return say("$title\n$text", aloud = false)
+        }
+        chat.add(mine = false, text = "$title\n$text")
         story = JSONObject().put("icon", icon).put("title", title).put("text", text).put("photo", photo ?: "")
         photo = null
         publish()
@@ -386,6 +471,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     fun choose(id: String) {
+        when (id) {
+            "pickup" -> return ringing?.let { answerCall(it) } ?: Unit
+            "decline", "hangup" -> return endCall()
+        }
         val parts = id.split(":")
         val model = MODELS.firstOrNull { it.id == parts.getOrNull(1) }
         when (parts[0]) {
@@ -404,7 +493,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         // Android will not let an app open the clock from the background.
         if (yes && !hearing.visible && (action is Action.Timer || action is Action.Alarm)) {
             say("Open me and tap Yes, and I'll set it.")
-            ListenService.tell(getApplication(), action.question)
+            Reach.message(getApplication(), action.question)
             return
         }
         pending.removeFirst()
@@ -424,6 +513,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (busy) return
         heard = text
         story = null
+        chat.add(mine = true, text = text)
         journal.notice(text, LocalDateTime.now())
         react(text)
         val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
@@ -484,7 +574,23 @@ class Brain(app: Application) : AndroidViewModel(app) {
             Quick.Learned -> say(
                 memory.facts.takeLast(8).joinToString("\n").ifEmpty { "Nothing yet. Tell me what you like, and I'll remember." },
             )
+            is Quick.CallMe -> {
+                val now = LocalDateTime.now()
+                val time = request.at?.let { at -> now.toLocalDate().atTime(at).let { if (it > now) it else it.plusDays(1) } }
+                    ?: now.plusSeconds(request.seconds!!.toLong())
+                if (!manager.canNotify()) say("Allow my notifications in Android Settings, so I can call you.")
+                else {
+                    manager.callAt(time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                    say(if (request.at == null) "Okay, I'll call you soon." else "Okay, I'll call you at ${time.format(CLOCK_FORMAT)}.")
+                }
+            }
+            is Quick.CallBefore -> {
+                manager.callBefore = request.on
+                if (!request.on) manager.cancelCalls()
+                say(if (request.on) "Okay, I'll call you before things on your calendar." else "Okay, no more calls.")
+            }
             Quick.ForgetChats -> {
+                chat.clear()
                 journal.clear()
                 lastChat = 0
                 say("Okay, I've forgotten what we talked about.")
@@ -638,8 +744,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
         feel = JSONObject().put("id", at).put("expr", feeling.expr).put("mode", feeling.mode).put("emoji", feeling.emoji)
     }
 
-    fun say(text: String, aloud: Boolean = true) {
+    fun say(text: String, aloud: Boolean = true, log: Boolean = true) {
         react(text)
+        if (log) chat.add(mine = false, text = text)
+        if (byMessage && !hearing.visible && log) Reach.message(getApplication(), text, log = false)
         bubble = text
         story = null
         talking = true
@@ -654,7 +762,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private fun speak(text: String, after: Boolean = false) {
-        if (prefs.getBoolean("voice", true)) voice.speak(text, after)
+        if (prefs.getBoolean("voice", true) && !quiet && !chatting) voice.speak(text, after)
     }
 
     private fun setStatus(text: String, percent: Int) {
@@ -676,7 +784,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
     fun publish() {
         val choices = JSONArray()
         fun add(id: String, label: String) = choices.put(JSONObject().put("id", id).put("label", label))
-        if (pending.isNotEmpty() && !busy) {
+        if (ringing != null) {
+            add("pickup", "📞 Answer")
+            add("decline", "Decline")
+        } else if (pending.isNotEmpty() && !busy) {
             add("yes", "Yes")
             add("no", "No")
         } else setupChoice?.let { add(it.first, it.second) }
@@ -691,10 +802,12 @@ class Brain(app: Application) : AndroidViewModel(app) {
             .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing.listening && !busy) "👂 Listening" else "" }).put("progress", progress)
             .put("busy", busy || testing).put("choices", choices).put("mic", hearing.mayHear()).put("listening", hearing.listening).put("story", story ?: JSONObject.NULL)
             .put("feel", feel ?: JSONObject.NULL)
+            .put("chat", chat.all()).put("call", inCall)
             .toString()
     }
 
     override fun onCleared() {
+        Reach.onReply = null
         hearing.release()
         voice.shutdown()
         if (!busy) llm.close()

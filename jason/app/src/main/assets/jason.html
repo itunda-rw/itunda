@@ -13,20 +13,31 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bar{width:180px;height:8px;border-radius:4px;background:#fff;overflow:hidden}#bar i{display:block;height:100%;background:var(--c)}
 #choices{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 #choices button{font:inherit;font-size:21px;color:var(--ink);background:#ffe135;border:4px solid var(--ink);border-radius:26px;box-shadow:4px 4px 0 var(--ink);padding:9px 24px}
-#ask{display:none;width:100%;gap:8px}.talking #ask{display:flex}
+#ask{display:flex;width:100%;gap:8px}
+#open{position:fixed;left:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}
+#chat{position:fixed;left:0;right:0;bottom:0;top:36%;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:#fffdf0;border-top:4px solid var(--ink);border-radius:22px 22px 0 0}
+#chat[hidden]{display:none}#chat header{display:flex;align-items:center;gap:8px}#chat header span{font-size:13px;opacity:.6;flex:1}#shut{font:inherit;border:0;background:none;font-size:22px;padding:4px 10px}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:7px}#log p{margin:0;max-width:82%;align-self:flex-start;white-space:pre-wrap;background:#fff;border:3px solid var(--ink);border-radius:16px 16px 16px 3px;padding:6px 12px}
+#log p.me{align-self:flex-end;background:#fff27a;border-radius:16px 16px 3px 16px}
+#picks{display:flex;gap:12px;justify-content:center}#picks:empty{display:none}#picks button{font:inherit;color:var(--ink);background:#ffe135;border:3px solid var(--ink);border-radius:22px;padding:6px 20px}
+.chatting canvas#c{bottom:auto;height:36%}.chatting #dock,.chatting #mic,.chatting #open,.chatting .pop{display:none}
 #q,#ask button{font:inherit;border:3px solid var(--ink);border-radius:24px;padding:11px 16px;background:#fff;color:var(--ink)}#q{flex:1;min-width:0}#go{background:var(--c)!important}
 .pop{position:fixed;pointer-events:none;opacity:0;animation:pop 2.4s ease-out forwards}@keyframes pop{0%{opacity:0;transform:scale(.2) translateY(30px)}18%{opacity:1;transform:scale(1.25)}35%{transform:scale(1) translateY(-8px)}100%{opacity:0;transform:translateY(-90px) rotate(12deg)}}
 #story{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:linear-gradient(#4db8ff,#ffd9e6)}
 #story .ic{font-size:96px;line-height:1.1}
 #story h1{margin:0;font-size:34px;line-height:1.15;text-align:center;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}
 #story .paper{max-height:48%;overflow:auto;white-space:pre-wrap;background:#fffdf0;padding:16px;transform:rotate(-1deg);box-shadow:8px 9px 0 #1b143055;font-size:18px}
-#story small{opacity:.7}#story img{max-width:80%;max-height:34%;border:4px solid var(--ink);border-radius:12px}#mic.on{background:var(--c)!important}#mic{position:fixed;right:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}.talking #mic{display:none}
+#story small{opacity:.7}#story img{max-width:80%;max-height:34%;border:4px solid var(--ink);border-radius:12px}#mic.on{background:var(--c)!important}#mic{position:fixed;right:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}
 </style>
 <canvas id="c"></canvas><div id="app"></div><div class="row" id="f"></div><div class="row" id="b"></div>
 <div id="story" role="dialog"><div class="ic"></div><h1></h1><img alt="What Jason saw" hidden><div class="paper"></div><small>Tap to close</small></div>
 <button type="button" id="mic" aria-label="Listening on or off" hidden>🎤</button>
 <div id="dock"><div id="heard"></div><div id="bub" aria-live="polite"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div>
-<form id="ask"><input id="q" placeholder="Tell Jason" aria-label="Tell Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
+</div>
+<button type="button" id="open" aria-label="Chat by text">💬</button>
+<div id="chat" hidden><header><b>Jason</b><span>Silent chat</span><button type="button" id="shut" aria-label="Close chat">✕</button></header>
+<div id="log" aria-live="polite"></div><div id="picks"></div>
+<form id="ask"><input id="q" placeholder="Message Jason" aria-label="Message Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
 <script>
 // nobody walks the same way for long: he drifts between manners of walking, and no two steps match exactly
 // T = seconds per stride, travel = foot travel, arm/elbow = swing and bend, lift = foot clearance, lean/head = forward tilt
@@ -333,7 +344,7 @@ function frame(ms){if(ms-(window.drawn||0)<(window.thinking?250:32)){requestAnim
  MOOD=expr==='Auto'?(mode==='Jump'?'Laugh':auto):expr;const want=EX[MOOD];for(const k in face)face[k]+=((want[k]||0)-face[k])*(1-Math.exp(-9*dt));
  const was=face.open;const lips=window.lipAt&&ms-window.lipAt<15000;if(lips)face.open=ms-window.lipAt<250?window.level:0;else if(talk)face.open=Math.max(0,Math.sin(t*11)*.6+Math.sin(t*6.7)*.4)*.8;
  if(t>blinkAt+.17)blinkAt=t+1.8+Math.random()*3.5;const bt=t-blinkAt;blink=bt<0||bt>.17?0:bt<.06?bt/.06:1-(bt-.06)/.11;
- const scale=Math.min((H-40)/1.95,W/1.5),floor=H/2+scale*.9;
+ const scale=Math.min((H-(H<400?8:40))/1.95,W/1.5),floor=H/2+scale*.9;
  zoom+=((close?.7:0)-zoom)*(1-Math.exp(-6*dt));
  // the head sits at a different spot standing and walking
  const fy=-1.22,fx=mode==='Walk'?.03:0,big=lerp(scale,Math.min(W/.7,(H-240)/.95),zoom);
@@ -354,16 +365,31 @@ function render(s){
   $('bub').textContent=s.bubble;$('heard').textContent=s.heard;$('status').textContent=s.status;
   $('bar').hidden=s.progress<0;$('bar').firstChild.style.width=s.progress+'%';
   $('mic').hidden=!s.mic;$('mic').classList.toggle('on',s.listening);
-  $('choices').replaceChildren(...s.choices.map(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
+  const picks=s.call&&!s.choices.length?[{id:'hangup',label:'📞 Hang up'}]:s.choices;
+  for(const box of[$('choices'),$('picks')])box.replaceChildren(...picks.map(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
+  drawChat(s);
   const t=s.story;$('story').style.display=t?'flex':'none';
   if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text;const p=$('story').querySelector('img');p.hidden=!t.photo;if(t.photo)p.src=t.photo;$('story').querySelector('.ic').hidden=!!t.photo}
 }
+let drawn='';
+function drawChat(s){
+  window.busyNow=s.busy;
+  const list=s.chat.map(m=>[m.me,m.text]);
+  if(s.busy&&s.bubble)list.push([false,s.bubble]);
+  const key=JSON.stringify(list);if(key===drawn)return;drawn=key;
+  $('log').replaceChildren(...list.map(([me,text])=>{const p=document.createElement('p');p.textContent=text;if(me)p.className='me';return p}));
+  $('log').scrollTop=$('log').scrollHeight;
+}
+function openChat(on=true){$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on)$('log').scrollTop=$('log').scrollHeight;else $('q').blur()}
 document.addEventListener('click',e=>{
-  if(e.target.closest('button,input,#bub,.paper'))return;
+  if(e.target.closest('button,input,#bub,.paper,#chat'))return;
   if($('story').style.display==='flex'){Android.tap();return}
-  Android.tap();document.body.classList.add('talking');$('q').focus();
+  if(!$('chat').hidden)return;
+  Android.tap();
 });
-$('ask').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(!t)return;$('q').value='';$('q').blur();document.body.classList.remove('talking');Android.say(t)};
+$('open').onclick=e=>{e.stopPropagation();openChat()};
+$('shut').onclick=()=>openChat(false);
+$('ask').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(!t||window.busyNow)return;$('q').value='';Android.say(t)};
 $('mic').onclick=e=>{e.stopPropagation();Android.mic()};
 </script>
 <script src="alive.js"></script>

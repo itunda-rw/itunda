@@ -84,6 +84,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        lifecycleScope.launch {
+            brain.leave.collect { gone ->
+                if (!gone) return@collect
+                overLockScreen(false)
+                moveTaskToBack(true)
+            }
+        }
         if (savedInstanceState == null) fromReminder(intent)
     }
 
@@ -92,7 +99,27 @@ class MainActivity : ComponentActivity() {
         fromReminder(intent)
     }
 
+    /** A call may show on top of the lock screen, like any other call. */
+    private fun overLockScreen(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        }
+    }
+
     private fun fromReminder(intent: Intent) {
+        intent.getStringExtra(Reach.RINGING)?.let {
+            overLockScreen(true)
+            return brain.ring(it)
+        }
+        intent.getStringExtra(Reach.ANSWER)?.let {
+            overLockScreen(true)
+            return brain.answerCall(it)
+        }
+        if (intent.hasExtra(Reach.CHAT)) {
+            web.evaluateJavascript("window.openChat && openChat()", null)
+            return
+        }
         if (!intent.getBooleanExtra("reminder", false)) return
         val (title, text) = Manager(applicationContext).lastMessage() ?: return
         brain.showStory("🔔", title, text)
@@ -129,8 +156,10 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun ready() = runOnUiThread {
             brain.publish()
             draw(brain.screen.value)
+            if (intent.hasExtra(Reach.CHAT)) web.evaluateJavascript("openChat()", null)
         }
-        @JavascriptInterface fun say(text: String) = runOnUiThread { brain.hear(text) }
+        @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
+        @JavascriptInterface fun chat(open: Boolean) = runOnUiThread { brain.openChat(open) }
         @JavascriptInterface fun tap() = runOnUiThread { brain.tap() }
         @JavascriptInterface fun mic() = runOnUiThread { brain.toggleListening() }
         @JavascriptInterface fun choose(id: String) = runOnUiThread {

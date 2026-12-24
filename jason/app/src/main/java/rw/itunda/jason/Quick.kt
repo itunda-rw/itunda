@@ -33,6 +33,9 @@ sealed interface Quick {
     data object Learned : Quick
     data object ForgetLast : Quick
     data object ForgetChats : Quick
+    /** Either in [seconds] from now, or [at] a time of day. */
+    data class CallMe(val seconds: Int?, val at: LocalTime?) : Quick
+    data class CallBefore(val on: Boolean) : Quick
 }
 
 private val NOT_A_REQUEST = Regex("\\b(cancel|stop|delete|remove|don't|dont|not)\\b|취소|삭제|하지")
@@ -65,6 +68,31 @@ private fun clock(hourText: String, minuteText: String, half: String, morning: B
         if (morning == false || (morning == null && hour <= 7)) hour += 12
     }
     return if (hour in 0..23 && minute in 0..59) LocalTime.of(hour, minute) else null
+}
+
+private val CALL_IN = Regex("(?:please )?call me in $AMOUNT")
+private val CALL_AT = Regex("(?:please )?(?:call me|wake me(?: up)? with a call) at $CLOCK")
+private val CALL_KO = Regex("(.*?)전화 ?(해|해 ?줘|해 ?줄래|줘|해 ?주세요)")
+
+private fun callRequest(t: String): Quick? {
+    if (t == "call me" || t == "call me now") return Quick.CallMe(3, null)
+    CALL_IN.matchEntire(t)?.destructured?.let { (amount, unit) ->
+        return Quick.CallMe(amount.toInt() * secondsIn(unit), null)
+    }
+    CALL_AT.matchEntire(t)?.destructured?.let { (h, m, half) ->
+        return clock(h, m, half, morning = if (t.contains("wake")) true else null)?.let { Quick.CallMe(null, it) }
+    }
+    val before = CALL_KO.matchEntire(t)?.groupValues?.get(1)?.trim() ?: return null
+    if (before.isEmpty() || before == "지금" || before == "나한테") return Quick.CallMe(3, null)
+    val later = Regex("$AMOUNT ?(뒤|후|있다가)에?").find(before)
+    if (later != null) return Quick.CallMe(later.groupValues[1].toInt() * secondsIn(later.groupValues[2]), null)
+    return timeIn(before)?.let { Quick.CallMe(null, it) }
+}
+
+private fun secondsIn(unit: String) = when {
+    unit.startsWith("h") || unit == "시간" -> 3600
+    unit.startsWith("m") || unit == "분" -> 60
+    else -> 1
 }
 
 /** Things to save or change. These keep the person's own capitals. */
@@ -108,6 +136,8 @@ fun quick(text: String): Quick? {
         "read this", "read it", "read this for me", "can you read this", "이거 읽어줘", "읽어줘", "이거 읽어 줘",
         -> return Quick.Look(reading = true, front = false)
         "look at me", "can you see me", "나 보여", "나 좀 봐" -> return Quick.Look(reading = false, front = true)
+        "call me before meetings", "call me before events", "일정 전에 전화해", "일정 전에 전화해 줘" -> return Quick.CallBefore(true)
+        "stop calling me", "don't call me", "전화하지 마", "전화하지마" -> return Quick.CallBefore(false)
         "what do you know about me", "what have you learned", "what did you learn", "나에 대해 뭐 알아", "뭘 배웠어", "뭐 배웠어" -> return Quick.Learned
         "forget our conversations", "forget our conversation", "우리 대화 잊어", "대화 잊어", "대화 지워", "대화 지워줘" -> return Quick.ForgetChats
         "forget that", "forget it", "그거 잊어", "잊어버려", "잊어줘" -> return Quick.ForgetLast
@@ -117,6 +147,7 @@ fun quick(text: String): Quick? {
         "lower voice", "deeper voice", "less cute", "더 낮게", "더 낮게 해줘" -> return Quick.Pitch(false)
     }
     Regex("(?:use )?(?:voice|목소리) (\\d{1,2})(?:번)?").matchEntire(t)?.let { return Quick.ChangeVoice(it.groupValues[1].toInt()) }
+    callRequest(t)?.let { return it }
     command(text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null
     DAY_KO.matchEntire(t)?.let { return if (it.groupValues[1] == "내일") Quick.Tomorrow else Quick.Today }

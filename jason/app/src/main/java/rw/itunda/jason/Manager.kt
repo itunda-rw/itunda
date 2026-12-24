@@ -45,6 +45,34 @@ class Manager(private val context: Context) {
             run()
         }
 
+    /** Ring before events, not only send a message. */
+    var callBefore: Boolean
+        get() = store.getBoolean("callBefore", false)
+        set(value) = store.edit().putBoolean("callBefore", value).apply()
+
+    private fun calls(): List<Long> = store.getStringSet("calls", emptySet())!!.map { it.toLong() }.sorted()
+
+    /** Books a call the person asked for. */
+    fun callAt(millis: Long) {
+        store.edit().putStringSet("calls", (calls() + millis).map { it.toString() }.toSet()).commit()
+        run()
+    }
+
+    fun cancelCalls() = store.edit().remove("calls").apply()
+
+    /** Rings for calls that are due, and asks how things went at a civil hour. */
+    private fun reachOut(now: LocalDateTime) {
+        if (!canNotify()) return
+        val millis = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val (due, later) = calls().partition { it <= millis }
+        if (due.isNotEmpty()) {
+            store.edit().putStringSet("calls", later.map { it.toString() }.toSet()).commit()
+            // One much too late, say after the phone was off, is dropped.
+            if (millis - due.last() < 15 * 60_000) Reach.call(context, "You asked me to call you.")
+        }
+        if (now.hour in 9..21) Journal(context).takeDue(now)?.let { Reach.message(context, it) }
+    }
+
     fun events(now: LocalDateTime = LocalDateTime.now()): List<Event> =
         readEvents(context, now.toLocalDate().atStartOfDay(), now.toLocalDate().plusDays(3).atStartOfDay())
 
@@ -70,8 +98,10 @@ class Manager(private val context: Context) {
             context, 0, Intent(context, ManagerReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        reachOut(now)
+        val nextCall = calls().firstOrNull()
         if (!enabled) {
-            alarms.cancel(wake)
+            if (nextCall == null) alarms.cancel(wake) else book(nextCall, wake)
             return
         }
         val events = events(now)
@@ -87,6 +117,10 @@ class Manager(private val context: Context) {
         store.edit().putStringSet("shown", shown).apply()
 
         val at = nextWake(now, events, prefs).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        book(minOf(at, nextCall ?: at), wake)
+    }
+
+    private fun book(at: Long, wake: PendingIntent) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake)
         } else {
@@ -105,6 +139,8 @@ class Manager(private val context: Context) {
             is Nudge.Before -> "Up next: ${nudge.event.title}" to beforeText(now, nudge.event)
         }
         store.edit().putString("title", title).putString("body", body).apply()
+        if (nudge is Nudge.Before && callBefore) return Reach.call(context, body)
+        ChatLog(context).add(mine = false, text = "$title\n$body")
         notifications.createNotificationChannel(
             NotificationChannel("manager", "Manager reminders", NotificationManager.IMPORTANCE_HIGH),
         )
