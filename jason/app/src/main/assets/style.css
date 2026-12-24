@@ -2,7 +2,8 @@
 :root{--bg:#0d0b16;--panel:#1a1730;--line:#342e58;--text:#f3f0ff;--dim:#9d96c2;--accent:#ff6f9c;--me:#ffd84a;--glow:#6fd3ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg)}
-body{color:var(--text);font:500 16px/1.45 system-ui,sans-serif;background:radial-gradient(120% 80% at 50% 38%,#2d2558,var(--bg) 70%)}
+body{color:var(--text);font:500 16px/1.45 system-ui,sans-serif;background:#000}
+body.boarding,body.chatting{background:var(--bg)}
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}

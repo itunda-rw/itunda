@@ -1,7 +1,7 @@
 // Draws what the app says into the three places: talking, chat and screen.
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
-let drawn='',boarded='',portraitUrl='',place='',idleTimer=0,focusSeq=-1;
+let drawn='',boarded='',portraitUrl='cat/face.webp',place='',idleTimer=0,focusSeq=-1;
 
 function look(){const now=!$('chat').hidden?'chat':!$('room').hidden?'screen':'talk';if(now!==place){place=now;Android.view(now)}}
 
@@ -43,13 +43,7 @@ function drawChat(s){
   if($('head').dataset.face!==portraitUrl){$('head').dataset.face=portraitUrl;$('head').style.backgroundImage='url('+portraitUrl+')'}
 }
 /** Jason's own face, cut out of the drawing, for the chat. */
-function takePortrait(){
-  const p=window.faceAt,r=window.faceR;if(portraitUrl||!p||!r||mode!=='Stand'||!$('chat').hidden)return;
-  const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.fillStyle='#3a3270';x.fillRect(0,0,96,96);
-  x.drawImage($('c'),p.x-r,p.y-r,r*2,r*2,0,0,96,96);portraitUrl=c.toDataURL();
-}
-setTimeout(takePortrait,1500);
-function openChat(on=true){if(on)takePortrait();$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on){drawn='';$('log').scrollTop=$('log').scrollHeight}else $('q').blur();look()}
+function openChat(on=true){$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on){drawn='';$('log').scrollTop=$('log').scrollHeight}else $('q').blur();look()}
 
 // ---------- screen: panels all round ----------
 const PANELS=['지금 · NOW','오늘 · TODAY','내일 · TOMORROW','할 일 · TO DO','당신에 대해 · YOU','JASON'],STEP=360/PANELS.length;

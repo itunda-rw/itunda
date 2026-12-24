@@ -789,7 +789,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val at = SystemClock.elapsedRealtime()
         if (felt?.let { it.first == feeling && at - it.second < 15_000 } == true) return
         felt = feeling to at
-        feel = JSONObject().put("id", at).put("expr", feeling.expr).put("mode", feeling.mode).put("emoji", feeling.emoji)
+        feel = JSONObject().put("id", at).put("pose", feeling.pose).put("expr", feeling.expr).put("mode", feeling.mode).put("emoji", feeling.emoji)
     }
 
     fun say(text: String, aloud: Boolean = true, log: Boolean = true) {

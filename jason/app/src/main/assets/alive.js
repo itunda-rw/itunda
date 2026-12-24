@@ -2,7 +2,11 @@
 (()=>{
 const el=id=>document.getElementById(id),now=()=>performance.now();
 let state=null,felt=null,feltUntil=0,feltId=0,line='',hearingYou=0,shown='',shownAt=0,nodFrom=0;
+// These drawings already have their own hearts, confetti or marks around them.
+const DRAWN=new Set(['party','love','sleep','sorry','excited','curious','joke']);
 const show=window.render;
+// The little label under him names the mood when the drawing shows one.
+const LABELS={wave:'😄 Happy',cry:'😢 Sad',wipe:'😢 Sad',curious:'🤔 Curious',joke:'😜 Joking',think:'🤔 Thinking...',listen:'👂 Listening'};
 const nodNow=()=>{nodFrom=now()};
 function pop(emoji){for(let i=0;i<7;i++){const s=document.createElement('span');s.className='pop';s.textContent=emoji;
   s.style.left=(i%2?80+Math.random()*9:2+Math.random()*9)+'%';s.style.top=(14+Math.random()*34)+'%';s.style.animationDelay=i*.11+'s';s.style.fontSize=(26+Math.random()*18)+'px';
@@ -10,11 +14,13 @@ function pop(emoji){for(let i=0;i<7;i++){const s=document.createElement('span');
 function act(){
   if(!state)return;const t=now(),reacting=t<feltUntil,attending=t<hearingYou;
   mode=reacting?felt.mode:state.mode;
-  expr=reacting?felt.expr:attending?'Smile':state.expr;
-  // Face to face, like two people talking; he steps back only for gestures that need his whole body.
-  close=!state.story&&!state.board&&mode==='Stand'&&!document.body.classList.contains('chatting');
+  expr=state.expr;
+  window.pose=state.call?'excited':reacting?felt.pose:attending&&!state.busy?'listen':null;
   // Full frame rate while he reacts; slower only while quietly thinking, to leave power for the answer.
   window.thinking=state.busy&&!reacting;
+  const pose=window.pose||(state.expr==='Thinking'?'think':state.mode==='Wave'?'curious':null);
+  // Messages about downloads and the like matter more than a mood.
+  if(!state.status||state.status==='👂 Listening')el('status').textContent=LABELS[pose]||state.status;
   const text=line||state.bubble;
   if(text!==shown){shown=text;shownAt=t}
   const old=!line&&!state.busy&&!state.choices.length&&t-shownAt>Math.max(7000,shown.length*90);
@@ -24,7 +30,7 @@ function act(){
   if(line)said(line);
 }
 window.render=s=>{show(s);state=s;
-  if(s.feel&&s.feel.id!==feltId){feltId=s.feel.id;felt=s.feel;feltUntil=now()+3200;pop(felt.emoji);nodNow()}
+  if(s.feel&&s.feel.id!==feltId){feltId=s.feel.id;felt=s.feel;feltUntil=now()+3200;if(!DRAWN.has(felt.pose))pop(felt.emoji);nodNow()}
   act()};
 window.lip=v=>{window.level=v;window.lipAt=now()};
 window.caption=text=>{line=text;act()};
