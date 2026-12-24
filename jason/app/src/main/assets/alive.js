@@ -13,7 +13,7 @@ function pop(emoji){for(let i=0;i<7;i++){const s=document.createElement('span');
   document.body.append(s);setTimeout(()=>s.remove(),3200)}}
 function act(){
   if(!state)return;const t=now(),reacting=t<feltUntil,attending=t<hearingYou;
-  mode=reacting?felt.mode:state.mode;
+  mode=state.mode;
   expr=state.expr;
   window.pose=state.call?'excited':reacting?felt.pose:attending&&!state.busy?'listen':null;
   // Full frame rate while he reacts; slower only while quietly thinking, to leave power for the answer.
