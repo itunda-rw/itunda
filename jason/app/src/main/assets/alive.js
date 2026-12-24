@@ -6,9 +6,11 @@ let state=null,felt=null,feltUntil=0,feltId=0,line='',hearingYou=0,shown='',show
 const DRAWN=new Set(['party','love','sleep','sorry','excited','curious','joke']);
 const show=window.render;
 // The little label under him names the mood when the drawing shows one.
-const LABELS={wave:'😄 Happy',cry:'😢 Sad',wipe:'😢 Sad',curious:'🤔 Curious',joke:'😜 Joking',think:'🤔 Thinking...',listen:'👂 Listening'};
+const LABELS={wave:'Happy',cry:'Sad',wipe:'Sad',curious:'Curious',joke:'Joking',think:'Thinking...',listen:'Listening'};
+// What floats up beside him, drawn with itunda's art where it has some.
+const ART={'🎉':'party','🤒':'sick','☕':'coffee','🍜':'food','💗':'heart','📅':'calendar','💧':'water'};
 const nodNow=()=>{nodFrom=now()};
-function pop(emoji){for(let i=0;i<7;i++){const s=document.createElement('span');s.className='pop';s.textContent=emoji;
+function pop(emoji){for(let i=0;i<7;i++){const s=document.createElement('span');s.className='pop';if(ART[emoji]){const i=document.createElement('img');i.src='icons/'+ART[emoji]+'.svg';i.alt='';s.append(i)}else s.textContent=emoji;
   s.style.left=(i%2?80+Math.random()*9:2+Math.random()*9)+'%';s.style.top=(14+Math.random()*34)+'%';s.style.animationDelay=i*.11+'s';s.style.fontSize=(26+Math.random()*18)+'px';
   document.body.append(s);setTimeout(()=>s.remove(),3200)}}
 function act(){
@@ -20,7 +22,9 @@ function act(){
   window.thinking=state.busy&&!reacting;
   const pose=window.pose||(state.expr==='Thinking'?'think':state.mode==='Wave'?'curious':null);
   // Messages about downloads and the like matter more than a mood.
-  if(!state.status||state.status==='👂 Listening')el('status').textContent=LABELS[pose]||state.status;
+  const quiet=!state.status||state.status==='👂 Listening',mood=quiet?(LABELS[pose]?pose:state.status?'listen':''):'';
+  if(mood)el('status').dataset.mood=mood;else delete el('status').dataset.mood;
+  el('status').textContent=mood?LABELS[mood]:state.status;
   const text=line||state.bubble;
   if(text!==shown){shown=text;shownAt=t}
   const old=!line&&!state.busy&&!state.choices.length&&t-shownAt>Math.max(7000,shown.length*90);

@@ -20,6 +20,7 @@ Separate from the itunda apps: its own Gradle build, nothing shared.
 - Calendar reading; calendar events, alarms and timers that wait for a yes
 - Manager mode: morning briefing, get-ready reminders, evening wrap-up, clash warnings,
   to-dos and remembered preferences (timing is plain code in `Plan.kt`, not the model)
+- itunda colours, icons and the Pretendard font (`assets/icons/`, `assets/fonts/`)
 - A character with a drawing for each mood (`assets/cat/`), animated in `assets/cat.js`
 
 The APK is built by `.github/workflows/jason-apk.yml` (artifact `jason-apk`).

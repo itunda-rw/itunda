@@ -26,7 +26,7 @@ class ListenService : Service() {
             return START_NOT_STICKY
         }
         val notification = Notification.Builder(this, channel(this, LISTENING, "Listening", NotificationManager.IMPORTANCE_LOW))
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Jason is listening")
             .setContentText("Call my name, or just carry on. I'll speak up if I can help.")
             .setContentIntent(open(this))

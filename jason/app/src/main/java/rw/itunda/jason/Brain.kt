@@ -120,6 +120,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
     )
 
     init {
+        // He got a new look and a voice to match; drop the voice picked for the old one, once.
+        if (!prefs.getBoolean("catVoice", false)) prefs.edit().remove("voiceNumber").remove("pitch").putBoolean("catVoice", true).apply()
         Reach.onReply = { text -> viewModelScope.launch { replied(text) } }
         voice.onLevel = { acting.tryEmit("lip($it)") }
         voice.onLine = { acting.tryEmit("caption(${JSONObject.quote(it)})") }

@@ -9,6 +9,7 @@ import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
@@ -49,7 +50,8 @@ object Reach {
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
         )
         val note = Notification.Builder(context, "messages")
-            .setSmallIcon(R.drawable.ic_fg)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setLargeIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
             .setStyle(style)
             .setContentIntent(open(context, 11, CHAT, ""))
             .addAction(Notification.Action.Builder(null, "Reply", send).addRemoteInput(box).build())
@@ -77,7 +79,7 @@ object Reach {
             context, 14, Intent(context, ReplyReceiver::class.java).setAction("decline"), PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = Notification.Builder(context, "calls")
-            .setSmallIcon(R.drawable.ic_fg)
+            .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Jason is calling")
             .setContentText(reason)
             .setCategory(Notification.CATEGORY_CALL)
@@ -86,7 +88,7 @@ object Reach {
         val fullScreen = Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent()
         if (fullScreen) builder.setFullScreenIntent(ringing, true)
         if (Build.VERSION.SDK_INT >= 31 && fullScreen) {
-            val jason = Person.Builder().setName("Jason").setImportant(true).build()
+            val jason = Person.Builder().setName("Jason").setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher)).setImportant(true).build()
             builder.setStyle(Notification.CallStyle.forIncomingCall(jason, decline, answer))
         } else {
             builder.addAction(Notification.Action.Builder(null, "Decline", decline).build())

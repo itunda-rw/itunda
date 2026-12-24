@@ -63,7 +63,8 @@ window.turn=deg=>{if(yaw===null)yawBase=deg;
   // Carry on smoothly when the compass wraps from 180 to -180.
   else while(deg-yaw>180)deg-=360;if(yaw!==null)while(yaw-deg>180)deg+=360;yaw=deg;turnRing()};
 function events(list,empty){return list.length?list.map((v,i)=>{const row=el('div','ev'+(v.past?' past':'')),card=el('div','',v.title);row.style.animationDelay=i*.1+'s';if(v.place)card.append(el('small','','📍 '+v.place));row.append(el('i','',v.time),card);return row}):[el('p','dim',empty)]}
-function panel(i,nodes){const p=$('ring').children[i];p.replaceChildren(el('h2','',PANELS[i]),...nodes)}
+const PANEL_ICONS=['clock','calendar','calendar','todo','heart','chat'];
+function panel(i,nodes){const p=$('ring').children[i],head=el('h2'),icon=el('img');icon.src='icons/'+PANEL_ICONS[i]+'.svg';icon.alt='';head.append(icon,PANELS[i]);p.replaceChildren(head,...nodes)}
 function drawRoom(s){
   const d=s.board,open=!!d&&$('chat').hidden;
   if(!d){$('room').hidden=true;document.body.classList.remove('boarding');boarded='';focusSeq=-1;yaw=null;return}
