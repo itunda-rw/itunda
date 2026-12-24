@@ -10,6 +10,7 @@ import android.view.WindowInsets
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -24,6 +25,19 @@ class MainActivity : ComponentActivity() {
     private val brain: Brain by viewModels()
     lateinit var web: WebView
         private set
+
+    private var view = "talk"
+    private val compass by lazy { Compass(this) { web.evaluateJavascript("window.turn&&turn($it)", null) } }
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = web.evaluateJavascript("goBack()", null)
+    }
+
+    private fun show(name: String) {
+        view = name
+        back.isEnabled = name != "talk"
+        fullScreen(name != "chat")
+        if (name == "screen") compass.start() else compass.stop()
+    }
 
     private val askAll = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         brain.onPermissions()
@@ -64,9 +78,11 @@ class MainActivity : ComponentActivity() {
                 } else insets
             }
             fitsSystemWindows = Build.VERSION.SDK_INT < 30
-            setBackgroundColor(0xFF4DB8FF.toInt())
+            setBackgroundColor(0xFF0D0B16.toInt())
         }
         setContentView(root)
+        onBackPressedDispatcher.addCallback(this, back)
+        fullScreen(true)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { brain.screen.collect { draw(it) } }
         }
@@ -140,9 +156,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         brain.onScreen(true)
+        show(view)
     }
 
     override fun onStop() {
+        compass.stop()
         brain.onScreen(false)
         super.onStop()
     }
@@ -159,6 +177,7 @@ class MainActivity : ComponentActivity() {
             if (intent.hasExtra(Reach.CHAT)) web.evaluateJavascript("openChat()", null)
         }
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
+        @JavascriptInterface fun view(name: String) = runOnUiThread { show(name) }
         @JavascriptInterface fun screen(on: Boolean) = runOnUiThread { brain.showScreen(on) }
         @JavascriptInterface fun chat(open: Boolean) = runOnUiThread { brain.openChat(open) }
         @JavascriptInterface fun tap() = runOnUiThread { brain.tap() }

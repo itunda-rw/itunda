@@ -78,7 +78,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var chatting = false
     /** Screen mode's picture of the day, or null in plain conversation. */
     private var board: JSONObject? = null
-    private var boardDay: LocalDate = LocalDate.now()
+    private var boardFocus = Panel.TODAY
+    private var boardSeq = 0
     /** The words being answered were typed, so the answer is written and not spoken. */
     private var quiet = false
     /** They came from a message notification, so the answer goes back the same way. */
@@ -162,24 +163,29 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    fun showScreen(on: Boolean, day: LocalDate = LocalDate.now()) {
+    fun showScreen(on: Boolean, focus: Int = Panel.TODAY) {
         if (!on) {
             board = null
             return publish()
         }
-        boardDay = day
+        boardFocus = focus
+        boardSeq++
         story = null
+        drawScreen()
+    }
+
+    private fun drawScreen() {
         viewModelScope.launch {
             board = withContext(Dispatchers.IO) {
-                board(day, LocalDateTime.now(), manager.events(), memory.tasks, memory.facts)
+                board(LocalDateTime.now(), manager.events(), memory.tasks, memory.facts, boardFocus, boardSeq)
             }
             publish()
         }
     }
 
-    /** Redraws the board after something on it changed. */
+    /** Redraws the room after something in it changed. */
     private fun refreshScreen() {
-        if (board != null) showScreen(true, boardDay)
+        if (board != null) drawScreen()
     }
 
     /** Typed in the chat: answered in writing. */
@@ -326,7 +332,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             if (chatting || quiet) say("$title\n$words", aloud = false)
             else {
                 // Said out loud, with the day drawn on screen rather than written out.
-                showScreen(true, if (tomorrow) LocalDate.now().plusDays(1) else LocalDate.now())
+                showScreen(true, if (tomorrow) Panel.TOMORROW else Panel.TODAY)
                 say("$title. $words")
             }
             briefing = false
@@ -577,7 +583,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 changed("Added to your to-do list.")
             }
             is Quick.Done -> changed(memory.completeTask(request.words)?.let { "Nice. I ticked off $it." } ?: "I couldn't find that one on your list.")
-            Quick.Tasks -> say(memory.tasks.joinToString("\n").ifEmpty { "Your to-do list is empty." })
+            Quick.Tasks -> if (board != null) {
+                showScreen(true, Panel.TASKS)
+                say("Here are your to-dos.")
+            } else say(memory.tasks.joinToString("\n").ifEmpty { "Your to-do list is empty." })
             is Quick.Briefing -> {
                 manager.prefs = if (request.morning) manager.prefs.copy(morning = request.time) else manager.prefs.copy(evening = request.time)
                 say("Okay, your ${if (request.morning) "morning" else "evening"} briefing is at ${request.time.format(CLOCK_FORMAT)}.")
@@ -602,7 +611,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 prefs.edit().putFloat("pitch", pitch).putBoolean("voice", true).apply()
                 say("How about this? 이 목소리는 어때요?")
             }
-            Quick.Learned -> say(
+            Quick.Learned -> if (board != null) {
+                showScreen(true, Panel.ABOUT)
+                say("Here's what I know.")
+            } else say(
                 memory.facts.takeLast(8).joinToString("\n").ifEmpty { "Nothing yet. Tell me what you like, and I'll remember." },
             )
             is Quick.ScreenMode -> {

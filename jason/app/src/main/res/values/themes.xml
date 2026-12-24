@@ -1,4 +1,9 @@
 <resources>
-    <style name="Theme.Jason" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Jason" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+    </style>
     <color name="ic_bg">#FF4DB8FF</color>
+    <color name="night">#FF0D0B16</color>
 </resources>

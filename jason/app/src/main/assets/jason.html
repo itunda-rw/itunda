@@ -1,57 +1,15 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<style>
-:root{--ink:#1b1430;--c:#ff6f9c}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
-body{color:var(--ink);font:700 17px/1.45 "M PLUS Rounded 1c",system-ui,sans-serif;background:linear-gradient(#4db8ff,#bfeaff 45%,#ffd9e6 58%,#fff3c9)}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-.row,#app{display:none}
-#bub{width:100%;max-height:30vh;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:18px 18px 18px 3px;box-shadow:5px 5px 0 #1b143055;padding:11px 15px;font-size:19px;white-space:pre-wrap}
-#bub:empty,#heard:empty,#status:empty{display:none}
-#dock{position:fixed;left:14px;right:14px;bottom:80px;display:flex;flex-direction:column;align-items:center;gap:10px}
-#heard{align-self:flex-end;background:#fff27a;border:3px solid var(--ink);border-radius:16px 16px 3px 16px;padding:6px 12px;max-width:80%}
-#status{background:#fffc;border-radius:12px;padding:4px 12px;font-size:13px;text-align:center}
-#bar{width:180px;height:8px;border-radius:4px;background:#fff;overflow:hidden}#bar i{display:block;height:100%;background:var(--c)}
-#choices{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-#choices button{font:inherit;font-size:21px;color:var(--ink);background:#ffe135;border:4px solid var(--ink);border-radius:26px;box-shadow:4px 4px 0 var(--ink);padding:9px 24px}
-#ask{display:flex;width:100%;gap:8px}
-.talkonly #bub,.talkonly #heard{display:none}
-#see{position:fixed;left:50%;margin-left:-28px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}
-#board{position:fixed;left:0;right:0;bottom:0;top:36%;display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:#fffdf0;border-top:4px solid var(--ink);border-radius:22px 22px 0 0;animation:rise .35s ease-out}
-@keyframes rise{from{transform:translateY(60%);opacity:0}}
-#board[hidden]{display:none}#board header{display:flex;justify-content:space-between;align-items:start}#board header b{font-size:26px;display:block}#board header span{font-size:13px;opacity:.6}#unsee{font:inherit;border:0;background:none;font-size:22px;padding:4px 10px}
-#bbody{flex:1;overflow:auto}#bbody h2{margin:12px 0 6px;font-size:14px;opacity:.6}
-.ev{display:flex;gap:10px;align-items:stretch;margin-bottom:8px;animation:rise .4s ease-out backwards}.ev i{font-style:normal;min-width:62px;text-align:right;padding-top:7px}
-.ev div{flex:1;border:3px solid var(--ink);border-radius:14px;padding:6px 12px;background:#bfeaff}.ev:nth-child(3n+2) div{background:#ffd9e6}.ev:nth-child(3n) div{background:#fff27a}.ev small{display:block;opacity:.7}.ev.past{opacity:.4}
-.todo{margin:0 0 5px}.chip{display:inline-block;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:2px 9px;margin:0 6px 6px 0;font-size:14px}
-#bsay{margin:0;max-height:22%;overflow:auto;font-size:16px}#bsay:empty{display:none}
-.boarding canvas#c{bottom:auto;height:36%}.boarding #dock,.boarding #mic,.boarding #open,.boarding #see,.boarding .pop{display:none}
-.chatting #see,.chatting #board{display:none}
-#open{position:fixed;left:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}
-#chat{position:fixed;left:0;right:0;bottom:0;top:36%;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:#fffdf0;border-top:4px solid var(--ink);border-radius:22px 22px 0 0}
-#chat[hidden]{display:none}#chat header{display:flex;align-items:center;gap:8px}#chat header span{font-size:13px;opacity:.6;flex:1}#shut{font:inherit;border:0;background:none;font-size:22px;padding:4px 10px}
-#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:7px}#log p{margin:0;max-width:82%;align-self:flex-start;white-space:pre-wrap;background:#fff;border:3px solid var(--ink);border-radius:16px 16px 16px 3px;padding:6px 12px}
-#log p.me{align-self:flex-end;background:#fff27a;border-radius:16px 16px 3px 16px}
-#picks{display:flex;gap:12px;justify-content:center}#picks:empty{display:none}#picks button{font:inherit;color:var(--ink);background:#ffe135;border:3px solid var(--ink);border-radius:22px;padding:6px 20px}
-.chatting canvas#c{bottom:auto;height:36%}.chatting #dock,.chatting #mic,.chatting #open,.chatting .pop{display:none}
-#q,#ask button{font:inherit;border:3px solid var(--ink);border-radius:24px;padding:11px 16px;background:#fff;color:var(--ink)}#q{flex:1;min-width:0}#go{background:var(--c)!important}
-.pop{position:fixed;pointer-events:none;opacity:0;animation:pop 2.4s ease-out forwards}@keyframes pop{0%{opacity:0;transform:scale(.2) translateY(30px)}18%{opacity:1;transform:scale(1.25)}35%{transform:scale(1) translateY(-8px)}100%{opacity:0;transform:translateY(-90px) rotate(12deg)}}
-#story{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:linear-gradient(#4db8ff,#ffd9e6)}
-#story .ic{font-size:96px;line-height:1.1}
-#story h1{margin:0;font-size:34px;line-height:1.15;text-align:center;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}
-#story .paper{max-height:48%;overflow:auto;white-space:pre-wrap;background:#fffdf0;padding:16px;transform:rotate(-1deg);box-shadow:8px 9px 0 #1b143055;font-size:18px}
-#story small{opacity:.7}#story img{max-width:80%;max-height:34%;border:4px solid var(--ink);border-radius:12px}#mic.on{background:var(--c)!important}#mic{position:fixed;right:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}
-</style>
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="style.css">
 <canvas id="c"></canvas><div id="app"></div><div class="row" id="f"></div><div class="row" id="b"></div>
+<div id="room" hidden><div id="floor"></div><div id="view"><div id="ring"></div></div><div id="where"></div><button type="button" id="unsee" aria-label="Close screen mode">✕</button></div>
+<p id="bsay"></p>
+<div id="dock"><div id="heard"></div><div id="bub" aria-live="polite"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div></div>
+<nav id="nav"><button type="button" id="open" aria-label="Chat by text">💬</button><button type="button" id="see" aria-label="Screen mode">🖥️</button><button type="button" id="mic" aria-label="Listening on or off" hidden>🎤</button></nav>
 <div id="story" role="dialog"><div class="ic"></div><h1></h1><img alt="What Jason saw" hidden><div class="paper"></div><small>Tap to close</small></div>
-<button type="button" id="mic" aria-label="Listening on or off" hidden>🎤</button>
-<div id="dock"><div id="heard"></div><div id="bub" aria-live="polite"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div>
-</div>
-<button type="button" id="open" aria-label="Chat by text">💬</button>
-<button type="button" id="see" aria-label="Screen mode">🖥️</button>
-<div id="board" hidden><header><div><b id="btitle"></b><span id="bdate"></span></div><button type="button" id="unsee" aria-label="Close screen mode">✕</button></header><div id="bbody"></div><p id="bsay"></p></div>
-<div id="chat" hidden><header><b>Jason</b><span>Silent chat</span><button type="button" id="shut" aria-label="Close chat">✕</button></header>
+<div id="chat" hidden><header><button type="button" id="shut" aria-label="Back">‹</button><div class="face" id="head"></div><div><b>Jason</b><small id="presence">online</small></div></header>
 <div id="log" aria-live="polite"></div><div id="picks"></div>
-<form id="ask"><input id="q" placeholder="Message Jason" aria-label="Message Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
+<form id="ask"><input id="q" placeholder="메시지 입력 · Message" aria-label="Message Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
 <script>
 // nobody walks the same way for long: he drifts between manners of walking, and no two steps match exactly
 // T = seconds per stride, travel = foot travel, arm/elbow = swing and bend, lift = foot clearance, lean/head = forward tilt
@@ -352,18 +310,18 @@ function sticker(r){const c=cv.width,h=cv.height;if(cut.width!==c||cut.height!==
  tint('#fff');for(let i=0;i<20;i++)g.drawImage(cut,Math.cos(i*Math.PI/10)*8*r,Math.sin(i*Math.PI/10)*8*r);
  tint('#7a2f5c');g.globalAlpha=.25;g.drawImage(cut,9*r,13*r);g.restore()}
 function frame(ms){if(ms-(window.drawn||0)<(window.thinking?250:32)){requestAnimationFrame(frame);return}window.drawn=ms;const t=ms/1000,dt=Math.min(.05,t-last);last=t;
- const r=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
+ const r=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H){requestAnimationFrame(frame);return}if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
  g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);g.lineJoin='round';g.lineCap='round';
  if(t>autoAt){const l=['Calm','Calm','Smile','Grin','Calm','Wink'];auto=l[Math.floor(Math.random()*l.length)];autoAt=t+(auto==='Wink'?.7:1.8+Math.random()*2.5)}
  MOOD=expr==='Auto'?(mode==='Jump'?'Laugh':auto):expr;const want=EX[MOOD];for(const k in face)face[k]+=((want[k]||0)-face[k])*(1-Math.exp(-9*dt));
  const was=face.open;const lips=window.lipAt&&ms-window.lipAt<15000;if(lips)face.open=ms-window.lipAt<250?window.level:0;else if(talk)face.open=Math.max(0,Math.sin(t*11)*.6+Math.sin(t*6.7)*.4)*.8;
  if(t>blinkAt+.17)blinkAt=t+1.8+Math.random()*3.5;const bt=t-blinkAt;blink=bt<0||bt>.17?0:bt<.06?bt/.06:1-(bt-.06)/.11;
  const scale=Math.min((H-(H<400?8:40))/1.95,W/1.5),floor=H/2+scale*.9;
- zoom+=((close?.7:0)-zoom)*(1-Math.exp(-6*dt));
+ zoom+=((close?.35:0)-zoom)*(1-Math.exp(-6*dt));
  // the head sits at a different spot standing and walking
  const fy=-1.22,fx=mode==='Walk'?.03:0,big=lerp(scale,Math.min(W/.7,(H-240)/.95),zoom);
  g.save();g.translate(lerp(W/2,W/2-fx*big,zoom),lerp(floor,H/2-fy*big,zoom));g.scale(big,big);
- oval(0,.016,.34,.036,'#c9c7cf',false);
+ oval(0,.016,.34,.036,'#2b2550',false);{const m=g.getTransform();window.faceAt=m.transformPoint(new DOMPoint(0,-1.2));window.faceR=m.a*.4}
  if(mode==='Walk'){g.fillStyle='#d79ab4';for(let i=-3;i<=3;i++){const x=i*.4-(dist%.4);if(Math.abs(x)<1.1){g.beginPath();g.ellipse(x,.03,.06,.008,0,0,TAU);g.fill()}}side(dt);
   g.restore();sticker(r);g.fillStyle='#7a3f8f';g.font='700 13px system-ui';g.textAlign='center';0}
  else{if(mode==='Jump'){const p=(t*1.25)%1,air=p<.7?Math.sin(Math.PI*p/.7):0,sq=p<.7?0:Math.sin(Math.PI*(p-.7)/.3);
@@ -372,57 +330,6 @@ function frame(ms){if(ms-(window.drawn||0)<(window.thinking?250:32)){requestAnim
 requestAnimationFrame(frame);
 outfit='Suit';
 </script>
-<script>
-const $=id=>document.getElementById(id);
-function render(s){
-  mode=s.mode;expr=s.expr;talk=s.talk;window.thinking=s.busy;
-  $('bub').textContent=s.bubble;$('heard').textContent=s.heard;$('status').textContent=s.status;
-  $('bar').hidden=s.progress<0;$('bar').firstChild.style.width=s.progress+'%';
-  $('mic').hidden=!s.mic;$('mic').classList.toggle('on',s.listening);
-  const picks=s.call&&!s.choices.length?[{id:'hangup',label:'📞 Hang up'}]:s.choices;
-  for(const box of[$('choices'),$('picks')])box.replaceChildren(...picks.map(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
-  drawChat(s);
-  document.body.classList.toggle('talkonly',!s.words);
-  drawBoard(s);
-  const t=s.story;$('story').style.display=t?'flex':'none';
-  if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text;const p=$('story').querySelector('img');p.hidden=!t.photo;if(t.photo)p.src=t.photo;$('story').querySelector('.ic').hidden=!!t.photo}
-}
-let drawn='',boarded='';
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
-function drawBoard(s){
-  const d=s.board;$('board').hidden=!d;document.body.classList.toggle('boarding',!!d);
-  if(!d){boarded='';return}
-  const key=JSON.stringify(d);if(key===boarded)return;boarded=key;
-  $('btitle').textContent=d.title;$('bdate').textContent=d.date;
-  const body=[];
-  d.events.forEach((v,i)=>{const row=el('div','ev'+(v.past?' past':'')),card=el('div','',v.title);row.style.animationDelay=i*.12+'s';if(v.place)card.append(el('small','','📍 '+v.place));row.append(el('i','',v.time),card);body.push(row)});
-  if(!d.events.length)body.push(el('p','','Nothing on the calendar. ☀️'));
-  if(d.tasks.length)body.push(el('h2','','To do'),...d.tasks.map(t=>el('p','todo','☐ '+t)));
-  if(d.facts.length)body.push(el('h2','','What I know about you'),...d.facts.map(t=>el('span','chip',t)));
-  $('bbody').replaceChildren(...body);
-}
-function drawChat(s){
-  window.busyNow=s.busy;
-  const list=s.chat.map(m=>[m.me,m.text]);
-  if(s.busy&&s.bubble&&s.typing)list.push([false,s.bubble]);
-  const key=JSON.stringify(list);if(key===drawn)return;drawn=key;
-  $('log').replaceChildren(...list.map(([me,text])=>{const p=document.createElement('p');p.textContent=text;if(me)p.className='me';return p}));
-  $('log').scrollTop=$('log').scrollHeight;
-}
-function openChat(on=true){$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on)$('log').scrollTop=$('log').scrollHeight;else $('q').blur()}
-document.addEventListener('click',e=>{
-  if(e.target.closest('button,input,#bub,.paper,#chat,#board'))return;
-  if($('story').style.display==='flex'){Android.tap();return}
-  if(!$('chat').hidden)return;
-  Android.tap();
-});
-$('see').onclick=e=>{e.stopPropagation();Android.screen(true)};
-$('unsee').onclick=e=>{e.stopPropagation();Android.screen(false)};
-$('open').onclick=e=>{e.stopPropagation();openChat()};
-$('shut').onclick=()=>openChat(false);
-$('ask').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(!t||window.busyNow)return;$('q').value='';Android.say(t)};
-$('mic').onclick=e=>{e.stopPropagation();Android.mic()};
-</script>
+<script src="ui.js"></script>
 <script src="alive.js"></script>
-<script>Android.ready();
-</script>
+<script>Android.ready();</script>
