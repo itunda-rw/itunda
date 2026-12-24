@@ -840,8 +840,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
             .put("feel", feel ?: JSONObject.NULL)
             .put("chat", chat.all()).put("call", inCall).put("typing", quiet)
             .put("board", board ?: JSONObject.NULL)
-            // In conversation he is only heard. Words show if he can't talk, or to confirm something.
-            .put("words", !prefs.getBoolean("voice", true) || pending.isNotEmpty() || ringing != null)
+            // In conversation he is only heard. Words show if he can't talk, or there's a button to answer.
+            .put("words", !prefs.getBoolean("voice", true) || choices.length() > 0)
             .toString()
     }
 
