@@ -22,6 +22,7 @@ Separate from the itunda apps: its own Gradle build, nothing shared.
   to-dos and remembered preferences (timing is plain code in `Plan.kt`, not the model)
 - itunda colours, icons and the Pretendard font (`assets/icons/`, `assets/fonts/`)
 - Chat in short bubbles: several messages are read together, and any message (or a few words of it) can be quoted
+- Voice and video calls with Jason, from the main screen or the chat
 - A character with a drawing for each mood (`assets/cat/`), animated in `assets/cat.js`
 
 The APK is built by `.github/workflows/jason-apk.yml` (artifact `jason-apk`).

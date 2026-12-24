@@ -10,14 +10,29 @@ function render(s){
   $('bub').textContent=s.bubble;$('heard').textContent=s.heard;$('status').textContent=s.status;
   $('bar').hidden=s.progress<0;$('bar').firstChild.style.width=s.progress+'%';
   $('mic').hidden=!s.mic;$('mic').classList.toggle('on',s.listening);
-  const picks=s.call&&!s.choices.length?[{id:'hangup',label:'📞 Hang up'}]:s.choices;
+  const picks=s.choices;
   for(const box of[$('choices'),$('picks')])box.replaceChildren(...picks.map(c=>{const b=el('button','',c.label);b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
   document.body.classList.toggle('talkonly',!s.words);
-  drawChat(s);drawRoom(s);
+  drawCall(s);drawChat(s);drawRoom(s);
   const t=s.story;$('story').style.display=t?'flex':'none';
   if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text;const p=$('story').querySelector('img');p.hidden=!t.photo;if(t.photo)p.src=t.photo;$('story').querySelector('.ic').hidden=!!t.photo}
   look();
 }
+
+// ---------- calls ----------
+let callSince=0,calling=false;
+function drawCall(s){
+  if(s.call&&!calling&&!$('chat').hidden)openChat(false);
+  calling=!!s.call;callSince=s.since;
+  $('call').hidden=!calling;document.body.classList.toggle('calling',calling);document.body.classList.toggle('video',s.call==='video');
+  $('mute').classList.toggle('off',!!s.muted);tickCall();
+}
+function tickCall(){if(!calling)return;const t=Math.max(0,Math.floor((Date.now()-callSince)/1000));
+  $('calltime').textContent=(document.body.classList.contains('video')?'영상통화 ':'음성통화 ')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+setInterval(tickCall,1000);
+for(const[id,video]of[['acall',false],['vcall',true],['hcall',false],['hvideo',true]])$(id).onclick=e=>{e.stopPropagation();Android.call(video)};
+$('mute').onclick=e=>{e.stopPropagation();Android.mute()};$('flip').onclick=e=>{e.stopPropagation();Android.flip()};
+$('look').onclick=e=>{e.stopPropagation();Android.look()};$('hang').onclick=e=>{e.stopPropagation();Android.choose('hangup')};
 
 // ---------- chat ----------
 const clock=at=>new Date(at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
@@ -123,7 +138,7 @@ addEventListener('pointerdown',wake);wake();
 /** The back button: out of chat or screen mode, back to the two of you. */
 function goBack(){if(!$('chat').hidden)openChat(false);else if(!$('room').hidden)Android.screen(false)}
 document.addEventListener('click',e=>{
-  if(e.target.closest('button,input,#bub,.paper,#chat,#room'))return;
+  if(e.target.closest('button,input,#bub,.paper,#chat,#room,#call'))return;
   Android.tap();
 });
 $('see').onclick=e=>{e.stopPropagation();Android.screen(true)};

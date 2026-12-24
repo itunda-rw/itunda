@@ -30,7 +30,7 @@ canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 #bar{width:180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}#bar i{display:block;height:100%;background:var(--accent)}
 #choices,#picks{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 #choices button,#picks button{font-size:18px;background:var(--accent);color:var(--ink);font-weight:700;border:0;border-radius:16px;padding:11px 26px}
-#nav{position:fixed;z-index:3;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:28px;transition:opacity .6s}
+#nav{position:fixed;z-index:3;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:14px;transition:opacity .6s}
 #nav button{width:58px;height:58px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;padding:0}
 nav img,#go img,#shut img{width:28px;height:28px;pointer-events:none}
 #mic.on{background:var(--accent)}#mic.on img{filter:brightness(0) opacity(.85)}
@@ -94,3 +94,15 @@ nav img,#go img,#shut img{width:28px;height:28px;pointer-events:none}
 #bsay:empty{display:none}
 .boarding canvas#c{z-index:2;top:auto;bottom:4%;height:34%;pointer-events:none}
 .boarding #dock,.boarding #nav{display:none}
+
+/* a call with Jason */
+#chat header .grow{flex:1}#chat header button[id^=h]{border:0;background:none;padding:6px}#chat header button[id^=h] img{width:24px;height:24px;display:block}
+#callhead{position:fixed;z-index:3;top:28px;left:20px;right:20px;text-align:center;pointer-events:none}
+#callhead b{display:block;font-size:24px}#callhead small{font-size:15px;color:var(--dim)}
+.video #callhead{text-align:left;right:140px}
+#callbar{position:fixed;z-index:3;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:18px}
+#callbar button{width:64px;height:64px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;padding:0}
+#callbar img{width:28px;height:28px}#mute.off{background:var(--text)}#mute.off img{filter:brightness(0)}
+#hang{background:#f04452!important}
+body:not(.video) #flip,body:not(.video) #look{display:none}
+.calling #nav,.calling #status{display:none}.calling #dock{bottom:116px}

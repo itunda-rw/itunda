@@ -54,7 +54,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun look(request: Quick.Look) = takePhoto(this, request.front) { brain.saw(it, request) }
+    private lateinit var camera: CallCamera
+
+    private fun look(request: Quick.Look) =
+        if (camera.active) camera.snap { brain.saw(it, request) } else takePhoto(this, request.front) { brain.saw(it, request) }
+
+    private var wantedVideo = false
+    private val askCall = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        // A refused camera makes it a voice call.
+        brain.startCall(wantedVideo && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    private fun call(video: Boolean) {
+        wantedVideo = video
+        val wanted = listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA.takeIf { video })
+        if (wanted.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) brain.startCall(video)
+        else askCall.launch(wanted.toTypedArray())
+    }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,6 +97,13 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(0xFF0D0B16.toInt())
         }
         setContentView(root)
+        camera = CallCamera(this, root)
+        lifecycleScope.launch {
+            brain.call.collect { kind ->
+                web.keepScreenOn = kind != null
+                if (kind == "video") camera.start() else camera.stop()
+            }
+        }
         onBackPressedDispatcher.addCallback(this, back)
         fullScreen(true)
         lifecycleScope.launch {
@@ -179,6 +202,10 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
         @JavascriptInterface fun reply(text: String, quote: String, mine: Boolean) = runOnUiThread { brain.text(text, quote, mine) }
         @JavascriptInterface fun typing() = runOnUiThread { brain.typing() }
+        @JavascriptInterface fun call(video: Boolean) = runOnUiThread { this@MainActivity.call(video) }
+        @JavascriptInterface fun mute() = runOnUiThread { brain.muteCall() }
+        @JavascriptInterface fun flip() = runOnUiThread { camera.flip() }
+        @JavascriptInterface fun look() = runOnUiThread { brain.lookNow() }
         @JavascriptInterface fun view(name: String) = runOnUiThread { show(name) }
         @JavascriptInterface fun screen(on: Boolean) = runOnUiThread { brain.showScreen(on) }
         @JavascriptInterface fun chat(open: Boolean) = runOnUiThread { brain.openChat(open) }

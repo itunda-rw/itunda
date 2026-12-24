@@ -40,6 +40,7 @@ dependencies {
     implementation(files("libs/sherpa-onnx.aar"))
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
     // On-device picture labels and text reading. Free, though not open source.
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")

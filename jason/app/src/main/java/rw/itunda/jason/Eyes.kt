@@ -49,7 +49,7 @@ fun takePhoto(activity: ComponentActivity, front: Boolean, done: (Bitmap?) -> Un
     }, main)
 }
 
-private fun upright(image: ImageProxy): Bitmap {
+internal fun upright(image: ImageProxy): Bitmap {
     val raw = image.toBitmap()
     val scale = minOf(1f, 1600f / maxOf(raw.width, raw.height))
     val turn = Matrix().apply {

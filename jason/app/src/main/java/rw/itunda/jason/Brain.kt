@@ -90,7 +90,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
     /** They came from a message notification, so the answer goes back the same way. */
     private var byMessage = false
     private var ringing: String? = null
-    private var inCall = false
     /** Set when the screen should step aside after a call. */
     val leave = MutableStateFlow(false)
     /** Calls into the page that are too frequent or brief to be part of the screen's state. */
@@ -98,6 +97,13 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var feel: JSONObject? = null
     private var felt: Pair<Feeling, Long>? = null
     private var briefing = false
+
+    /** "audio" or "video" while on a call, otherwise null. */
+    val call = MutableStateFlow<String?>(null)
+    private var callStarted = 0L
+    private var callMuted = false
+    private var youCalled = false
+    private var earsWereOff = false
 
     // Declared before init, which already talks and so reads this.
     private val hearing = Hearing(
@@ -108,7 +114,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 get() {
                     // The follow-up window counts from when Jason stops talking.
                     if (voice.speaking) attention.engaged(SystemClock.elapsedRealtime())
-                    return chatting || voice.speaking || busy || looking.value != null
+                    return chatting || voice.speaking || busy || looking.value != null || (call.value != null && callMuted)
                 }
             override fun heard(text: String) = overheard(text)
             override fun attending(on: Boolean) {
@@ -266,7 +272,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     fun answerCall(reason: String) {
         Reach.hush(getApplication())
         ringing = null
-        inCall = true
+        connect(video = false, byYou = false)
         chatting = false
         quiet = false
         byMessage = false
@@ -276,17 +282,70 @@ class Brain(app: Application) : AndroidViewModel(app) {
         say("Hi, it's me. $reason", log = false)
     }
 
+    /** You ring Jason. The microphone permission has been asked for by the screen. */
+    fun startCall(video: Boolean) {
+        if (call.value != null) return
+        connect(video, byYou = true)
+        chatting = false
+        quiet = false
+        byMessage = false
+        story = null
+        board = null
+        lastChat = 0
+        attention.engaged(SystemClock.elapsedRealtime())
+        val korean = chat.all().let { log -> log.length() > 0 && languageOf(log.getJSONObject(log.length() - 1).getString("text")) == "ko" }
+        say(
+            when {
+                !hearing.mayHear() -> "I can't hear you without the microphone."
+                !hearing.ready -> "My ears are still getting ready. Give me a moment."
+                korean -> "여보세요? 제이슨이에요."
+                else -> "Hi, Jason here. What's up?"
+            },
+            log = false,
+        )
+    }
+
+    private fun connect(video: Boolean, byYou: Boolean) {
+        call.value = if (video) "video" else "audio"
+        youCalled = byYou
+        callMuted = false
+        callStarted = System.currentTimeMillis()
+        earsWereOff = !prefs.getBoolean("ears", true)
+        if (earsWereOff) hearing.set(true) else hearing.update()
+    }
+
+    fun muteCall() {
+        callMuted = !callMuted
+        publish()
+    }
+
+    /** The button in a video call: have a look at what the camera shows now. */
+    fun lookNow() {
+        if (call.value == "video" && !busy) looking.value = Quick.Look(reading = false, front = true)
+    }
+
     private fun endCall() {
         Reach.hush(getApplication())
         ringing = null
-        inCall = false
+        val kind = call.value
+        call.value = null
         voice.stop()
-        leave.value = true
-        say("Bye!", aloud = false, log = false)
+        if (kind != null) {
+            // Kept in the chat, the way a messaging app lists calls.
+            val seconds = (System.currentTimeMillis() - callStarted) / 1000
+            val name = if (kind == "video") "📹 영상통화" else "📞 음성통화"
+            chat.add(mine = youCalled, text = "$name %d:%02d".format(seconds / 60, seconds % 60))
+            if (earsWereOff) hearing.set(false)
+        }
+        // Only a call that woke the phone puts Jason away again.
+        leave.value = kind == null || !youCalled
+        story = null
+        bubble = ""
+        publish()
     }
 
     fun onScreen(on: Boolean) {
-        if (!on) voice.stop()
+        if (!on && call.value == null) voice.stop()
         hearing.onScreen(on)
         if (!on) return
         leave.value = false
@@ -317,6 +376,13 @@ class Brain(app: Application) : AndroidViewModel(app) {
     /** Words from the microphone, which may not have been meant for Jason at all. */
     private fun overheard(text: String) {
         if (busy) return
+        // On a call, everything said is said to him.
+        if (call.value != null) {
+            quiet = false
+            byMessage = false
+            val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
+            return if (word in HANG_UP) endCall() else hear(text)
+        }
         when (val verdict = attention.judge(text, hearing.visible, SystemClock.elapsedRealtime(), LocalDateTime.now())) {
             is Attention.Verdict.Answer -> {
                 quiet = false
@@ -871,7 +937,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private fun speak(text: String, after: Boolean = false) {
-        if (prefs.getBoolean("voice", true) && !quiet && !chatting) voice.speak(text, after)
+        if ((prefs.getBoolean("voice", true) || call.value != null) && !quiet && !chatting) voice.speak(text, after)
     }
 
     private fun setStatus(text: String, percent: Int) {
@@ -911,10 +977,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
             .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing.listening && !busy) "👂 Listening" else "" }).put("progress", progress)
             .put("busy", busy || testing).put("choices", choices).put("mic", hearing.mayHear()).put("listening", hearing.listening).put("story", story ?: JSONObject.NULL)
             .put("feel", feel ?: JSONObject.NULL)
-            .put("chat", chat.all()).put("call", inCall).put("typing", quiet).put("composing", composing > 0)
+            .put("chat", chat.all()).put("call", call.value ?: false).put("muted", callMuted).put("since", callStarted).put("typing", quiet).put("composing", composing > 0)
             .put("board", board ?: JSONObject.NULL)
             // In conversation he is only heard. Words show if he can't talk, or there's a button to answer.
-            .put("words", !prefs.getBoolean("voice", true) || choices.length() > 0)
+            .put("words", (!prefs.getBoolean("voice", true) && call.value == null) || choices.length() > 0)
             .toString()
     }
 
@@ -929,6 +995,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         const val VOICES = 10
         const val SMALL = "qwen3-06b-q4"
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+        val HANG_UP = setOf("hang up", "bye bye", "end the call", "끊어", "끊어요", "이제 끊을게", "끊을게")
         val YES = setOf("yes", "yes please", "네 좋아요", "네네", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
         val NO = setOf("no", "nope", "cancel", "don't", "아니", "아니요", "취소")
     }

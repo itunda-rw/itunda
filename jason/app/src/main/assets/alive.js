@@ -17,7 +17,7 @@ function act(){
   if(!state)return;const t=now(),reacting=t<feltUntil,attending=t<hearingYou;
   mode=state.mode;
   expr=state.expr;
-  window.pose=state.call?'excited':reacting?felt.pose:attending&&!state.busy?'listen':null;
+  window.pose=reacting?felt.pose:attending&&!state.busy?'listen':null;
   // Full frame rate while he reacts; slower only while quietly thinking, to leave power for the answer.
   window.thinking=state.busy&&!reacting;
   const pose=window.pose||(state.expr==='Thinking'?'think':state.mode==='Wave'?'curious':null);
