@@ -23,6 +23,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,6 +72,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private val voice = Voice(app)
 
     private val journal = Journal(app)
+    /** Calls into the page that are too frequent or brief to be part of the screen's state. */
+    val acting = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private var feel: JSONObject? = null
+    private var felt: Pair<Feeling, Long>? = null
     private var briefing = false
 
     // Declared before init, which already talks and so reads this.
@@ -84,6 +90,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     return voice.speaking || busy || looking.value != null
                 }
             override fun heard(text: String) = overheard(text)
+            override fun attending(on: Boolean) {
+                acting.tryEmit("attend($on)")
+            }
             override fun status(text: String, percent: Int) = setStatus(text, percent)
             override fun offerMobileData(offer: Boolean) {
                 if (offer) setupChoice = "mobileears" to "Use mobile data"
@@ -95,6 +104,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
     )
 
     init {
+        voice.onLevel = { acting.tryEmit("lip($it)") }
+        voice.onLine = { acting.tryEmit("caption(${JSONObject.quote(it)})") }
         if (prefs.getBoolean("introduced", false)) begin()
         else {
             setupChoice = "allow" to "Yes, go ahead"
@@ -414,6 +425,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         heard = text
         story = null
         journal.notice(text, LocalDateTime.now())
+        react(text)
         val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
         if (pending.isNotEmpty() && word in YES) return answer(true)
         if (pending.isNotEmpty() && word in NO) return answer(false)
@@ -554,6 +566,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     // Read each sentence as soon as it is complete instead of waiting for the end.
                     val end = shown.indexOfLast { it in ".!?\n" } + 1
                     if (end > spoken) {
+                        if (spoken == 0) react(shown.substring(0, end))
                         speak(shown.substring(spoken, end), after = spoken > 0)
                         spoken = end
                     }
@@ -616,7 +629,17 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun seconds(millis: Long) = "${(millis.coerceAtLeast(0) + 500) / 1000} seconds"
 
+    /** Shows on his face that he took in these words, without repeating the same act. */
+    private fun react(text: String) {
+        val feeling = feelingOf(text) ?: return
+        val at = SystemClock.elapsedRealtime()
+        if (felt?.let { it.first == feeling && at - it.second < 15_000 } == true) return
+        felt = feeling to at
+        feel = JSONObject().put("id", at).put("expr", feeling.expr).put("mode", feeling.mode).put("emoji", feeling.emoji)
+    }
+
     fun say(text: String, aloud: Boolean = true) {
+        react(text)
         bubble = text
         story = null
         talking = true
@@ -667,6 +690,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             .put("mode", mode).put("expr", expr).put("talk", talking)
             .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing.listening && !busy) "👂 Listening" else "" }).put("progress", progress)
             .put("busy", busy || testing).put("choices", choices).put("mic", hearing.mayHear()).put("listening", hearing.listening).put("story", story ?: JSONObject.NULL)
+            .put("feel", feel ?: JSONObject.NULL)
             .toString()
     }
 

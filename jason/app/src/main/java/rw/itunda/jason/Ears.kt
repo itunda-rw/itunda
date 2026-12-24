@@ -52,11 +52,22 @@ class Ears(context: Context, model: File, tokens: File) {
     )
 
     @Volatile private var listening = false
+    /** Told when someone starts or stops talking. */
+    var onSpeech: (Boolean) -> Unit = {}
+    private var speech = false
+
+    private fun notice(now: Boolean) {
+        if (now != speech) {
+            speech = now
+            onSpeech(now)
+        }
+    }
     private var loop: Thread? = null
 
     /** Takes 16 kHz audio and returns whatever sentences have just ended. */
     fun feed(samples: FloatArray): List<String> {
         vad.acceptWaveform(samples)
+        notice(vad.isSpeechDetected())
         val heard = mutableListOf<String>()
         while (!vad.empty()) {
             val speech = vad.front().samples
@@ -99,6 +110,7 @@ class Ears(context: Context, model: File, tokens: File) {
                     if (deaf()) deafUntil = System.currentTimeMillis() + 600
                     if (System.currentTimeMillis() < deafUntil) {
                         vad.reset()
+                        notice(false)
                         continue
                     }
                     feed(FloatArray(read) { buffer[it] / 32768f }).forEach(heard)

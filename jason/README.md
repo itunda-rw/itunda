@@ -9,6 +9,7 @@ Separate from the itunda apps: its own Gradle build, nothing shared.
 - Speaks English and Korean with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
   (OpenRAIL-M model licence) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
   Say "next voice", "voice 3", "cuter" or "lower voice" to change how Jason sounds
+- Acts out the conversation: faces and gestures for what you say, lips that follow his voice, a closer view while you talk
 - With the big brain, talks more like a friend; remembers recent conversations on the phone and asks how things went
 - Keeps listening with the screen off (a notification shows it); answers to "Jason", offers to save plans he overhears, remembers what you tell him about yourself
 - Listens (SenseVoice speech-to-text, Silero speech detection, English and Korean)

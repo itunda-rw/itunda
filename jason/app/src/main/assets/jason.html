@@ -5,9 +5,9 @@
 body{color:var(--ink);font:700 17px/1.45 "M PLUS Rounded 1c",system-ui,sans-serif;background:linear-gradient(#4db8ff,#bfeaff 45%,#ffd9e6 58%,#fff3c9)}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .row,#app{display:none}
-#bub{position:fixed;top:14px;left:14px;right:14px;max-height:34%;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:18px 18px 18px 3px;box-shadow:5px 5px 0 #1b143055;padding:11px 15px;font-size:19px;white-space:pre-wrap}
+#bub{width:100%;max-height:30vh;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:18px 18px 18px 3px;box-shadow:5px 5px 0 #1b143055;padding:11px 15px;font-size:19px;white-space:pre-wrap}
 #bub:empty,#heard:empty,#status:empty{display:none}
-#dock{position:fixed;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#dock{position:fixed;left:14px;right:14px;bottom:80px;display:flex;flex-direction:column;align-items:center;gap:10px}
 #heard{align-self:flex-end;background:#fff27a;border:3px solid var(--ink);border-radius:16px 16px 3px 16px;padding:6px 12px;max-width:80%}
 #status{background:#fffc;border-radius:12px;padding:4px 12px;font-size:13px;text-align:center}
 #bar{width:180px;height:8px;border-radius:4px;background:#fff;overflow:hidden}#bar i{display:block;height:100%;background:var(--c)}
@@ -15,6 +15,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #choices button{font:inherit;font-size:21px;color:var(--ink);background:#ffe135;border:4px solid var(--ink);border-radius:26px;box-shadow:4px 4px 0 var(--ink);padding:9px 24px}
 #ask{display:none;width:100%;gap:8px}.talking #ask{display:flex}
 #q,#ask button{font:inherit;border:3px solid var(--ink);border-radius:24px;padding:11px 16px;background:#fff;color:var(--ink)}#q{flex:1;min-width:0}#go{background:var(--c)!important}
+.pop{position:fixed;pointer-events:none;opacity:0;animation:pop 2.4s ease-out forwards}@keyframes pop{0%{opacity:0;transform:scale(.2) translateY(30px)}18%{opacity:1;transform:scale(1.25)}35%{transform:scale(1) translateY(-8px)}100%{opacity:0;transform:translateY(-90px) rotate(12deg)}}
 #story{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:linear-gradient(#4db8ff,#ffd9e6)}
 #story .ic{font-size:96px;line-height:1.1}
 #story h1{margin:0;font-size:34px;line-height:1.15;text-align:center;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;transform:rotate(-3deg)}
@@ -22,10 +23,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #story small{opacity:.7}#story img{max-width:80%;max-height:34%;border:4px solid var(--ink);border-radius:12px}#mic.on{background:var(--c)!important}#mic{position:fixed;right:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}.talking #mic{display:none}
 </style>
 <canvas id="c"></canvas><div id="app"></div><div class="row" id="f"></div><div class="row" id="b"></div>
-<div id="bub" aria-live="polite"></div>
 <div id="story" role="dialog"><div class="ic"></div><h1></h1><img alt="What Jason saw" hidden><div class="paper"></div><small>Tap to close</small></div>
 <button type="button" id="mic" aria-label="Listening on or off" hidden>🎤</button>
-<div id="dock"><div id="heard"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div>
+<div id="dock"><div id="heard"></div><div id="bub" aria-live="polite"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div>
 <form id="ask"><input id="q" placeholder="Tell Jason" aria-label="Tell Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
 <script>
 // nobody walks the same way for long: he drifts between manners of walking, and no two steps match exactly
@@ -193,7 +193,7 @@ function aEye(x,m){const y=.01;
  stroke(INK,.0045,[[x+m*w,y-h*.55],[x+m*(w+.012),y-h*.95]]);stroke(INK,.0022,[[x-w*.4,y+h*1.05],[x+w*.4,y+h*1.05]]);if(sly){stroke('#3a1c14aa',.0026,[[x-w*.75,y+h+.011],[x,y+h+.018,x+w*.75,y+h+.009]])}}
 function aMouth(){const y=.092,o=face.open;
  const open=(w,d,fang)=>{const P=[[-w,y-.006],[0,y+.002,w,y-.006],[w*.85,y+d,0,y+d],[-w*.85,y+d,-w,y-.006]];g.save();solid('#7a2028',P);g.clip();oval(0,y+d,w*.75,d*.45,'#ee7a80',false);g.restore();path(P);g.strokeStyle=INK;g.lineWidth=.004;g.stroke();if(fang)solid('#fff',[[w*.3,y-.003],[w*.62,y-.005],[w*.48,y+.011]])};
- if(talk&&o>.12){open(.018,.012+.032*o);return}
+ if((talk||window.lipAt)&&o>.12){open(.018,.012+.032*o);return}
  if(MOOD==='Grin')open(.036,.046,true);
  else if(MOOD==='Laugh')open(.038,.056,true);
  else if(MOOD==='Surprised')oval(0,y+.012,.012,.017,'#7a2028',true);
@@ -284,7 +284,7 @@ function front(t,mode){dress();WARP=true;
  for(const[w,d,c,rk]of held){const p=warp(w);WARP=false;hand(p,d,SKIN,c,rk);WARP=true}
  g.restore();
  WARP=false;
- g.save();g.translate(sway*.6+px*.004,sh*TALL-.335+br);g.scale(1.2,1.2);g.rotate(.045+Math.sin(t*.55)*.025+(mode==='Wave'?-.09:0));head(px*.006);g.restore();
+ g.save();g.translate(sway*.6+px*.004,sh*TALL-.335+br+(window.nod||0));g.scale(1.2,1.2);g.rotate((window.nod||0)*1.5+.045+Math.sin(t*.55)*.025+(mode==='Wave'?-.09:0));head(px*.006);g.restore();
  if(MOOD==='Thinking'&&mode==='Stand'){WARP=true;const k=outfit==='Suit',chin=sh*TALL-.012,W=[-.055+sway,(chin+.02)/TALL],E=[-.215+sway,-1.13],c=outfit==='Casual'||k||outfit==='Grad'?SHIRT:SKIN;
   chain([[[-.175+sway,sh+.035],E,.058,.046,c],[E,mix(E,W,.86),.046,.033,c],[mix(E,W,.86),W,.022,.02,SKIN]]);
   const p=warp(W);WARP=false;oval(p[0],p[1],.038,.034,SKIN,true);limb([p[0]+.012,p[1]-.012],[p[0]+.034,p[1]-.09],.017,.014,SKIN,false);g.strokeStyle=INK;g.lineWidth=.006;path([[p[0]-.006,p[1]-.025],[p[0]+.022,p[1]-.096],[p[0]+.032,p[1]-.11,p[0]+.047,p[1]-.092],[p[0]+.03,p[1]-.015]],false);g.stroke();stroke(SHADE,.004,[[p[0]-.02,p[1]],[p[0]+.012,p[1]+.004]])}}
@@ -331,10 +331,10 @@ function frame(ms){if(ms-(window.drawn||0)<(window.thinking?250:32)){requestAnim
  g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);g.lineJoin='round';g.lineCap='round';
  if(t>autoAt){const l=['Calm','Calm','Smile','Grin','Calm','Wink'];auto=l[Math.floor(Math.random()*l.length)];autoAt=t+(auto==='Wink'?.7:1.8+Math.random()*2.5)}
  MOOD=expr==='Auto'?(mode==='Jump'?'Laugh':auto):expr;const want=EX[MOOD];for(const k in face)face[k]+=((want[k]||0)-face[k])*(1-Math.exp(-9*dt));
- const was=face.open;if(talk)face.open=Math.max(0,Math.sin(t*11)*.6+Math.sin(t*6.7)*.4)*.8;
+ const was=face.open;const lips=window.lipAt&&ms-window.lipAt<15000;if(lips)face.open=ms-window.lipAt<250?window.level:0;else if(talk)face.open=Math.max(0,Math.sin(t*11)*.6+Math.sin(t*6.7)*.4)*.8;
  if(t>blinkAt+.17)blinkAt=t+1.8+Math.random()*3.5;const bt=t-blinkAt;blink=bt<0||bt>.17?0:bt<.06?bt/.06:1-(bt-.06)/.11;
  const scale=Math.min((H-40)/1.95,W/1.5),floor=H/2+scale*.9;
- zoom+=((close?1:0)-zoom)*(1-Math.exp(-6*dt));
+ zoom+=((close?.7:0)-zoom)*(1-Math.exp(-6*dt));
  // the head sits at a different spot standing and walking
  const fy=-1.22,fx=mode==='Walk'?.03:0,big=lerp(scale,Math.min(W/.7,(H-240)/.95),zoom);
  g.save();g.translate(lerp(W/2,W/2-fx*big,zoom),lerp(floor,H/2-fy*big,zoom));g.scale(big,big);
@@ -365,5 +365,7 @@ document.addEventListener('click',e=>{
 });
 $('ask').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(!t)return;$('q').value='';$('q').blur();document.body.classList.remove('talking');Android.say(t)};
 $('mic').onclick=e=>{e.stopPropagation();Android.mic()};
-Android.ready();
+</script>
+<script src="alive.js"></script>
+<script>Android.ready();
 </script>

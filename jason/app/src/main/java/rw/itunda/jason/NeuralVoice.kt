@@ -69,7 +69,7 @@ class Player {
     }
 
     /** Call from one background thread only. Does nothing if [stop] was called since [mine]. */
-    fun play(samples: FloatArray, rate: Int, mine: Int, pitch: Float) {
+    fun play(samples: FloatArray, rate: Int, mine: Int, pitch: Float, level: (Float) -> Unit = {}) {
         val out = synchronized(this) {
             if (mine != turn) return
             (track ?: create(rate).also { track = it }).also {
@@ -79,7 +79,10 @@ class Player {
         }
         var at = 0
         while (at < samples.size && mine == turn) {
-            val wrote = out.write(samples, at, minOf(2048, samples.size - at), AudioTrack.WRITE_BLOCKING)
+            val count = minOf(rate / 25, samples.size - at)
+            // How loud this moment is, so that the mouth can follow the voice.
+            level(loudness(samples, at, count))
+            val wrote = out.write(samples, at, count, AudioTrack.WRITE_BLOCKING)
             if (wrote <= 0) break
             at += wrote
         }
@@ -98,4 +101,11 @@ class Player {
             .setBufferSizeInBytes(smallest * 2)
             .build()
     }
+}
+
+/** From 0 (silence) to 1 (mouth wide open). */
+fun loudness(samples: FloatArray, from: Int, count: Int): Float {
+    var sum = 0.0
+    for (i in from until from + count) sum += samples[i] * samples[i]
+    return minOf(1.0, kotlin.math.sqrt(sum / count.coerceAtLeast(1)) * 6).toFloat()
 }

@@ -24,6 +24,7 @@ class Hearing(
         val brainReady: Boolean
         val deaf: Boolean
         fun heard(text: String)
+        fun attending(on: Boolean)
         fun status(text: String, percent: Int)
         fun offerMobileData(offer: Boolean)
         fun changed()
@@ -76,6 +77,7 @@ class Hearing(
     }
 
     private fun start(ears: Ears) {
+        ears.onSpeech = { screen.attending(it) }
         ears.start(
             deaf = { screen.deaf },
             heard = { text -> scope.launch { screen.heard(text) } },

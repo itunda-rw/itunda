@@ -18,6 +18,9 @@ class Voice(private val context: Context) {
     // Playing has its own thread, so the next sentence is made while this one is being heard.
     private val speaker = Executors.newSingleThreadExecutor()
     private val player = Player()
+    /** Told what is being said and how loudly, from a background thread. */
+    var onLine: (String) -> Unit = {}
+    var onLevel: (Float) -> Unit = {}
     private var neural: OfflineTts? = null
     private val queued = AtomicInteger()
 
@@ -80,7 +83,13 @@ class Voice(private val context: Context) {
                         "${audio.samples.size * 10 / audio.sampleRate / 10.0} s of speech."
                     prefs.edit().putInt("crashes", 0).apply()
                     val pitch = settings.getFloat("pitch", DEFAULT_PITCH)
-                    speaker.counted { player.play(audio.samples, audio.sampleRate, mine, pitch) }
+                    speaker.counted {
+                        if (mine != player.current()) return@counted
+                        onLine(sentence)
+                        player.play(audio.samples, audio.sampleRate, mine, pitch, onLevel)
+                        onLevel(0f)
+                        onLine("")
+                    }
                 } catch (e: Exception) {
                     broken = true
                     return@counted speakSystem(text, after)
