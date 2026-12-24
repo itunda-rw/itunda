@@ -318,7 +318,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private fun overheard(text: String) {
         if (busy) return
         when (val verdict = attention.judge(text, hearing.visible, SystemClock.elapsedRealtime(), LocalDateTime.now())) {
-            is Attention.Verdict.Answer -> take(verdict.words, typed = false, message = false)
+            is Attention.Verdict.Answer -> {
+                quiet = false
+                byMessage = false
+                hear(verdict.words)
+            }
             is Attention.Verdict.StepIn -> stepIn(verdict.plan)
             Attention.Verdict.StayQuiet -> {}
         }
