@@ -6,7 +6,7 @@ data class Feeling(val expr: String, val mode: String, val emoji: String)
 /** The first match wins, so the things that need care come before the cheerful ones. */
 private val FEELINGS = listOf(
     "합격|성공|끝냈|축하|passed|promot|congrat|i did it|finally finished" to Feeling("Grin", "Jump", "🎉"),
-    "아파|아프|두통|머리 ?(가 )?아|감기|headache|\\bsick\\b|\\bhurts?\\b" to Feeling("Sad", "Stand", "🤒"),
+    "아[파프픈팠플]|두통|감기|headache|\\bsick\\b|\\bhurts?\\b" to Feeling("Sad", "Stand", "🤒"),
     "피곤|졸려|못 ?잤|잠 ?(을|이)|\\btired\\b|sleep|exhausted" to Feeling("Sad", "Stand", "💤"),
     "슬프|슬퍼|속상|우울|혼났|힘들|힘드|아쉽|떨어졌|\\bsad\\b|upset|lonely|failed|\\bsorry\\b" to Feeling("Sad", "Stand", "💧"),
     "긴장|떨려|걱정|불안|nervous|worried|stress" to Feeling("Surprised", "Stand", "💦"),
