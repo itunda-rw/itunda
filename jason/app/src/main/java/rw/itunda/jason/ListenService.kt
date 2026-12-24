@@ -27,6 +27,7 @@ class ListenService : Service() {
         }
         val notification = Notification.Builder(this, channel(this, LISTENING, "Listening", NotificationManager.IMPORTANCE_LOW))
             .setSmallIcon(R.drawable.ic_stat)
+            .setColor(getColor(R.color.jason))
             .setContentTitle("Jason is listening")
             .setContentText("Call my name, or just carry on. I'll speak up if I can help.")
             .setContentIntent(open(this))

@@ -4,6 +4,7 @@
         <item name="android:statusBarColor">@color/night</item>
         <item name="android:navigationBarColor">@color/night</item>
     </style>
-    <color name="ic_bg">#FFEEEDFF</color>
-    <color name="night">#FF101013</color>
+    <color name="ic_bg">#FFE8DDF6</color>
+    <color name="jason">#FF9690EF</color>
+    <color name="night">#FF100F17</color>
 </resources>

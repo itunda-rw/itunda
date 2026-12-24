@@ -152,6 +152,7 @@ class Manager(private val context: Context) {
             nudge.key.hashCode(),
             Notification.Builder(context, "manager")
                 .setSmallIcon(R.drawable.ic_stat)
+                .setColor(context.getColor(R.color.jason))
                 .setContentTitle(title)
                 .setContentText(body.lineSequence().first())
                 .setStyle(Notification.BigTextStyle().bigText(body))
