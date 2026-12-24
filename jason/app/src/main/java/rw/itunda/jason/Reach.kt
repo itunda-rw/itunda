@@ -27,7 +27,7 @@ object Reach {
     var onReply: ((String) -> Unit)? = null
 
     fun message(context: Context, text: String, log: Boolean = true) {
-        if (log) ChatLog(context).add(mine = false, text = text)
+        if (log) bubbles(text).forEach { ChatLog(context).add(mine = false, text = it) }
         show(context, alert = true)
     }
 

@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+private const val KEPT = 200
+
 /**
  * Written messages only, like a messaging app: what was typed and what Jason wrote. Talking to
  * him out loud leaves nothing here. Kept in the app's private storage.
@@ -15,12 +17,14 @@ class ChatLog(context: Context) {
     fun all(): JSONArray = JSONArray(prefs.getString("written", "[]"))
 
     @Synchronized
-    fun add(mine: Boolean, text: String) {
+    fun add(mine: Boolean, text: String, quote: String? = null, quoteMine: Boolean = false) {
         if (text.isBlank()) return
         val old = all()
         val kept = JSONArray()
-        for (i in maxOf(0, old.length() - 39) until old.length()) kept.put(old.get(i))
-        kept.put(JSONObject().put("me", mine).put("text", text.take(600)).put("at", System.currentTimeMillis()))
+        for (i in maxOf(0, old.length() - KEPT + 1) until old.length()) kept.put(old.get(i))
+        val message = JSONObject().put("me", mine).put("text", text.take(600)).put("at", System.currentTimeMillis())
+        if (quote != null) message.put("quote", quote.take(200)).put("quoteMine", quoteMine)
+        kept.put(message)
         prefs.edit().putString("written", kept.toString()).apply()
     }
 

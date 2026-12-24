@@ -82,6 +82,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var boardSeq = 0
     /** The words being answered were typed, so the answer is written and not spoken. */
     private var quiet = false
+    private var about: String? = null
+    private var quoteNext: String? = null
+    private var composing = 0
+    private var writing: Job? = null
+    private val inbox = Inbox(viewModelScope, ready = { !busy }, free = { pending.isEmpty() }) { read(it) }
     /** They came from a message notification, so the answer goes back the same way. */
     private var byMessage = false
     private var ringing: String? = null
@@ -190,21 +195,67 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (board != null) drawScreen()
     }
 
-    /** Typed in the chat: answered in writing. */
-    fun text(words: String) = take(words, typed = true, message = false)
-
-    private fun replied(words: String) {
-        if (busy) {
-            chat.add(mine = true, text = words)
-            return Reach.message(getApplication(), "Give me a second, then send that again.")
-        }
-        take(words, typed = true, message = true)
+    /** Typed in the chat: shown at once, and answered in writing after a short pause. */
+    fun text(words: String, quote: String = "", quoteMine: Boolean = false) {
+        val note = Note(words, quote.ifBlank { null }, quoteMine)
+        chat.add(mine = true, text = note.text, quote = note.quote, quoteMine = note.quoteMine)
+        byMessage = false
+        inbox.add(note)
+        publish()
     }
 
-    private fun take(words: String, typed: Boolean, message: Boolean) {
-        quiet = typed
-        byMessage = message
-        hear(words)
+    fun typing() = inbox.typing()
+
+    private fun replied(words: String) {
+        chat.add(mine = true, text = words)
+        byMessage = true
+        inbox.add(Note(words), pause = 0)
+    }
+
+    private fun actionable(text: String): Boolean {
+        val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
+        return word in YES || word in NO || quick(text) != null || planIn(text, LocalDateTime.now()) != null || factIn(text) != null
+    }
+
+    /** Small talk is answered together. Requests are done one at a time, after it. */
+    private fun read(notes: List<Note>) {
+        val (requests, talk) = notes.partition { actionable(it.text) }
+        quiet = true
+        if (talk.isEmpty()) {
+            inbox.defer(requests.drop(1))
+            hear(requests.first().text, logged = true)
+        } else {
+            inbox.defer(requests)
+            about = talk.lastOrNull { it.quote != null }?.let {
+                "(This answers ${if (it.quoteMine) "their own earlier" else "your earlier"} message: \"${it.quote}\")\n"
+            }
+            quoteNext = pointOf(talk.map { it.text })
+            hear(talk.joinToString("\n") { it.text }, logged = true)
+        }
+        inbox.poke()
+    }
+
+    /** Jason's written answer arrives a bubble at a time, like someone typing. */
+    private fun write(text: String) {
+        var quote = quoteNext
+        quoteNext = null
+        val parts = bubbles(text)
+        // Away from the app they all arrive now, so the notification is complete.
+        val away = byMessage && !hearing.visible
+        composing++
+        val before = writing
+        writing = viewModelScope.launch {
+            before?.join()
+            parts.forEachIndexed { i, part ->
+                if (i > 0 && !away) delay((400L + part.length * 35L).coerceAtMost(1800))
+                chat.add(mine = false, text = part, quote = quote, quoteMine = true)
+                quote = null
+                publish()
+            }
+            composing--
+            publish()
+        }
+        if (away) Reach.message(getApplication(), text, log = false)
     }
 
     fun ring(reason: String) {
@@ -546,13 +597,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
             refreshScreen()
             say(result)
         } else say("Okay, I won't.")
+        inbox.poke()
     }
 
-    fun hear(text: String) {
+    fun hear(text: String, logged: Boolean = false) {
         if (busy) return
         heard = text
         story = null
-        if (quiet) chat.add(mine = true, text = text)
+        if (quiet && !logged) chat.add(mine = true, text = text)
         journal.notice(text, LocalDateTime.now())
         react(text)
         val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
@@ -712,7 +764,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
             var spoken = 0
             var firstWord = 0L
             val started = System.currentTimeMillis()
-            suspend fun stream() = llm.send(text).collect { piece ->
+            val prompt = about.orEmpty() + text
+            about = null
+            suspend fun stream() = llm.send(prompt).collect { piece ->
                 raw.append(piece)
                 withContext(Dispatchers.Main) {
                     val shown = plain(raw.toString())
@@ -772,6 +826,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 if (unproven) prefs.edit().remove("gpuTrying").apply()
                 busy = false
                 publish()
+                inbox.poke()
             }
         }
     }
@@ -796,8 +851,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     fun say(text: String, aloud: Boolean = true, log: Boolean = true) {
         react(text)
-        if (log && quiet) chat.add(mine = false, text = text)
-        if (byMessage && !hearing.visible && log) Reach.message(getApplication(), text, log = false)
+        if (log && quiet) write(text)
+        else if (byMessage && !hearing.visible && log) Reach.message(getApplication(), text, log = false)
         bubble = text
         story = null
         talking = true
@@ -852,7 +907,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing.listening && !busy) "👂 Listening" else "" }).put("progress", progress)
             .put("busy", busy || testing).put("choices", choices).put("mic", hearing.mayHear()).put("listening", hearing.listening).put("story", story ?: JSONObject.NULL)
             .put("feel", feel ?: JSONObject.NULL)
-            .put("chat", chat.all()).put("call", inCall).put("typing", quiet)
+            .put("chat", chat.all()).put("call", inCall).put("typing", quiet).put("composing", composing > 0)
             .put("board", board ?: JSONObject.NULL)
             // In conversation he is only heard. Words show if he can't talk, or there's a button to answer.
             .put("words", !prefs.getBoolean("voice", true) || choices.length() > 0)
