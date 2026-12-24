@@ -4,12 +4,15 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The conversation as a list of messages, kept in the app's private storage. */
+/**
+ * Written messages only, like a messaging app: what was typed and what Jason wrote. Talking to
+ * him out loud leaves nothing here. Kept in the app's private storage.
+ */
 class ChatLog(context: Context) {
     private val prefs = context.getSharedPreferences("chat", Context.MODE_PRIVATE)
 
     @Synchronized
-    fun all(): JSONArray = JSONArray(prefs.getString("messages", "[]"))
+    fun all(): JSONArray = JSONArray(prefs.getString("written", "[]"))
 
     @Synchronized
     fun add(mine: Boolean, text: String) {
@@ -18,10 +21,10 @@ class ChatLog(context: Context) {
         val kept = JSONArray()
         for (i in maxOf(0, old.length() - 39) until old.length()) kept.put(old.get(i))
         kept.put(JSONObject().put("me", mine).put("text", text.take(600)).put("at", System.currentTimeMillis()))
-        prefs.edit().putString("messages", kept.toString()).apply()
+        prefs.edit().putString("written", kept.toString()).apply()
     }
 
-    fun clear() = prefs.edit().remove("messages").apply()
+    fun clear() = prefs.edit().remove("written").apply()
 
     /** A reply typed into a notification while Jason was closed, to answer when he opens. */
     var waiting: String?

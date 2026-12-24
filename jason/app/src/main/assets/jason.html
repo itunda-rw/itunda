@@ -14,6 +14,18 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #choices{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 #choices button{font:inherit;font-size:21px;color:var(--ink);background:#ffe135;border:4px solid var(--ink);border-radius:26px;box-shadow:4px 4px 0 var(--ink);padding:9px 24px}
 #ask{display:flex;width:100%;gap:8px}
+.talkonly #bub,.talkonly #heard{display:none}
+#see{position:fixed;left:50%;margin-left:-28px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}
+#board{position:fixed;left:0;right:0;bottom:0;top:36%;display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:#fffdf0;border-top:4px solid var(--ink);border-radius:22px 22px 0 0;animation:rise .35s ease-out}
+@keyframes rise{from{transform:translateY(60%);opacity:0}}
+#board[hidden]{display:none}#board header{display:flex;justify-content:space-between;align-items:start}#board header b{font-size:26px;display:block}#board header span{font-size:13px;opacity:.6}#unsee{font:inherit;border:0;background:none;font-size:22px;padding:4px 10px}
+#bbody{flex:1;overflow:auto}#bbody h2{margin:12px 0 6px;font-size:14px;opacity:.6}
+.ev{display:flex;gap:10px;align-items:stretch;margin-bottom:8px;animation:rise .4s ease-out backwards}.ev i{font-style:normal;min-width:62px;text-align:right;padding-top:7px}
+.ev div{flex:1;border:3px solid var(--ink);border-radius:14px;padding:6px 12px;background:#bfeaff}.ev:nth-child(3n+2) div{background:#ffd9e6}.ev:nth-child(3n) div{background:#fff27a}.ev small{display:block;opacity:.7}.ev.past{opacity:.4}
+.todo{margin:0 0 5px}.chip{display:inline-block;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:2px 9px;margin:0 6px 6px 0;font-size:14px}
+#bsay{margin:0;max-height:22%;overflow:auto;font-size:16px}#bsay:empty{display:none}
+.boarding canvas#c{bottom:auto;height:36%}.boarding #dock,.boarding #mic,.boarding #open,.boarding #see,.boarding .pop{display:none}
+.chatting #see,.chatting #board{display:none}
 #open{position:fixed;left:14px;bottom:14px;font:inherit;border:3px solid var(--ink);border-radius:50%;width:56px;height:56px;background:#fff}
 #chat{position:fixed;left:0;right:0;bottom:0;top:36%;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:#fffdf0;border-top:4px solid var(--ink);border-radius:22px 22px 0 0}
 #chat[hidden]{display:none}#chat header{display:flex;align-items:center;gap:8px}#chat header span{font-size:13px;opacity:.6;flex:1}#shut{font:inherit;border:0;background:none;font-size:22px;padding:4px 10px}
@@ -35,6 +47,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="dock"><div id="heard"></div><div id="bub" aria-live="polite"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div>
 </div>
 <button type="button" id="open" aria-label="Chat by text">💬</button>
+<button type="button" id="see" aria-label="Screen mode">🖥️</button>
+<div id="board" hidden><header><div><b id="btitle"></b><span id="bdate"></span></div><button type="button" id="unsee" aria-label="Close screen mode">✕</button></header><div id="bbody"></div><p id="bsay"></p></div>
 <div id="chat" hidden><header><b>Jason</b><span>Silent chat</span><button type="button" id="shut" aria-label="Close chat">✕</button></header>
 <div id="log" aria-live="polite"></div><div id="picks"></div>
 <form id="ask"><input id="q" placeholder="Message Jason" aria-label="Message Jason" autocomplete="off"><button id="go" aria-label="Send">➤</button></form></div>
@@ -368,25 +382,42 @@ function render(s){
   const picks=s.call&&!s.choices.length?[{id:'hangup',label:'📞 Hang up'}]:s.choices;
   for(const box of[$('choices'),$('picks')])box.replaceChildren(...picks.map(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
   drawChat(s);
+  document.body.classList.toggle('talkonly',!s.words);
+  drawBoard(s);
   const t=s.story;$('story').style.display=t?'flex':'none';
   if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text;const p=$('story').querySelector('img');p.hidden=!t.photo;if(t.photo)p.src=t.photo;$('story').querySelector('.ic').hidden=!!t.photo}
 }
-let drawn='';
+let drawn='',boarded='';
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+function drawBoard(s){
+  const d=s.board;$('board').hidden=!d;document.body.classList.toggle('boarding',!!d);
+  if(!d){boarded='';return}
+  const key=JSON.stringify(d);if(key===boarded)return;boarded=key;
+  $('btitle').textContent=d.title;$('bdate').textContent=d.date;
+  const body=[];
+  d.events.forEach((v,i)=>{const row=el('div','ev'+(v.past?' past':'')),card=el('div','',v.title);row.style.animationDelay=i*.12+'s';if(v.place)card.append(el('small','','📍 '+v.place));row.append(el('i','',v.time),card);body.push(row)});
+  if(!d.events.length)body.push(el('p','','Nothing on the calendar. ☀️'));
+  if(d.tasks.length)body.push(el('h2','','To do'),...d.tasks.map(t=>el('p','todo','☐ '+t)));
+  if(d.facts.length)body.push(el('h2','','What I know about you'),...d.facts.map(t=>el('span','chip',t)));
+  $('bbody').replaceChildren(...body);
+}
 function drawChat(s){
   window.busyNow=s.busy;
   const list=s.chat.map(m=>[m.me,m.text]);
-  if(s.busy&&s.bubble)list.push([false,s.bubble]);
+  if(s.busy&&s.bubble&&s.typing)list.push([false,s.bubble]);
   const key=JSON.stringify(list);if(key===drawn)return;drawn=key;
   $('log').replaceChildren(...list.map(([me,text])=>{const p=document.createElement('p');p.textContent=text;if(me)p.className='me';return p}));
   $('log').scrollTop=$('log').scrollHeight;
 }
 function openChat(on=true){$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on)$('log').scrollTop=$('log').scrollHeight;else $('q').blur()}
 document.addEventListener('click',e=>{
-  if(e.target.closest('button,input,#bub,.paper,#chat'))return;
+  if(e.target.closest('button,input,#bub,.paper,#chat,#board'))return;
   if($('story').style.display==='flex'){Android.tap();return}
   if(!$('chat').hidden)return;
   Android.tap();
 });
+$('see').onclick=e=>{e.stopPropagation();Android.screen(true)};
+$('unsee').onclick=e=>{e.stopPropagation();Android.screen(false)};
 $('open').onclick=e=>{e.stopPropagation();openChat()};
 $('shut').onclick=()=>openChat(false);
 $('ask').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(!t||window.busyNow)return;$('q').value='';Android.say(t)};

@@ -12,13 +12,15 @@ function act(){
   mode=reacting?felt.mode:state.mode;
   expr=reacting?felt.expr:attending?'Smile':state.expr;
   // Come closer to talk face to face; step back for gestures that need the whole body.
-  close=!state.story&&!document.body.classList.contains('chatting')&&mode==='Stand'&&(state.talk||state.busy||attending||reacting||line!=='');
+  close=!state.story&&!document.body.classList.contains('chatting')&&!state.board&&mode==='Stand'&&(state.talk||state.busy||attending||reacting||line!=='');
   // Full frame rate while he reacts; slower only while quietly thinking, to leave power for the answer.
   window.thinking=state.busy&&!reacting;
   const text=line||state.bubble;
   if(text!==shown){shown=text;shownAt=t}
   const old=!line&&!state.busy&&!state.choices.length&&t-shownAt>Math.max(7000,shown.length*90);
   el('bub').textContent=old?'':shown;
+  // Screen mode has no speech bubble, so what he is saying runs under the pictures.
+  el('bsay').textContent=line;
 }
 window.render=s=>{show(s);state=s;
   if(s.feel&&s.feel.id!==feltId){feltId=s.feel.id;felt=s.feel;feltUntil=now()+3200;pop(felt.emoji);nodNow()}

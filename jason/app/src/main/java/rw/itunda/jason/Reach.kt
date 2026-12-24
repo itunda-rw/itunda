@@ -61,7 +61,6 @@ object Reach {
 
     /** Rings like a phone call. Answering opens Jason, who says [reason] out loud. */
     fun call(context: Context, reason: String) {
-        ChatLog(context).add(mine = false, text = "📞 $reason")
         val manager = context.getSystemService(NotificationManager::class.java)
         val ring = NotificationChannel("calls", "Calls from Jason", NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(

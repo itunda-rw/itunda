@@ -32,7 +32,7 @@ class ReachTest {
         Reach.call(context, "Time to get ready.")
         assertTrue("no call", shown(Reach.CALL_ID))
         Reach.hush(context)
-        assertTrue(ChatLog(context).all().toString().contains("Time to get ready."))
+        assertTrue(ChatLog(context).all().toString().contains("면접"))
         context.getSystemService(NotificationManager::class.java).cancelAll()
         ChatLog(context).clear()
     }

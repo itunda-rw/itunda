@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
             if (intent.hasExtra(Reach.CHAT)) web.evaluateJavascript("openChat()", null)
         }
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
+        @JavascriptInterface fun screen(on: Boolean) = runOnUiThread { brain.showScreen(on) }
         @JavascriptInterface fun chat(open: Boolean) = runOnUiThread { brain.openChat(open) }
         @JavascriptInterface fun tap() = runOnUiThread { brain.tap() }
         @JavascriptInterface fun mic() = runOnUiThread { brain.toggleListening() }
