@@ -43,7 +43,7 @@ fun languageOf(sentence: String): String {
 
 fun OfflineTts.speakable(sentence: String, voice: Int) = generateWithConfig(
     sentence,
-    GenerationConfig(sid = voice, speed = 1.05f, numSteps = 5, extra = mapOf("lang" to languageOf(sentence))),
+    GenerationConfig(sid = voice, speed = 1.05f, numSteps = 4, extra = mapOf("lang" to languageOf(sentence))),
 )
 
 private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")

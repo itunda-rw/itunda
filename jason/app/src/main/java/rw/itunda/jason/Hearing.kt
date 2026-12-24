@@ -39,6 +39,7 @@ class Hearing(
     var listening = false
         private set
     val ready: Boolean get() = ears != null
+    val decodeMillis: Long get() = ears?.lastDecode ?: 0
 
     init {
         ListenService.stopAsked = { set(false) }

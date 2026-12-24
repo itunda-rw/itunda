@@ -30,7 +30,7 @@ canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 #bar{width:180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}#bar i{display:block;height:100%;background:var(--accent)}
 #choices,#picks{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 #choices button,#picks button{font-size:18px;background:var(--accent);color:var(--ink);font-weight:700;border:0;border-radius:16px;padding:11px 26px}
-#nav{position:fixed;z-index:3;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:14px;transition:opacity .6s}
+#nav{position:fixed;z-index:3;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:28px;transition:opacity .6s}
 #nav button{width:58px;height:58px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;padding:0}
 nav img,#go img,#shut img{width:28px;height:28px;pointer-events:none}
 #mic.on{background:var(--accent)}#mic.on img{filter:brightness(0) opacity(.85)}

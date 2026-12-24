@@ -30,7 +30,7 @@ function drawCall(s){
 function tickCall(){if(!calling)return;const t=Math.max(0,Math.floor((Date.now()-callSince)/1000));
   $('calltime').textContent=(document.body.classList.contains('video')?'영상통화 ':'음성통화 ')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 setInterval(tickCall,1000);
-for(const[id,video]of[['acall',false],['vcall',true],['hcall',false],['hvideo',true]])$(id).onclick=e=>{e.stopPropagation();Android.call(video)};
+for(const[id,video]of[['hcall',false],['hvideo',true]])$(id).onclick=e=>{e.stopPropagation();Android.call(video)};
 $('mute').onclick=e=>{e.stopPropagation();Android.mute()};$('flip').onclick=e=>{e.stopPropagation();Android.flip()};
 $('look').onclick=e=>{e.stopPropagation();Android.look()};$('hang').onclick=e=>{e.stopPropagation();Android.choose('hangup')};
 

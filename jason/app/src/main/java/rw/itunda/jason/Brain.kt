@@ -105,6 +105,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var youCalled = false
     private var earsWereOff = false
 
+    /** When you last finished a sentence, and how long he then took to start answering. */
+    @Volatile private var spokeAt = 0L
+    @Volatile private var replyDelay = 0L
+
     // Declared before init, which already talks and so reads this.
     private val hearing = Hearing(
         app, viewModelScope, store, prefs,
@@ -135,7 +139,13 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (!prefs.getBoolean("catVoice", false)) prefs.edit().remove("voiceNumber").remove("pitch").putBoolean("catVoice", true).apply()
         Reach.onReply = { text -> viewModelScope.launch { replied(text) } }
         voice.onLevel = { acting.tryEmit("lip($it)") }
-        voice.onLine = { acting.tryEmit("caption(${JSONObject.quote(it)})") }
+        voice.onLine = {
+            if (it.isNotEmpty() && spokeAt > 0) {
+                replyDelay = SystemClock.elapsedRealtime() - spokeAt
+                spokeAt = 0
+            }
+            acting.tryEmit("caption(${JSONObject.quote(it)})")
+        }
         if (prefs.getBoolean("introduced", false)) begin()
         else {
             setupChoice = "allow" to "Yes, go ahead"
@@ -291,7 +301,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
         byMessage = false
         story = null
         board = null
-        lastChat = 0
         attention.engaged(SystemClock.elapsedRealtime())
         val korean = chat.all().let { log -> log.length() > 0 && languageOf(log.getJSONObject(log.length() - 1).getString("text")) == "ko" }
         say(
@@ -376,6 +385,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     /** Words from the microphone, which may not have been meant for Jason at all. */
     private fun overheard(text: String) {
         if (busy) return
+        spokeAt = SystemClock.elapsedRealtime() - (END_SILENCE * 1000).toLong()
         // On a call, everything said is said to him.
         if (call.value != null) {
             quiet = false
@@ -611,6 +621,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
             "Battery saver: ${if (saving) "ON (this slows me down)" else "off"}",
             if (loaded) "Now: $modelName, ${if (usingGpu) "graphics chip" else "processor"}" else "Still getting ready.",
             lastSpeed,
+            if (replyDelay == 0L) "" else
+                "Out loud: I started answering ${replyDelay / 100 / 10.0} s after you stopped. Writing down your words took ${hearing.decodeMillis / 100 / 10.0} s.",
             voice.lastTiming,
             prefs.getString("test-$modelId", "").orEmpty(),
         ).joinToString("\n")
@@ -836,6 +848,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val started = System.currentTimeMillis()
             val prompt = about.orEmpty() + text
             about = null
+            // Out loud, he makes a small sound at once instead of leaving silence.
+            val filled = !quiet && !chatting && (call.value != null || prefs.getBoolean("voice", true)) &&
+                voice.think(languageOf(text) == "ko")
             suspend fun stream() = llm.send(prompt).collect { piece ->
                 raw.append(piece)
                 withContext(Dispatchers.Main) {
@@ -844,10 +859,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     bubble = shown.ifEmpty { "Let me see…" }
                     publish()
                     // Read each sentence as soon as it is complete instead of waiting for the end.
-                    val end = shown.indexOfLast { it in ".!?\n" } + 1
+                    val end = speakableEnd(shown, spoken)
                     if (end > spoken) {
                         if (spoken == 0) react(shown.substring(0, end))
-                        speak(shown.substring(spoken, end), after = spoken > 0)
+                        speak(shown.substring(spoken, end), after = spoken > 0 || filled)
                         spoken = end
                     }
                 }
@@ -879,7 +894,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     question != null -> say(question)
                     reply.isEmpty() -> say("Sorry, can you say that another way?")
                     else -> {
-                        if (reply.length > spoken) speak(reply.substring(spoken), after = spoken > 0)
+                        if (reply.length > spoken) speak(reply.substring(spoken), after = spoken > 0 || filled)
                         say(reply, aloud = false)
                     }
                 }

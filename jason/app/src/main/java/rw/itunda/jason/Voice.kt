@@ -42,6 +42,43 @@ class Voice(private val context: Context) {
 
     private val settings = context.getSharedPreferences("jason", Context.MODE_PRIVATE)
 
+    // Made ahead of time, so there is no wait before them.
+    private val fillers = mutableMapOf<String, FloatArray>()
+    private var fillerRate = 0
+    private var fillerVoice = -1
+    private var turns = 0
+
+    /** A short "mm" while he works out what to say, as people do. False if there is none ready. */
+    fun think(korean: Boolean): Boolean {
+        stop()
+        // Another voice was picked: make these again, in that one.
+        if (fillerVoice >= 0 && fillerVoice != settings.getInt("voiceNumber", DEFAULT_VOICE)) {
+            fillerVoice = -1
+            synchronized(fillers) { fillers.clear() }
+            worker.execute { runCatching { guarded { prepareFillers() } } }
+        }
+        val choices = if (korean) listOf("음,", "아,") else listOf("Mm,", "Hmm,")
+        val audio = synchronized(fillers) { fillers[choices[turns++ % choices.size]] } ?: return false
+        val mine = player.current()
+        speaker.counted {
+            if (mine == player.current()) player.play(audio, fillerRate, mine, settings.getFloat("pitch", DEFAULT_PITCH))
+        }
+        return true
+    }
+
+    private fun prepareFillers() {
+        val voice = load() ?: return
+        val number = settings.getInt("voiceNumber", DEFAULT_VOICE)
+        fillerVoice = number
+        for (word in listOf("음,", "아,", "Mm,", "Hmm,")) {
+            val audio = voice.speakable(word, number)
+            synchronized(fillers) {
+                fillers[word] = audio.samples
+                fillerRate = audio.sampleRate
+            }
+        }
+    }
+
     /** How long the last sentence took to make, for the speed check. */
     @Volatile var lastTiming = ""
         private set
@@ -64,7 +101,7 @@ class Voice(private val context: Context) {
             unsaid = null
         }
         // Load ahead of time so that the first sentence does not wait for it.
-        worker.execute { guarded { load() } }
+        worker.execute { runCatching { guarded { prepareFillers() } } }
     }
 
     /** [after] queues behind what is already being said instead of replacing it. */

@@ -16,6 +16,10 @@ import java.io.File
 import kotlin.concurrent.thread
 
 private const val RATE = 16_000
+/** Quiet, in seconds, that counts as having finished speaking. */
+const val END_SILENCE = 0.55f
+/** How long after Jason stops talking the microphone stays shut, so he does not hear himself. */
+private const val ECHO_TAIL = 300L
 private val FILLERS = setOf("uh", "um", "hmm", "mm", "ah", "oh", "음", "어", "아", "그")
 
 /** Noise and hesitation that should not get an answer. */
@@ -28,23 +32,27 @@ fun worthAnswering(text: String): Boolean {
  * Jason's ears: Silero finds where speech starts and ends, SenseVoice writes it down.
  * Audio is processed on the phone and never saved.
  */
-class Ears(context: Context, model: File, tokens: File) {
-    private val recognizer = OfflineRecognizer(
-        config = OfflineRecognizerConfig(
-            modelConfig = OfflineModelConfig(
-                senseVoice = OfflineSenseVoiceModelConfig(model = model.path),
-                tokens = tokens.path,
-                numThreads = 2,
-            ),
+class Ears(context: Context, private val model: File, private val tokens: File) {
+    private fun setup(language: String) = OfflineRecognizerConfig(
+        modelConfig = OfflineModelConfig(
+            senseVoice = OfflineSenseVoiceModelConfig(model = model.path, language = language),
+            tokens = tokens.path,
+            // He is not thinking while he listens, so this can have the fast cores.
+            numThreads = 4,
         ),
     )
+    private val recognizer = OfflineRecognizer(config = setup(""))
+
+    /** How long the last words took to write down, for the speed check. */
+    @Volatile var lastDecode = 0L
+        private set
     private val vad = Vad(
         assetManager = context.assets,
         config = VadModelConfig(
             sileroVadModelConfig = SileroVadModelConfig(
                 model = "ears/silero_vad.onnx",
-                // Long enough that a pause for breath does not cut a sentence in two.
-                minSilenceDuration = 0.8f,
+                // Long enough to take a breath, short enough that he does not leave you waiting.
+                minSilenceDuration = END_SILENCE,
                 maxSpeechDuration = 15f,
             ),
             sampleRate = RATE,
@@ -72,17 +80,30 @@ class Ears(context: Context, model: File, tokens: File) {
         while (!vad.empty()) {
             val speech = vad.front().samples
             vad.pop()
-            val stream = recognizer.createStream()
-            try {
-                stream.acceptWaveform(speech, RATE)
-                recognizer.decode(stream)
-                val text = recognizer.getResult(stream).text.trim()
-                if (worthAnswering(text)) heard += text
-            } finally {
-                stream.release()
+            val started = System.currentTimeMillis()
+            var (text, language) = write(speech)
+            // Short phrases are sometimes taken for Japanese or Chinese. Try again as Korean.
+            if (language.isNotEmpty() && "ko" !in language && "en" !in language) {
+                recognizer.setConfig(setup("ko"))
+                text = write(speech).first
+                recognizer.setConfig(setup(""))
             }
+            lastDecode = System.currentTimeMillis() - started
+            if (worthAnswering(text)) heard += text
         }
         return heard
+    }
+
+    private fun write(speech: FloatArray): Pair<String, String> {
+        val stream = recognizer.createStream()
+        try {
+            stream.acceptWaveform(speech, RATE)
+            recognizer.decode(stream)
+            val result = recognizer.getResult(stream)
+            return result.text.trim() to result.lang
+        } finally {
+            stream.release()
+        }
     }
 
     /** Listens until [stop]. While [deaf] is true (Jason is talking) the audio is thrown away. */
@@ -106,8 +127,8 @@ class Ears(context: Context, model: File, tokens: File) {
                 while (listening) {
                     val read = mic.read(buffer, 0, buffer.size)
                     check(read >= 0) { "Microphone error $read" }
-                    // A moment longer than Jason talks, so that he does not hear his own echo.
-                    if (deaf()) deafUntil = System.currentTimeMillis() + 600
+                    // A moment longer than Jason talks, but not so long that your first word is lost.
+                    if (deaf()) deafUntil = System.currentTimeMillis() + ECHO_TAIL
                     if (System.currentTimeMillis() < deafUntil) {
                         vad.reset()
                         notice(false)
