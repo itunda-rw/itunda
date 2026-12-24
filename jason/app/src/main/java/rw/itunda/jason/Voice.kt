@@ -48,6 +48,13 @@ class Voice(private val context: Context) {
     private var fillerVoice = -1
     private var turns = 0
 
+    fun onCall(on: Boolean) {
+        stop()
+        player.onCall(on)
+    }
+
+    fun soften(on: Boolean) = player.soften(on)
+
     /** A short "mm" while he works out what to say, as people do. False if there is none ready. */
     fun think(korean: Boolean): Boolean {
         stop()
@@ -60,7 +67,8 @@ class Voice(private val context: Context) {
         val choices = if (korean) listOf("음,", "아,") else listOf("Mm,", "Hmm,")
         val audio = synchronized(fillers) { fillers[choices[turns++ % choices.size]] } ?: return false
         val mine = player.current()
-        speaker.counted {
+        // Not counted as speaking: it must not close the microphone while they carry on.
+        speaker.execute {
             if (mine == player.current()) player.play(audio, fillerRate, mine, settings.getFloat("pitch", DEFAULT_PITCH))
         }
         return true

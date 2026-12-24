@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.Application
 import java.io.ByteArrayOutputStream
 import android.media.AudioManager
+import android.media.AudioDeviceInfo
 import android.os.SystemClock
 import android.util.Base64
 import android.graphics.Bitmap
@@ -105,6 +106,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var youCalled = false
     private var earsWereOff = false
 
+    private var held = ""
+    private var holding: Job? = null
+    private var asked = ""
+    private var thinkingSilently = false
+    private var abandoned = false
+    private var saying = ""
+    private var echoUntil = 0L
+
     /** When you last finished a sentence, and how long he then took to start answering. */
     @Volatile private var spokeAt = 0L
     @Volatile private var replyDelay = 0L
@@ -118,11 +127,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 get() {
                     // The follow-up window counts from when Jason stops talking.
                     if (voice.speaking) attention.engaged(SystemClock.elapsedRealtime())
-                    return chatting || voice.speaking || busy || looking.value != null || (call.value != null && callMuted)
+                    // On a call he keeps listening while he talks, so that you can cut in.
+                    return chatting || looking.value != null ||
+                        if (call.value != null) callMuted else voice.speaking
                 }
             override fun heard(text: String) = overheard(text)
             override fun attending(on: Boolean) {
                 acting.tryEmit("attend($on)")
+                attended(on)
             }
             override fun status(text: String, percent: Int) = setStatus(text, percent)
             override fun offerMobileData(offer: Boolean) {
@@ -140,6 +152,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
         Reach.onReply = { text -> viewModelScope.launch { replied(text) } }
         voice.onLevel = { acting.tryEmit("lip($it)") }
         voice.onLine = {
+            if (it.isNotEmpty()) {
+                saying = if (thinkingSilently) it else "$saying $it".takeLast(300)
+                thinkingSilently = false
+            } else echoUntil = SystemClock.elapsedRealtime() + 1200
             if (it.isNotEmpty() && spokeAt > 0) {
                 replyDelay = SystemClock.elapsedRealtime() - spokeAt
                 spokeAt = 0
@@ -320,7 +336,26 @@ class Brain(app: Application) : AndroidViewModel(app) {
         callMuted = false
         callStarted = System.currentTimeMillis()
         earsWereOff = !prefs.getBoolean("ears", true)
-        if (earsWereOff) hearing.set(true) else hearing.update()
+        route(true)
+        if (earsWereOff) hearing.set(true)
+        hearing.call(true)
+    }
+
+    /** Loudspeaker or earphones, through the path that cancels echo. */
+    private fun route(on: Boolean) {
+        voice.onCall(on)
+        val audio = getApplication<Application>().getSystemService(AudioManager::class.java)
+        runCatching {
+            audio.mode = if (on) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
+            val earphones = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in EARPHONES }
+            if (Build.VERSION.SDK_INT >= 31) {
+                val speaker = audio.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                if (on && !earphones && speaker != null) audio.setCommunicationDevice(speaker) else audio.clearCommunicationDevice()
+            } else {
+                @Suppress("DEPRECATION")
+                audio.isSpeakerphoneOn = on && !earphones
+            }
+        }
     }
 
     fun muteCall() {
@@ -338,7 +373,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
         ringing = null
         val kind = call.value
         call.value = null
+        held = ""
+        holding?.cancel()
+        if (busy) abandon()
         voice.stop()
+        if (kind != null) {
+            route(false)
+            hearing.call(false)
+        }
         if (kind != null) {
             // Kept in the chat, the way a messaging app lists calls.
             val seconds = (System.currentTimeMillis() - callStarted) / 1000
@@ -384,23 +426,81 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     /** Words from the microphone, which may not have been meant for Jason at all. */
     private fun overheard(text: String) {
-        if (busy) return
         spokeAt = SystemClock.elapsedRealtime() - (END_SILENCE * 1000).toLong()
         // On a call, everything said is said to him.
         if (call.value != null) {
-            quiet = false
-            byMessage = false
             val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
-            return if (word in HANG_UP) endCall() else hear(text)
+            if (word in HANG_UP) return endCall()
+            val talking = voice.speaking
+            if ((talking || SystemClock.elapsedRealtime() < echoUntil) && isEcho(text, saying)) return voice.soften(false)
+            // "응" while he talks means carry on, unless he is waiting for a yes or no.
+            if (talking && isNod(text) && pending.isEmpty()) return voice.soften(false)
+            if (talking) {
+                voice.stop()
+                voice.soften(false)
+                about = "(They cut in while you were saying: \"${saying.take(120)}\". Listen to what they say now.)\n"
+                if (isStop(text)) {
+                    if (busy) abandon()
+                    return
+                }
+            }
+            return turn(text)
         }
         when (val verdict = attention.judge(text, hearing.visible, SystemClock.elapsedRealtime(), LocalDateTime.now())) {
-            is Attention.Verdict.Answer -> {
-                quiet = false
-                byMessage = false
-                hear(verdict.words)
-            }
-            is Attention.Verdict.StepIn -> stepIn(verdict.plan)
+            is Attention.Verdict.Answer -> turn(verdict.words)
+            is Attention.Verdict.StepIn -> if (!busy) stepIn(verdict.plan)
             Attention.Verdict.StayQuiet -> {}
+        }
+    }
+
+    /** What they have said so far this turn. Waits longer if the sentence sounds unfinished. */
+    private fun turn(words: String) {
+        // A nod while he is thinking is not something new to think about.
+        if (busy && isNod(words) && pending.isEmpty()) return
+        held = "$held $words".trim()
+        holding?.cancel()
+        if (unfinished(held)) hold(2200) else reply()
+    }
+
+    private fun hold(millis: Long) {
+        holding = viewModelScope.launch {
+            delay(millis)
+            reply()
+        }
+    }
+
+    private fun reply() {
+        val words = held
+        if (words.isEmpty()) return
+        if (busy) {
+            // They added something before he finished: think again, with all of it.
+            held = if (thinkingSilently) "$asked $words" else words
+            return abandon()
+        }
+        held = ""
+        quiet = false
+        byMessage = false
+        hear(words)
+    }
+
+    private fun abandon() {
+        abandoned = true
+        voice.stop()
+        llm.stop()
+    }
+
+    /** Someone started or stopped making speech sounds. */
+    private fun attended(on: Boolean) {
+        viewModelScope.launch {
+            if (on) {
+                holding?.cancel()
+                // Trail off, as people do, while finding out whether they are cutting in.
+                if (call.value != null && voice.speaking) voice.soften(true)
+            } else {
+                delay(900)
+                voice.soften(false)
+                if (held.isNotEmpty() && holding?.isActive != true) hold(600)
+            }
         }
     }
 
@@ -839,6 +939,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun ask(text: String) {
         busy = true
+        abandoned = false
+        asked = text
+        thinkingSilently = true
+        saying = ""
         bubble = "Let me see…"
         publish()
         viewModelScope.launch {
@@ -854,6 +958,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             suspend fun stream() = llm.send(prompt).collect { piece ->
                 raw.append(piece)
                 withContext(Dispatchers.Main) {
+                    if (abandoned) return@withContext
                     val shown = plain(raw.toString())
                     if (shown.isNotEmpty() && firstWord == 0L) firstWord = System.currentTimeMillis()
                     bubble = shown.ifEmpty { "Let me see…" }
@@ -889,6 +994,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 lastSpeed = "My last answer started after ${seconds(firstWord - started)} and finished after ${seconds(lastChat - started)}."
                 val question = pending.firstOrNull()?.question
                 val reply = plain(raw.toString())
+                if (abandoned) return@launch
                 if (reply.isNotEmpty()) journal.record(text, reply, LocalDateTime.now())
                 when {
                     question != null -> say(question)
@@ -899,8 +1005,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } catch (e: CancellationException) {
-                say("Okay, I stopped.")
+                if (!abandoned) say("Okay, I stopped.")
             } catch (e: Exception) {
+                if (abandoned) return@launch
                 lastChat = 0
                 if (unproven) {
                     prefs.edit().putInt("gpuStrikes", 2).apply()
@@ -910,8 +1017,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
             } finally {
                 if (unproven) prefs.edit().remove("gpuTrying").apply()
                 busy = false
+                thinkingSilently = false
                 publish()
                 inbox.poke()
+                // What they said meanwhile.
+                if (abandoned && held.isNotEmpty()) reply()
             }
         }
     }
@@ -1010,6 +1120,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
         const val VOICES = 10
         const val SMALL = "qwen3-06b-q4"
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+        val EARPHONES = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_USB_HEADSET,
+        )
         val HANG_UP = setOf("hang up", "bye bye", "end the call", "끊어", "끊어요", "이제 끊을게", "끊을게")
         val YES = setOf("yes", "yes please", "네 좋아요", "네네", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
         val NO = setOf("no", "nope", "cancel", "don't", "아니", "아니요", "취소")

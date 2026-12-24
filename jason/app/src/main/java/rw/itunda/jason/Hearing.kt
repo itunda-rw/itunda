@@ -77,7 +77,17 @@ class Hearing(
         job = scope.launch { load() }
     }
 
+    private var onCall = false
+
+    /** A call uses the microphone differently, so it is opened again. */
+    fun call(on: Boolean) {
+        onCall = on
+        ears?.stop()
+        update()
+    }
+
     private fun start(ears: Ears) {
+        ears.onCall = onCall
         ears.onSpeech = { screen.attending(it) }
         ears.start(
             deaf = { screen.deaf },

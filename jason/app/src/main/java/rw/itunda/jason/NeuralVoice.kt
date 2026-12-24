@@ -60,6 +60,30 @@ class Player {
 
     fun current() = turn
 
+    private var call = false
+    private var volume = 1f
+    // Released on the playing thread, which may still be writing to it.
+    private val old = mutableListOf<AudioTrack?>()
+
+    /** On a call the voice goes out the way the echo canceller expects it. */
+    fun onCall(on: Boolean) = synchronized(this) {
+        if (call != on) {
+            call = on
+            track?.pause()
+            track?.flush()
+            old += track
+            track = null
+        }
+        volume = 1f
+    }
+
+    /** Lower while someone may be cutting in. */
+    fun soften(on: Boolean) = synchronized(this) {
+        volume = if (on) 0.25f else 1f
+        track?.setVolume(volume)
+        Unit
+    }
+
     fun stop() {
         turn++
         synchronized(this) {
@@ -71,9 +95,12 @@ class Player {
     /** Call from one background thread only. Does nothing if [stop] was called since [mine]. */
     fun play(samples: FloatArray, rate: Int, mine: Int, pitch: Float, level: (Float) -> Unit = {}) {
         val out = synchronized(this) {
+            old.forEach { it?.release() }
+            old.clear()
             if (mine != turn) return
             (track ?: create(rate).also { track = it }).also {
                 it.playbackParams = PlaybackParams().setPitch(pitch).setSpeed(1f)
+                it.setVolume(volume)
                 it.play()
             }
         }
@@ -94,7 +121,8 @@ class Player {
         val smallest = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         return AudioTrack.Builder()
             .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                AudioAttributes.Builder()
+                    .setUsage(if (call) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
             )
             .setAudioFormat(format)

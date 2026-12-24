@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -17,7 +18,7 @@ import kotlin.concurrent.thread
 
 private const val RATE = 16_000
 /** Quiet, in seconds, that counts as having finished speaking. */
-const val END_SILENCE = 0.55f
+const val END_SILENCE = 0.45f
 /** How long after Jason stops talking the microphone stays shut, so he does not hear himself. */
 private const val ECHO_TAIL = 300L
 private val FILLERS = setOf("uh", "um", "hmm", "mm", "ah", "oh", "음", "어", "아", "그")
@@ -60,6 +61,8 @@ class Ears(context: Context, private val model: File, private val tokens: File) 
     )
 
     @Volatile private var listening = false
+    /** Takes effect the next time [start] is called. */
+    var onCall = false
     /** Told when someone starts or stops talking. */
     var onSpeech: (Boolean) -> Unit = {}
     private var speech = false
@@ -110,16 +113,22 @@ class Ears(context: Context, private val model: File, private val tokens: File) 
     @SuppressLint("MissingPermission")
     fun start(deaf: () -> Boolean, heard: (String) -> Unit, failed: () -> Unit) {
         if (listening) return
+        val call = onCall
         loop?.join()
         listening = true
         loop = thread(name = "ears") {
             var mic: AudioRecord? = null
+            var echo: AcousticEchoCanceler? = null
             try {
                 val smallest = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
                 mic = AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
+                    // On a call the phone takes its own speaker out of what the microphone hears.
+                    if (call) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, maxOf(smallest * 2, RATE),
                 )
+                if (call && AcousticEchoCanceler.isAvailable()) {
+                    echo = AcousticEchoCanceler.create(mic.audioSessionId)?.apply { enabled = true }
+                }
                 mic.startRecording()
                 val buffer = ShortArray(512)
                 var deafUntil = 0L
@@ -140,6 +149,7 @@ class Ears(context: Context, private val model: File, private val tokens: File) 
                 listening = false
                 failed()
             } finally {
+                echo?.release()
                 mic?.release()
             }
         }
