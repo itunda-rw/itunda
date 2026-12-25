@@ -20,6 +20,7 @@ Separate from the itunda apps: its own Gradle build, nothing shared.
   to-dos and remembered preferences (timing is plain code in `Plan.kt`, not the model)
 - itunda colours, icons and the Pretendard font (`assets/icons/`, `assets/fonts/`)
 - Chat in short bubbles: several messages are read together, and any message (or a few words of it) can be quoted
+- Send a photo with + in the chat: Gemma looks at it on the phone (if that keeps crashing, Jason only names what is in it)
 - Voice and video calls with Jason, from the top of the chat. On a call you can cut in while he talks, and he waits if your sentence sounds unfinished
 - A character with a drawing for each mood (`assets/cat/`), animated in `assets/cat.js`
 

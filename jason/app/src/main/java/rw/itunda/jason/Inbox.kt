@@ -6,7 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A written message, and the piece of an earlier one it answers, if any. */
-data class Note(val text: String, val quote: String? = null, val quoteMine: Boolean = false)
+data class Note(val text: String, val quote: String? = null, val quoteMine: Boolean = false, val photo: String? = null)
 
 /** Long enough to type the next message, short enough not to feel ignored. */
 private const val PAUSE = 1800L

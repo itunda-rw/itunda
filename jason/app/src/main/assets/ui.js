@@ -47,7 +47,8 @@ function drawChat(s){
     if(m.quote){const q=el('span','quote');
       // Who is being answered, seen from the phone's owner.
       q.append(el('b','',m.quoteMine?(m.me?'나에게 답장':'회원님에게 답장'):(m.me?'Jason에게 답장':'나에게 답장')),el('span','',m.quote));bubble.append(q)}
-    bubble.append(m.text);swipeable(row,bubble,m);lineEl.append(bubble);
+    if(m.photo){const pic=el('img','pic');pic.src='file://'+m.photo;pic.alt='Photo';pic.onload=()=>{$('log').scrollTop=$('log').scrollHeight};bubble.append(pic)}
+    bubble.append(m.text);if(!m.photo)swipeable(row,bubble,m);lineEl.append(bubble);
     // Only the last of several messages sent in the same minute carries the time.
     if(!next||next.me!==m.me||clock(next.at)!==clock(m.at))lineEl.append(el('time','',clock(m.at)));
     if(!m.me){const who=portrait();if(lastMe===false)who.classList.add('none');else col.append(el('span','who','Jason'));row.append(who)}
@@ -92,6 +93,7 @@ document.body.classList.add('chatting');
 document.addEventListener('click',e=>{if(!e.target.closest('button,input,#bub,.paper,#chat,#call'))Android.tap()});
 $('ask').onsubmit=e=>{e.preventDefault();send()};
 $('q').oninput=()=>Android.typing();
+$('plus').onclick=()=>Android.attach();
 $('unreply').onclick=()=>{answering=null;drawReply()};
 // Keeps the keyboard up between messages.
 $('go').onpointerdown=e=>e.preventDefault();

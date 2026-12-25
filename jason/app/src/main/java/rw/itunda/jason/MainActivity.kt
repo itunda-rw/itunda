@@ -11,6 +11,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
@@ -28,6 +29,9 @@ class MainActivity : ComponentActivity() {
     private val askAll = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         brain.onPermissions()
         brain.updateEars()
+    }
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) {
+        if (it != null) brain.photo(it)
     }
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         val request = brain.looking.value ?: return@registerForActivityResult
@@ -62,6 +66,8 @@ class MainActivity : ComponentActivity() {
         thread { Manager(applicationContext).run() }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
+            // For the photos in the chat, which are in the app's own storage.
+            settings.allowFileAccess = true
             // Only the bundled page is ever shown, so only it can reach the bridge.
             settings.blockNetworkLoads = true
             addJavascriptInterface(Bridge(), "Android")
@@ -176,6 +182,9 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
         @JavascriptInterface fun reply(text: String, quote: String, mine: Boolean) = runOnUiThread { brain.text(text, quote, mine) }
+        @JavascriptInterface fun attach() = runOnUiThread {
+            pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
         @JavascriptInterface fun typing() = runOnUiThread { brain.typing() }
         @JavascriptInterface fun call(video: Boolean) = runOnUiThread { this@MainActivity.call(video) }
         @JavascriptInterface fun mute() = runOnUiThread { brain.muteCall() }

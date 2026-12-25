@@ -8,6 +8,8 @@ import android.media.AudioDeviceInfo
 import android.os.SystemClock
 import android.util.Base64
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -68,6 +70,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var friendly = false
     private var roomy = false
     private var lastSpeed = "I haven't answered anything yet."
+    private var lastPhoto = ""
+    /** How the model was last loaded, needed to load it again with eyes. */
+    private var loadedAs: Triple<String, Boolean, Int?>? = null
     private var lastChat = 0L
     private val pending = mutableListOf<Action>()
     private var setupChoice: Pair<String, String>? = null
@@ -201,6 +206,18 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
+    /** A picture picked in the chat. He waits a little, so a question can be typed to go with it. */
+    fun photo(uri: Uri) {
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) { savePhoto(getApplication(), uri) }
+                ?: return@launch say("I couldn't open that picture.")
+            chat.add(mine = true, text = "", photo = file.path)
+            byMessage = false
+            inbox.add(Note("", photo = file.path), pause = 5000)
+            publish()
+        }
+    }
+
     fun typing() {
         warm()
         inbox.typing()
@@ -231,9 +248,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     /** Small talk is answered together. Requests are done one at a time, after it. */
     private fun read(notes: List<Note>) {
-        val (requests, talk) = notes.partition { actionable(it.text) }
+        val photo = notes.lastOrNull { it.photo != null }?.photo
+        // Words sent with a picture are about the picture.
+        val (requests, talk) = notes.partition { photo == null && actionable(it.text) }
         quiet = true
-        if (talk.isEmpty()) {
+        if (photo != null) {
+            val words = talk.map { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+            see(photo, words.ifBlank { if (chatsInKorean()) "이 사진 봐 봐." else "Look at this picture." })
+        } else if (talk.isEmpty()) {
             inbox.defer(requests.drop(1))
             hear(requests.first().text, logged = true)
         } else {
@@ -245,6 +267,24 @@ class Brain(app: Application) : AndroidViewModel(app) {
             hear(talk.joinToString("\n") { it.text }, logged = true)
         }
         inbox.poke()
+    }
+
+    private fun chatsInKorean(): Boolean {
+        val log = chat.all()
+        return (log.length() - 1 downTo 0).map { log.getJSONObject(it).getString("text") }
+            .firstOrNull { it.isNotBlank() }?.let { languageOf(it) == "ko" } ?: true
+    }
+
+    /** Gemma looks at the picture itself. If that has crashed him before, he only names what is in it. */
+    private fun see(photo: String, words: String) {
+        if (!loaded) return say("I'm still getting ready. Send it again in a moment.")
+        if (prefs.getInt("photoStrikes", 0) < 2) return ask(words, photo)
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.Default) {
+                runCatching { describe(lookAt(BitmapFactory.decodeFile(photo)), reading = false) }.getOrNull()
+            }
+            say(found ?: "I couldn't make sense of that picture.")
+        }
     }
 
     /** Jason's written answer arrives a bubble at a time, like someone typing. */
@@ -538,6 +578,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (prefs.getBoolean("gpuTrying", false)) {
             prefs.edit().putInt("gpuStrikes", prefs.getInt("gpuStrikes", 0) + 1).remove("gpuTrying").apply()
         }
+        if (prefs.getBoolean("seeingNow", false)) {
+            prefs.edit().putInt("photoStrikes", prefs.getInt("photoStrikes", 0) + 1).remove("seeingNow").apply()
+        }
         // A "loading" mark left behind means the app died while loading that model.
         if (prefs.getString("loading", null) == model.id) {
             prefs.edit().putInt("fails-${model.id}", prefs.getInt("fails-${model.id}", 0) + 1).remove("loading").apply()
@@ -601,6 +644,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) { llm.load(path, gpu, notes, small, on.removePrefix("cpu").toIntOrNull()) }
                 loadedOn = on
+                loadedAs = Triple(path, gpu, on.removePrefix("cpu").toIntOrNull())
             } finally {
                 prefs.edit().remove(if (gpu) "gpuTrying" else "loading").apply()
             }
@@ -664,6 +708,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             "Battery saver: ${if (saving) "ON (this slows me down)" else "off"}",
             if (loaded) "Now: $modelName, ${if (usingGpu) "graphics chip" else "processor"}" else "Still getting ready.",
             lastSpeed,
+            lastPhoto,
             if (replyDelay == 0L) "" else
                 "Out loud: I started answering ${replyDelay / 100 / 10.0} s after you stopped. Writing down your words took ${hearing.decodeMillis / 100 / 10.0} s.",
             voice.lastTiming,
@@ -858,7 +903,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         say(action.question)
     }
 
-    private fun ask(text: String) {
+    private fun ask(text: String, photo: String? = null) {
         busy = true
         abandoned = false
         asked = text
@@ -876,7 +921,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
             // Out loud, he makes a small sound at once instead of leaving silence.
             val filled = !quiet && !chatting && (call.value != null || prefs.getBoolean("voice", true)) &&
                 voice.think(languageOf(text) == "ko")
-            suspend fun stream() = llm.send(prompt).collect { piece ->
+            var sentAt = started
+            suspend fun stream() = llm.send(prompt, photo).collect { piece ->
                 raw.append(piece)
                 withContext(Dispatchers.Main) {
                     if (abandoned) return@withContext
@@ -901,6 +947,17 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     if (System.currentTimeMillis() - lastChat > 30 * 60_000) llm.newChat(notes(light))
                     // Stopped while getting ready: do not write an answer nobody wants.
                     if (abandoned) return@withContext
+                    if (photo != null) {
+                        // Left behind if looking closes the app.
+                        prefs.edit().putBoolean("seeingNow", true).commit()
+                        if (!llm.sees) {
+                            withContext(Dispatchers.Main) { setStatus("Opening my eyes…", -1) }
+                            val (path, gpu, threads) = loadedAs!!
+                            llm.openEyes(notes(light), path, gpu, threads)
+                        } else if (llm.holdsPicture) llm.newChat(notes(light))
+                        withContext(Dispatchers.Main) { setStatus("Looking…", -1) }
+                        sentAt = System.currentTimeMillis()
+                    }
                     try {
                         stream()
                     } catch (e: Exception) {
@@ -915,12 +972,17 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 lastChat = if (abandoned) 0 else System.currentTimeMillis()
                 if (abandoned) return@launch
                 if (unproven) prefs.edit().putBoolean("gpuProven", true).apply()
+                if (photo != null) {
+                    prefs.edit().remove("photoStrikes").apply()
+                    lastPhoto = "Last photo: ${seconds(sentAt - started)} to open my eyes, then started answering after " +
+                        "${seconds(firstWord - sentAt)} and finished after ${seconds(lastChat - sentAt)}."
+                }
                 lastSpeed = "My last answer started after ${seconds(firstWord - started)} and finished after ${seconds(lastChat - started)}."
                 val question = pending.firstOrNull()?.question
                 val reply = honest(plain(raw.toString())).ifEmpty {
                     if (raw.isBlank()) "" else cannotDoThat(languageOf(text) == "ko")
                 }
-                if (reply.isNotEmpty()) journal.record(text, reply, LocalDateTime.now())
+                if (reply.isNotEmpty()) journal.record(if (photo == null) text else "(sent a photo) $text", reply, LocalDateTime.now())
                 when {
                     question != null -> say(question)
                     reply.isEmpty() -> say("Sorry, can you say that another way?")
@@ -939,13 +1001,20 @@ class Brain(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 lastChat = 0
                 if (abandoned) return@launch
-                if (unproven) {
+                if (photo != null) {
+                    prefs.edit().putInt("photoStrikes", prefs.getInt("photoStrikes", 0) + 1).apply()
+                    say("I couldn't look at that picture.")
+                } else if (unproven) {
                     prefs.edit().putInt("gpuStrikes", 2).apply()
                     say("The graphics chip didn't work, so I'm switching. Please ask me again in a moment.")
                     reload()
                 } else say("Sorry, something went wrong. Please ask me again.")
             } finally {
                 if (unproven) prefs.edit().remove("gpuTrying").apply()
+                if (photo != null) {
+                    prefs.edit().remove("seeingNow").apply()
+                    setStatus("", -1)
+                }
                 busy = false
                 thinkingSilently = false
                 publish()

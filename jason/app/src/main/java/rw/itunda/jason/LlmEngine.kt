@@ -2,6 +2,7 @@ package rw.itunda.jason
 
 import android.content.Context
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -25,14 +26,22 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     /** A phone short of memory: no tools, and a shorter prompt and history. */
     private var small = false
 
+    /** Whether pictures can be sent. It costs memory, so it is only switched on for the first one. */
+    var sees = false
+        private set
+    private var pictured = false
+    private var reopen: ((String) -> Unit)? = null
+
     @Synchronized
-    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null) {
+    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null, vision: Boolean = false) {
         this.small = small
+        reopen = { load(modelPath, gpu, it, small, threads, vision = true) }
         close()
         val next = Engine(
             EngineConfig(
                 modelPath = modelPath,
                 backend = if (gpu) Backend.GPU() else Backend.CPU(threads),
+                visionBackend = if (vision) Backend.CPU() else null,
                 // A shorter memory, which also saves the phone's memory.
                 maxNumTokens = if (small) 2048 else 4096,
                 cacheDir = context.cacheDir.path,
@@ -40,7 +49,20 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
         )
         next.initialize()
         engine = next
+        sees = vision
         newChat(notes)
+    }
+
+    /** Loads the same model again, this time able to see. If that fails, it goes back to how it was. */
+    @Synchronized
+    fun openEyes(notes: String, modelPath: String, gpu: Boolean, threads: Int?) {
+        if (sees) return
+        try {
+            reopen!!(notes)
+        } catch (e: Exception) {
+            load(modelPath, gpu, notes, small, threads)
+            throw e
+        }
     }
 
     /** True only while a reply is being written. The stop itself reaches the model a moment later. */
@@ -51,6 +73,7 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     fun newChat(notes: String = "") {
         chat?.close()
         chat = null
+        pictured = false
         val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm"))
         chat = engine!!.createConversation(
             ConversationConfig(
@@ -90,8 +113,14 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
         }
     }
 
-    /** Streams the reply in pieces. */
-    fun send(text: String): Flow<String> = chat!!.sendMessageStream(text).map { it.toString() }
+    /** True once this chat holds a picture: a second one starts a new chat, to make room. */
+    val holdsPicture: Boolean get() = pictured
+
+    /** Streams the reply in pieces. [photo] is the path of a picture to look at with the words. */
+    fun send(text: String, photo: String? = null): Flow<String> = (
+        if (photo == null) chat!!.sendMessageStream(text)
+        else chat!!.sendMessageStream(Contents.of(Content.ImageFile(photo), Content.Text(text))).also { pictured = true }
+        ).map { it.toString() }
         .onStart { writing = true }
         .onCompletion { writing = false }
 
@@ -106,6 +135,7 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
         chat = null
         engine?.close()
         engine = null
+        sees = false
     }
 }
 
