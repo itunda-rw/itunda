@@ -32,6 +32,15 @@ class SmokeTest {
             val hello = runBlocking { llm.send("Say hello in five words.").toList() }.joinToString("")
             Log.i("JasonSmoke", "hello after ${System.currentTimeMillis() - started} ms: $hello")
             assertTrue("empty reply", visibleText(hello).isNotBlank())
+
+            // Stopping one answer, or stopping when nothing is being written, must not cut off the next.
+            llm.stop()
+            runCatching { runBlocking { llm.send("Count to fifty.").collect { llm.stop() } } }
+            llm.stop()
+            llm.newChat()
+            val next = runBlocking { llm.send("Say goodbye in five words.").toList() }.joinToString("")
+            Log.i("JasonSmoke", "after stopping: $next")
+            assertTrue("cut off after a stop", visibleText(next).isNotBlank())
         }
     }
 }

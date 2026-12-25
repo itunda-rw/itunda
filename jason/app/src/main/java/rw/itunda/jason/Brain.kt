@@ -25,6 +25,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,6 +114,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var asked = ""
     private var thinkingSilently = false
     private var abandoned = false
+    private var restarts = 0
+    /** Only one thing at a time may touch the model's chat. */
+    private val chatLock = Mutex()
     private var saying = ""
     private var echoUntil = 0L
 
@@ -236,7 +242,22 @@ class Brain(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    fun typing() = inbox.typing()
+    fun typing() {
+        warm()
+        inbox.typing()
+    }
+
+    /** Gets the chat read and ready while they are still talking or typing. */
+    private fun warm() {
+        if (!loaded || busy || chatLock.isLocked) return
+        if (System.currentTimeMillis() - lastChat <= 30 * 60_000) return
+        viewModelScope.launch {
+            chatLock.withLock {
+                val ready = runCatching { withContext(Dispatchers.IO) { llm.newChat(notes(light)) } }.isSuccess
+                if (ready) lastChat = System.currentTimeMillis()
+            }
+        }
+    }
 
     private fun replied(words: String) {
         chat.add(mine = true, text = words)
@@ -473,9 +494,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val words = held
         if (words.isEmpty()) return
         if (busy) {
-            // They added something before he finished: think again, with all of it.
-            held = if (thinkingSilently) "$asked $words" else words
-            return abandon()
+            // They added something before he started answering: think again, with all of it. Only
+            // once, or a noisy room would keep him from ever answering. Otherwise it waits its turn.
+            if (thinkingSilently && !abandoned && restarts == 0 && words.count { it.isLetterOrDigit() } >= 4) {
+                restarts++
+                held = "$asked $words"
+                abandon()
+            }
+            return
         }
         held = ""
         quiet = false
@@ -494,6 +520,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (on) {
                 holding?.cancel()
+                warm()
                 // Trail off, as people do, while finding out whether they are cutting in.
                 if (call.value != null && voice.speaking) voice.soften(true)
             } else {
@@ -975,26 +1002,28 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val unproven = usingGpu && !prefs.getBoolean("gpuProven", false)
             if (unproven) prefs.edit().putBoolean("gpuTrying", true).commit()
             try {
-                withContext(Dispatchers.IO) {
+                chatLock.withLock { withContext(Dispatchers.IO) {
                     // A fresh chat now and then keeps the time and schedule current.
                     if (System.currentTimeMillis() - lastChat > 30 * 60_000) llm.newChat(notes(light))
+                    // Stopped while getting ready: do not write an answer nobody wants.
+                    if (abandoned) return@withContext
                     try {
                         stream()
-                    } catch (e: CancellationException) {
-                        throw e
                     } catch (e: Exception) {
-                        if (raw.isNotEmpty()) throw e
-                        // Usually the chat grew too long. Start over and ask once more.
+                        ensureActive()
+                        if (abandoned || raw.isNotEmpty()) throw e
+                        // The chat grew too long, or was left stopped. Start over and ask once more.
                         llm.newChat(notes(light))
                         stream()
                     }
-                }
-                lastChat = System.currentTimeMillis()
+                } }
+                // A stopped answer stays half-written in the chat, so the next one starts fresh.
+                lastChat = if (abandoned) 0 else System.currentTimeMillis()
+                if (abandoned) return@launch
                 if (unproven) prefs.edit().putBoolean("gpuProven", true).apply()
                 lastSpeed = "My last answer started after ${seconds(firstWord - started)} and finished after ${seconds(lastChat - started)}."
                 val question = pending.firstOrNull()?.question
                 val reply = plain(raw.toString())
-                if (abandoned) return@launch
                 if (reply.isNotEmpty()) journal.record(text, reply, LocalDateTime.now())
                 when {
                     question != null -> say(question)
@@ -1005,10 +1034,15 @@ class Brain(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } catch (e: CancellationException) {
-                if (!abandoned) say("Okay, I stopped.")
-            } catch (e: Exception) {
-                if (abandoned) return@launch
+                ensureActive()
                 lastChat = 0
+                val partly = plain(raw.toString())
+                if (!abandoned) {
+                    if (partly.isEmpty()) say("Sorry, can you say that again?") else say(partly, aloud = false)
+                }
+            } catch (e: Exception) {
+                lastChat = 0
+                if (abandoned) return@launch
                 if (unproven) {
                     prefs.edit().putInt("gpuStrikes", 2).apply()
                     say("The graphics chip didn't work, so I'm switching. Please ask me again in a moment.")
@@ -1020,15 +1054,16 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 thinkingSilently = false
                 publish()
                 inbox.poke()
+                if (!abandoned) restarts = 0
                 // What they said meanwhile.
-                if (abandoned && held.isNotEmpty()) reply()
+                if (held.isNotEmpty() && holding?.isActive != true) reply()
             }
         }
     }
 
     fun tap() {
         voice.stop()
-        if (busy) llm.stop()
+        if (busy) abandon()
         story = null
         publish()
     }
