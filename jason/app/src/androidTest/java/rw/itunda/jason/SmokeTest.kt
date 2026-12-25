@@ -62,13 +62,6 @@ class SmokeTest {
                     Log.i("JasonSmoke", "saw in ${System.currentTimeMillis() - started} ms: $question => $seen")
                     assertTrue("nothing said about the picture", visibleText(seen).isNotBlank())
                 }
-                for (call in listOf(null, "audio", "video")) {
-                    for (question in listOf("지금 우리 뭐 하고 있어?", "지금 나 보여?", "Are we on a call right now?")) {
-                        llm.newChat(scene(call))
-                        val said = runBlocking { llm.send(question).toList() }.joinToString("")
-                        Log.i("JasonSmoke", "COMPARE ${call ?: "chat"}: $question => $said")
-                    }
-                }
             }
         } finally {
             file.delete()
