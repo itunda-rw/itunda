@@ -4,7 +4,7 @@ A standalone Android assistant that runs an open-weight LLM on the phone.
 Separate from the itunda apps: its own Gradle build, nothing shared.
 
 - One screen: Jason. Tap him and type or talk; there are no menus or settings
-- Picks a model for the phone (Gemma 4 E2B or Qwen3 0.6B, both Apache-2.0) and downloads it itself
+- Picks a model for the phone (Gemma 4 E2B, or E4B if asked; both Apache-2.0) and downloads it itself
 - Measures graphics chip and processor on first run and keeps the fastest; timers, alarms and "today" are answered by plain code (`Quick.kt`)
 - Speaks English and Korean with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
   (OpenRAIL-M model licence) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).

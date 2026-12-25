@@ -12,9 +12,8 @@ sealed interface Quick {
     data object Today : Quick
     data object Tomorrow : Quick
     data object Speed : Quick
-    data object SmallBrain : Quick
-    data object BigBrain : Quick
-    data object OldBrain : Quick
+    data object NormalBrain : Quick
+    data object BiggestBrain : Quick
     data object GraphicsOff : Quick
     /** [day] is "today", "tomorrow", a weekday name, or empty for the next such time. */
     data class Event(val title: String, val day: String, val time: LocalTime) : Quick
@@ -121,9 +120,8 @@ fun quick(text: String): Quick? {
     val t = text.trim().lowercase().trimEnd('.', '!', '?', '。', '？').replace('’', '\'')
     when (t) {
         "speed", "speed check", "how fast are you" -> return Quick.Speed
-        "use the small brain", "use a smaller brain" -> return Quick.SmallBrain
-        "use the old brain", "use the old small brain", "be faster" -> return Quick.OldBrain
-        "use the big brain", "be smarter" -> return Quick.BigBrain
+        "use the normal brain", "use the small brain", "use the big brain", "be faster" -> return Quick.NormalBrain
+        "use the biggest brain" -> return Quick.BiggestBrain
         "graphics off" -> return Quick.GraphicsOff
         "brief me", "my schedule" -> return Quick.Today
         "to-dos", "todos", "my to-do list", "what do i need to do" -> return Quick.Tasks

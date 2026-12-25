@@ -22,21 +22,19 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     private var engine: Engine? = null
     private var chat: Conversation? = null
 
+    /** A phone short of memory: no tools, and a shorter prompt and history. */
     private var small = false
-    /** A capable model on a phone short of memory: no tools, but room for a fuller answer. */
-    private var detailed = false
 
     @Synchronized
-    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null, detailed: Boolean = false) {
+    fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null) {
         this.small = small
-        this.detailed = detailed
         close()
         val next = Engine(
             EngineConfig(
                 modelPath = modelPath,
                 backend = if (gpu) Backend.GPU() else Backend.CPU(threads),
-                // A shorter memory for the small model, which also saves the phone's memory.
-                maxNumTokens = if (!small) 4096 else if (detailed) 2048 else 1024,
+                // A shorter memory, which also saves the phone's memory.
+                maxNumTokens = if (small) 2048 else 4096,
                 cacheDir = context.cacheDir.path,
             ),
         )
@@ -58,16 +56,11 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
             ConversationConfig(
                 // Reads the instructions now, not while someone is waiting for the first answer.
                 prefillPrefaceOnInit = true,
-                maxOutputToken = if (small && !detailed) 120 else 220,
+                maxOutputToken = 220,
                 systemInstruction = Contents.of(
-                    if (detailed) {
+                    if (small) {
                         friend(now) + notes
-                    } else if (small) {
-                        // Every extra word here is read before each new chat, so keep it very short.
-                        "You are Jason, a friendly personal manager. It is $now. Answer in one or two short sentences. " +
-                            "Reply in the user's language. " +
-                            "You cannot add or change anything yourself.\n" + notes
-                    } else 
+                    } else
                     "You are Jason, the user's personal manager, like a celebrity's manager: you look after their schedule, " +
                         "warn them about clashes, suggest when to get ready, and follow up on to-dos. " +
                         "You run entirely on their phone, with no internet. Be warm, direct and proactive. " +
@@ -98,13 +91,9 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     }
 
     /** Streams the reply in pieces. */
-    fun send(text: String): Flow<String> = chat!!.sendMessageStream(inTheirLanguage(text)).map { it.toString() }
+    fun send(text: String): Flow<String> = chat!!.sendMessageStream(text).map { it.toString() }
         .onStart { writing = true }
         .onCompletion { writing = false }
-
-    /** A small model answers Korean in English unless each message says otherwise. */
-    private fun inTheirLanguage(text: String) =
-        if (small && !detailed && languageOf(text) == "ko") "$text\n(한국어로 짧게 대답해 주세요.)" else text
 
     /** Only stops a reply being written now, so that a late stop cannot cut off the next one. */
     fun stop() {

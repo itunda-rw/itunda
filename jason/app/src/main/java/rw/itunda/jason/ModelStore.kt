@@ -21,9 +21,9 @@ class ModelStore(private val context: Context) {
 
     fun file(m: Model) = File(dir, m.file)
 
-    /** Removes the heavier small model that earlier versions downloaded. */
+    /** Removes the models that earlier versions downloaded and this one no longer uses. */
     fun deleteRetired() {
-        File(dir, "Qwen3-0.6B.litertlm").delete()
+        dir.listFiles()?.filter { it.name.startsWith("Qwen") }?.forEach { it.delete() }
     }
     private fun part(m: Model) = File(dir, m.file + ".part")
 
