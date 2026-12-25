@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
         @JavascriptInterface fun reply(text: String, quote: String, mine: Boolean) = runOnUiThread { brain.text(text, quote, mine) }
         @JavascriptInterface fun attach() = runOnUiThread {
+            brain.openEyesEarly()
             pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         @JavascriptInterface fun typing() = runOnUiThread { brain.typing() }

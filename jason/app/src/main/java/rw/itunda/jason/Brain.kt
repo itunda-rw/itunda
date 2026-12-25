@@ -213,8 +213,28 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 ?: return@launch say("I couldn't open that picture.")
             chat.add(mine = true, text = "", photo = file.path)
             byMessage = false
-            inbox.add(Note("", photo = file.path), pause = 5000)
+            inbox.add(Note("", photo = file.path), pause = 3000)
             publish()
+        }
+    }
+
+    /** They are choosing a photo, so his eyes can open meanwhile. */
+    fun openEyesEarly() {
+        if (!loaded || busy || llm.sees || chatLock.isLocked || prefs.getInt("photoStrikes", 0) >= 2) return
+        viewModelScope.launch {
+            chatLock.withLock {
+                val (path, gpu, threads) = loadedAs ?: return@withLock
+                // Left behind if opening them closes the app.
+                prefs.edit().putBoolean("seeingNow", true).commit()
+                try {
+                    withContext(Dispatchers.IO) { llm.openEyes(notes(light), path, gpu, threads) }
+                } catch (e: Exception) {
+                    ensureActive()
+                    prefs.edit().putInt("photoStrikes", prefs.getInt("photoStrikes", 0) + 1).apply()
+                } finally {
+                    prefs.edit().remove("seeingNow").apply()
+                }
+            }
         }
     }
 
@@ -922,7 +942,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val filled = !quiet && !chatting && (call.value != null || prefs.getBoolean("voice", true)) &&
                 voice.think(languageOf(text) == "ko")
             var sentAt = started
-            suspend fun stream() = llm.send(prompt, photo).collect { piece ->
+            var writingSeen = ""
+            suspend fun stream() = llm.send(withWriting(prompt, writingSeen), photo).collect { piece ->
                 raw.append(piece)
                 withContext(Dispatchers.Main) {
                     if (abandoned) return@withContext
@@ -957,6 +978,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                         } else if (llm.holdsPicture) llm.newChat(notes(light))
                         withContext(Dispatchers.Main) { setStatus("Looking…", -1) }
                         sentAt = System.currentTimeMillis()
+                        writingSeen = runCatching { readText(BitmapFactory.decodeFile(photo)) }.getOrDefault("")
                     }
                     try {
                         stream()

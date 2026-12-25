@@ -35,7 +35,7 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     private var reopen: ((String) -> Unit)? = null
 
     /** How finely a picture is looked at: fewer is faster. Gemma 4 takes 70, 140, 280, 560 or 1120. */
-    var photoDetail = 140
+    var photoDetail = 70
 
     @OptIn(ExperimentalApi::class)
     @Synchronized
