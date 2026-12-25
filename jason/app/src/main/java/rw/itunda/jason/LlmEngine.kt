@@ -8,6 +8,8 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.ai.edge.litertlm.ToolSet
 import com.google.ai.edge.litertlm.tool
@@ -32,11 +34,16 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     private var pictured = false
     private var reopen: ((String) -> Unit)? = null
 
+    /** How finely a picture is looked at: fewer is faster. Gemma 4 takes 70, 140, 280, 560 or 1120. */
+    var photoDetail = 140
+
+    @OptIn(ExperimentalApi::class)
     @Synchronized
     fun load(modelPath: String, gpu: Boolean, notes: String = "", small: Boolean = false, threads: Int? = null, vision: Boolean = false) {
         this.small = small
         reopen = { load(modelPath, gpu, it, small, threads, vision = true) }
         close()
+        ExperimentalFlags.visualTokenBudget = if (vision) photoDetail else null
         val next = Engine(
             EngineConfig(
                 modelPath = modelPath,

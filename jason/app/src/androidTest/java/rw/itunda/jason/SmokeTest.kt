@@ -54,13 +54,27 @@ class SmokeTest {
                     drawCircle(256f, 256f, 180f, Paint().apply { color = Color.RED })
                 }
                 picture.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                llm.openEyes("", file.path, false, 4)
-                for (question in listOf("What shape and colour is in this picture?", "이 사진에 뭐가 보여?")) {
-                    llm.newChat()
-                    val started = System.currentTimeMillis()
-                    val seen = runBlocking { llm.send(question, picture.path).toList() }.joinToString("")
-                    Log.i("JasonSmoke", "saw in ${System.currentTimeMillis() - started} ms: $question => $seen")
-                    assertTrue("nothing said about the picture", visibleText(seen).isNotBlank())
+                val sign = File(context.cacheDir, "sign.jpg")
+                val board = Bitmap.createBitmap(768, 576, Bitmap.Config.ARGB_8888)
+                Canvas(board).apply {
+                    drawColor(Color.WHITE)
+                    val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 64f }
+                    drawText("백석대학교 졸업식", 60f, 200f, ink)
+                    drawText("ROOM 204", 60f, 340f, ink)
+                }
+                sign.outputStream().use { board.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                for (detail in listOf(280, 140, 70)) {
+                    llm.close()
+                    llm.load(file.path, gpu = false, small = true, threads = 4)
+                    llm.photoDetail = detail
+                    llm.openEyes("", file.path, false, 4)
+                    for ((question, shown) in listOf("이 사진에 뭐가 보여?" to picture, "뭐라고 써 있어?" to sign)) {
+                        llm.newChat()
+                        val started = System.currentTimeMillis()
+                        val seen = runBlocking { llm.send(question, shown.path).toList() }.joinToString("")
+                        Log.i("JasonSmoke", "COMPARE $detail: ${System.currentTimeMillis() - started} ms: $question => $seen")
+                        assertTrue("nothing said about the picture", visibleText(seen).isNotBlank())
+                    }
                 }
             }
         } finally {
