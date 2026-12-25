@@ -3,6 +3,7 @@ package rw.itunda.jason
 import android.app.ActivityManager
 import android.app.Application
 import java.io.ByteArrayOutputStream
+import java.io.File
 import android.media.AudioManager
 import android.media.AudioDeviceInfo
 import android.os.SystemClock
@@ -374,6 +375,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         callStarted = System.currentTimeMillis()
         route(true)
         hearing.call(true)
+        if (video) openEyesEarly()
     }
 
     /** Loudspeaker or earphones, through the path that cancels echo. */
@@ -400,7 +402,16 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     /** The button in a video call: have a look at what the camera shows now. */
     fun lookNow() {
-        if (call.value == "video" && !busy) looking.value = Quick.Look(reading = false, front = true)
+        if (call.value == "video" && !busy) glance("지금 뭐가 보여?")
+    }
+
+    /** What they asked while showing him something on a video call. */
+    private var asking: String? = null
+
+    /** Takes one picture from the call and answers [words] about it. */
+    private fun glance(words: String) {
+        asking = words
+        looking.value = Quick.Look(reading = false, front = true)
     }
 
     private fun endCall() {
@@ -409,6 +420,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val kind = call.value
         call.value = null
         held = ""
+        asking = null
         holding?.cancel()
         if (busy) abandon()
         voice.stop()
@@ -533,7 +545,18 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     fun saw(picture: Bitmap?, request: Quick.Look) {
         looking.value = null
+        val words = asking
+        asking = null
         if (picture == null) return say("I couldn't use the camera.")
+        if (words != null) {
+            // The call may have ended while the picture was being taken.
+            if (call.value != "video") return
+            val frame = File(getApplication<Application>().cacheDir, "look.jpg")
+            val scale = minOf(1f, 768f / maxOf(picture.width, picture.height))
+            val small = Bitmap.createScaledBitmap(picture, (picture.width * scale).toInt(), (picture.height * scale).toInt(), true)
+            frame.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            return see(frame.path, words)
+        }
         viewModelScope.launch {
             try {
                 val found = withContext(Dispatchers.Default) { lookAt(picture) }
@@ -794,7 +817,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (pending.isNotEmpty() && word in YES) return answer(true)
         if (pending.isNotEmpty() && word in NO) return answer(false)
         pending.clear()
-        when (val request = quick(text)) {
+        val request = quick(text)
+        val showing = call.value == "video" && prefs.getInt("photoStrikes", 0) < 2 &&
+            if (request is Quick.Look) !request.reading else request == null && wantsEyes(text)
+        if (showing) return glance(text)
+        when (request) {
             is Quick.Timer -> offer(Action.Timer(request.seconds, ""))
             is Quick.Alarm -> offer(Action.Alarm(request.hour, request.minute, ""))
             Quick.Today -> showBrief(tomorrow = false)
@@ -939,7 +966,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val prompt = about.orEmpty() + text
             about = null
             // Out loud, he makes a small sound at once instead of leaving silence.
-            val filled = !quiet && !chatting && (call.value != null || prefs.getBoolean("voice", true)) &&
+            // Looking on a call takes seconds, so he says what he is doing.
+            val lookingNow = photo != null && call.value != null
+            if (lookingNow) speak(if (languageOf(text) == "ko") "잠깐만, 볼게." else "Hang on, let me see.", after = false)
+            val filled = lookingNow || !quiet && !chatting && (call.value != null || prefs.getBoolean("voice", true)) &&
                 voice.think(languageOf(text) == "ko")
             var sentAt = started
             var writingSeen = ""
@@ -1004,7 +1034,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 val reply = honest(plain(raw.toString())).ifEmpty {
                     if (raw.isBlank()) "" else cannotDoThat(languageOf(text) == "ko")
                 }
-                if (reply.isNotEmpty()) journal.record(if (photo == null) text else "(sent a photo) $text", reply, LocalDateTime.now())
+                if (reply.isNotEmpty()) journal.record(if (photo == null) text else if (lookingNow) "(showed the camera) $text" else "(sent a photo) $text", reply, LocalDateTime.now())
                 when {
                     question != null -> say(question)
                     reply.isEmpty() -> say("Sorry, can you say that another way?")
