@@ -26,7 +26,6 @@ class Hearing(
         fun heard(text: String)
         fun attending(on: Boolean)
         fun status(text: String, percent: Int)
-        fun offerMobileData(offer: Boolean)
         fun changed()
         fun microphoneFailed()
     }
@@ -110,7 +109,7 @@ class Hearing(
             // One download at a time: the brain first.
             if (screen.brainReady) EARS.forEach { file ->
                 when (val state = withContext(Dispatchers.IO) { store.state(file) }) {
-                    DownloadState.Missing -> store.start(file, wifiOnly = true)?.let {
+                    DownloadState.Missing -> store.start(file)?.let {
                         screen.status(it, -1)
                         return
                     }
@@ -121,7 +120,6 @@ class Hearing(
                     }
                     is DownloadState.Running -> if (file == EARS[0]) {
                         val percent = (state.done * 100 / state.total).toInt().coerceIn(0, 100)
-                        screen.offerMobileData(state.waiting)
                         screen.status("Getting my ears ready… $percent%", percent)
                     }
                     DownloadState.Ready -> {}

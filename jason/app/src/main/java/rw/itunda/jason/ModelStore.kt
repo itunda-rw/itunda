@@ -27,7 +27,7 @@ class ModelStore(private val context: Context) {
     }
     private fun part(m: Model) = File(dir, m.file + ".part")
 
-    fun start(m: Model, wifiOnly: Boolean): String? {
+    fun start(m: Model): String? {
         if (StatFs(dir.path).availableBytes < m.approxBytes + 500_000_000L) {
             return "Not enough free space. Free up about ${(m.approxBytes + 500_000_000L) / 1_000_000_000.0} GB."
         }
@@ -35,10 +35,10 @@ class ModelStore(private val context: Context) {
         val request = DownloadManager.Request(Uri.parse(m.url))
             .setTitle("Jason: ${m.title}")
             .setDestinationUri(Uri.fromFile(part(m)))
-            .setAllowedOverMetered(!wifiOnly)
+            .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-        prefs.edit().putLong(m.id, dm.enqueue(request)).apply()
+        prefs.edit().putLong(m.id, dm.enqueue(request)).putBoolean("data-${m.id}", true).apply()
         return null
     }
 
@@ -69,7 +69,8 @@ class ModelStore(private val context: Context) {
                     } else DownloadState.Failed("Could not save the file.")
                 DownloadManager.STATUS_FAILED ->
                     DownloadState.Failed("Download failed (code ${long(DownloadManager.COLUMN_REASON)}).")
-                else -> DownloadState.Running(
+                // Queued by an earlier version as Wi-Fi only: ask again, so that mobile data works too.
+                else -> if (!prefs.getBoolean("data-${m.id}", false)) DownloadState.Missing else DownloadState.Running(
                     long(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
                     long(DownloadManager.COLUMN_TOTAL_SIZE_BYTES).takeIf { it > 0 } ?: m.approxBytes,
                     long(DownloadManager.COLUMN_STATUS).toInt() == DownloadManager.STATUS_PAUSED,

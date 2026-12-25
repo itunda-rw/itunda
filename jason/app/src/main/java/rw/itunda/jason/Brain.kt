@@ -143,10 +143,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 attended(on)
             }
             override fun status(text: String, percent: Int) = setStatus(text, percent)
-            override fun offerMobileData(offer: Boolean) {
-                if (offer) setupChoice = "mobileears" to "Use mobile data"
-                else if (setupChoice?.first == "mobileears") setupChoice = null
-            }
             override fun changed() = publish()
             override fun microphoneFailed() = say("I can't use the microphone right now.")
         },
@@ -636,14 +632,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
         while (!loaded) {
             when (val state = withContext(Dispatchers.IO) { store.state(model) }) {
                 DownloadState.Missing -> {
-                    val problem = store.start(model, wifiOnly = true)
+                    val problem = store.start(model)
                     if (problem != null) return setStatus(problem, -1)
                 }
                 is DownloadState.Running -> {
                     val percent = (state.done * 100 / state.total).toInt().coerceIn(0, 100)
-                    setupChoice = if (state.waiting) "mobile:${model.id}" to "Use mobile data" else null
+                    setupChoice = null
                     setStatus(
-                        if (state.waiting) "I need Wi-Fi to finish getting ready ($percent%)." else "Getting my brain ready… $percent%",
+                        if (state.waiting) "Waiting for the internet ($percent%)." else "Getting my brain ready… $percent%",
                         percent,
                     )
                 }
@@ -779,9 +775,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         when (parts[0]) {
             "yes" -> answer(true)
             "no" -> answer(false)
-            "mobileears" -> EARS.forEach { store.start(it, wifiOnly = false) }
-            "mobile" -> model?.let { store.start(it, wifiOnly = false) }
-            "retry" -> model?.let { store.start(it, wifiOnly = true) }
+            "retry" -> model?.let { store.start(it) }
         }
         setupChoice = null
         publish()
