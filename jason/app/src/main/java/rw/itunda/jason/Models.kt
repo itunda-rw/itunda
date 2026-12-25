@@ -1,7 +1,7 @@
 package rw.itunda.jason
 
 /** Open-weight models (Apache-2.0) published in LiteRT-LM format. */
-data class Model(val id: String, val title: String, val note: String, val file: String, val url: String, val approxBytes: Long)
+data class Model(val id: String, val title: String, val note: String, val file: String, val url: String, val approxBytes: Long, val tryGpu: Boolean = true)
 
 val MODELS = listOf(
     Model(
@@ -9,6 +9,14 @@ val MODELS = listOf(
         "gemma-4-E2B-it.litertlm",
         "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
         2_590_000_000L,
+    ),
+    Model(
+        "qwen35-08b", "Qwen3.5 0.8B", "The small brain. 965 MB.",
+        "Qwen3.5-0.8B_int8.litertlm",
+        "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_int8.litertlm",
+        965_000_000L,
+        // Its publisher measured about a minute and several gigabytes to start on a graphics chip.
+        tryGpu = false,
     ),
     Model(
         "qwen3-06b-q4", "Qwen3 0.6B", "Small and light. 343 MB, noticeably less capable.",

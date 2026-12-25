@@ -615,11 +615,12 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private suspend fun getReady() {
         val memoryInfo = ActivityManager.MemoryInfo()
         getApplication<Application>().getSystemService(ActivityManager::class.java).getMemoryInfo(memoryInfo)
-        val small = MODELS.first { it.id == SMALL }
+        val old = MODELS.first { it.id == OLD }
+        val small = if (prefs.getBoolean("oldBrain", false)) old else MODELS.first { it.id == SMALL }
         // Phones with less memory start small, but may try the big brain if asked to.
         roomy = memoryInfo.totalMem > 7_000_000_000L
         val big = !prefs.getBoolean("small", !roomy)
-        var model = if (big) MODELS.first { it.id == "gemma4-e2b" } else small
+        var model = if (big) MODELS.first { it.id == BIG } else small
         // A "gpuTrying" mark left behind means the app died while using the graphics chip.
         if (prefs.getBoolean("gpuTrying", false)) {
             prefs.edit().putInt("gpuStrikes", prefs.getInt("gpuStrikes", 0) + 1).remove("gpuTrying").apply()
@@ -628,10 +629,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (prefs.getString("loading", null) == model.id) {
             prefs.edit().putInt("fails-${model.id}", prefs.getInt("fails-${model.id}", 0) + 1).remove("loading").apply()
         }
-        if (model != small && prefs.getInt("fails-${model.id}", 0) >= 2) {
+        if (model != old && prefs.getInt("fails-${model.id}", 0) >= 2) {
             store.delete(model)
-            model = small
-            say("The big brain didn't fit on this phone, so I'm using my small one.")
+            model = if (model.id == BIG) small else old
+            say("That brain didn't fit on this phone, so I'm using a smaller one.")
         }
         while (!loaded) {
             when (val state = withContext(Dispatchers.IO) { store.state(model) }) {
@@ -658,9 +659,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
                         wake(model)
                         setStatus("", -1)
                     } catch (e: Exception) {
-                        if (model == small) return setStatus("I couldn't wake up. Close me and open me again. (${e.message})", -1)
+                        if (model == old) return setStatus("I couldn't wake up. Close me and open me again. (${e.message})", -1)
                         store.delete(model)
-                        model = small
+                        model = if (model.id == BIG) small else old
                     }
                 }
             }
@@ -672,9 +673,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private suspend fun wake(model: Model) {
         val path = store.file(model).path
         // Without much memory, even the big brain gets the short prompt and no tools.
-        val small = model.id == SMALL || !roomy
+        val small = model.id != BIG || !roomy
         light = small
-        friendly = small && model.id != SMALL
+        friendly = small && model.id == BIG
         val notes = withContext(Dispatchers.IO) { notes(small) }
         var loadedOn: String? = null
         // "on" is "gpu", or "cpu" followed by the number of cores to use.
@@ -682,7 +683,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val gpu = on == "gpu"
             if (gpu) prefs.edit().putBoolean("gpuTrying", true).commit() else prefs.edit().putString("loading", model.id).commit()
             try {
-                withContext(Dispatchers.IO) { llm.load(path, gpu, notes, small, on.removePrefix("cpu").toIntOrNull(), detailed = small && model.id != SMALL) }
+                withContext(Dispatchers.IO) { llm.load(path, gpu, notes, small, on.removePrefix("cpu").toIntOrNull(), detailed = small && model.id == BIG) }
                 loadedOn = on
             } finally {
                 prefs.edit().remove(if (gpu) "gpuTrying" else "loading").apply()
@@ -692,8 +693,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
         var choice = prefs.getString("best-${model.id}", null)
         if (choice == null) {
             // A big model on a phone short of memory is loaded once, on the processor, not three times over.
-            val options = if (model.id != SMALL && !roomy) listOf("cpu4")
-            else listOf("cpu2", "cpu4") + if (gpuAllowed) listOf("gpu") else emptyList()
+            val options = if (model.id == BIG && !roomy) listOf("cpu4")
+            else listOf("cpu2", "cpu4") + if (gpuAllowed && model.tryGpu) listOf("gpu") else emptyList()
             val speeds = mutableMapOf<String, Double>()
             testing = true
             options.forEachIndexed { i, on ->
@@ -826,8 +827,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
             Quick.Today -> showBrief(tomorrow = false)
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Speed -> speedReport()
-            Quick.SmallBrain, Quick.BigBrain -> {
-                prefs.edit().putBoolean("small", request == Quick.SmallBrain).remove("fails-gemma4-e2b").apply()
+            Quick.SmallBrain, Quick.BigBrain, Quick.OldBrain -> {
+                prefs.edit().putBoolean("small", request != Quick.BigBrain).putBoolean("oldBrain", request == Quick.OldBrain)
+                    .remove("fails-$BIG").remove("fails-$SMALL").apply()
                 say("Okay, give me a moment to switch.")
                 reload()
             }
@@ -1153,7 +1155,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val VOICES = 10
-        const val SMALL = "qwen3-06b-q4"
+        const val BIG = "gemma4-e2b"
+        const val SMALL = "qwen35-08b"
+        /** The first small brain: lighter and quicker, kept for phones or people that prefer it. */
+        const val OLD = "qwen3-06b-q4"
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val EARPHONES = setOf(
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,

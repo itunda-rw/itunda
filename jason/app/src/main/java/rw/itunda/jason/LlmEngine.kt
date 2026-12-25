@@ -65,6 +65,7 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
                     } else if (small) {
                         // Every extra word here is read before each new chat, so keep it very short.
                         "You are Jason, a friendly personal manager. It is $now. Answer in one or two short sentences. " +
+                            "Reply in the user's language. " +
                             "You cannot add or change anything yourself.\n" + notes
                     } else 
                     "You are Jason, the user's personal manager, like a celebrity's manager: you look after their schedule, " +

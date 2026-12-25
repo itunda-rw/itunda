@@ -21,6 +21,27 @@ class SmokeTest {
         ActivityScenario.launch(MainActivity::class.java).use { Thread.sleep(3000) }
     }
 
+    /** The newer small model: it loads, speaks both languages, and a fresh chat on the same engine still works. */
+    @Test fun newSmallModelAnswers() {
+        val model = MODELS.first { it.id == "qwen35-08b" }
+        val file = File(context.cacheDir, model.file)
+        URL(model.url).openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+        try {
+            LlmEngine(context, DeviceTools(context) {}).use { llm ->
+                llm.load(file.path, gpu = false, small = true, threads = 4)
+                Log.i("JasonSmoke", "qwen35 speed: ${runBlocking { llm.measure() }} letters a second")
+                for ((i, question) in listOf("How are you today?", "오늘 너무 피곤해.", "How are you today?").withIndex()) {
+                    if (i == 2) llm.newChat()
+                    val reply = runBlocking { llm.send(question).toList() }.joinToString("")
+                    Log.i("JasonSmoke", "qwen35 $question -> $reply")
+                    assertTrue("empty reply", visibleText(reply).isNotBlank())
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun smallModelAnswers() {
         val model = MODELS.first { it.id == "qwen3-06b-q4" }
         val file = File(context.cacheDir, model.file)
