@@ -13,7 +13,7 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 
 /**
- * Lets Jason keep listening when he is not on screen. It does no work of its own: Android only
+ * Keeps a call going when the screen is off. It does no work of its own: Android only
  * allows the microphone in the background while a notification like this one is showing.
  */
 class ListenService : Service() {
@@ -28,13 +28,13 @@ class ListenService : Service() {
         val notification = Notification.Builder(this, channel(this, LISTENING, "Listening", NotificationManager.IMPORTANCE_LOW))
             .setSmallIcon(R.drawable.ic_stat)
             .setColor(getColor(R.color.jason))
-            .setContentTitle("Jason is listening")
-            .setContentText("Call my name, or just carry on. I'll speak up if I can help.")
+            .setContentTitle("On a call with Jason")
+            .setContentText("He can hear you until the call ends.")
             .setContentIntent(open(this))
             .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(
-                    null, "Stop listening",
+                    null, "End call",
                     PendingIntent.getService(this, 1, Intent(this, ListenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE),
                 ).build(),
             )
@@ -62,7 +62,7 @@ class ListenService : Service() {
         @Volatile var running = false
             private set
 
-        /** Set while there is a Jason to tell that "Stop listening" was tapped. */
+        /** Set while there is a Jason to tell that "End call" was tapped. */
         var stopAsked: (() -> Unit)? = null
 
         /** Android only allows this while Jason is on screen. */

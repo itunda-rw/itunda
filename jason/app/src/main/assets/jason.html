@@ -2,14 +2,11 @@
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="style.css">
 <canvas id="c"></canvas><div id="app"></div>
-<div id="room" hidden><div id="floor"></div><div id="view"><div id="ring"></div></div><div id="where"></div><button type="button" id="unsee" aria-label="Close screen mode">✕</button></div>
-<p id="bsay"></p>
 <div id="dock"><div id="heard"></div><div id="bub" aria-live="polite"></div><div id="status"></div><div id="bar" hidden><i></i></div><div id="choices"></div></div>
-<nav id="nav"><button type="button" id="open" aria-label="Chat by text"><img src="icons/chat.svg" alt=""></button><button type="button" id="see" aria-label="Screen mode"><img src="icons/screen.svg" alt=""></button><button type="button" id="mic" aria-label="Listening on or off" hidden><img src="icons/mic.svg" alt=""></button></nav>
 <div id="story" role="dialog"><div class="ic"></div><h1></h1><img alt="What Jason saw" hidden><div class="paper"></div><small>Tap to close</small></div>
 <div id="call" hidden><div id="callhead"><b>Jason</b><small id="calltime"></small></div>
 <div id="callbar"><button type="button" id="mute" aria-label="Mute your microphone"><img src="icons/mic.svg" alt=""></button><button type="button" id="flip" aria-label="Switch camera"><img src="icons/flip.svg" alt=""></button><button type="button" id="look" aria-label="Ask Jason to look"><img src="icons/eye.svg" alt=""></button><button type="button" id="hang" aria-label="End call"><img src="icons/end.svg" alt=""></button></div></div>
-<div id="chat" hidden><header><button type="button" id="shut" aria-label="Back"><img src="icons/back.svg" alt=""></button><div class="face" id="head"></div><div><b>Jason</b><small id="presence">online</small></div><span class="grow"></span><button type="button" id="hcall" aria-label="Voice call"><img src="icons/call.svg" alt=""></button><button type="button" id="hvideo" aria-label="Video call"><img src="icons/video.svg" alt=""></button></header>
+<div id="chat"><header><div class="face" id="head"></div><div><b>Jason</b><small id="presence">online</small></div><span class="grow"></span><button type="button" id="hcall" aria-label="Voice call"><img src="icons/call.svg" alt=""></button><button type="button" id="hvideo" aria-label="Video call"><img src="icons/video.svg" alt=""></button></header><div id="cbar" hidden><i></i></div>
 <div id="log" aria-live="polite"></div><div id="picks"></div>
 <div id="replying" hidden><div><b id="replyto"></b><div id="words"></div></div><button type="button" id="unreply" aria-label="Cancel reply">✕</button></div>
 <form id="ask"><input id="q" placeholder="메시지 입력 · Message" aria-label="Message Jason" autocomplete="off"><button id="go" aria-label="Send"><img src="icons/send.svg" alt=""></button></form></div>

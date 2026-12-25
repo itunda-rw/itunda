@@ -3,18 +3,16 @@
 A standalone Android assistant that runs an open-weight LLM on the phone.
 Separate from the itunda apps: its own Gradle build, nothing shared.
 
-- One screen: Jason. Tap him and type or talk; there are no menus or settings
+- The app opens straight into a chat with Jason, like a messaging app; voice and video calls are at the top. Everything is dark
 - Picks a model for the phone (Gemma 4 E2B, or E4B if asked; both Apache-2.0) and downloads it itself
 - Measures graphics chip and processor on first run and keeps the fastest; timers, alarms and "today" are answered by plain code (`Quick.kt`)
 - Speaks English and Korean with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
   (OpenRAIL-M model licence) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
   Say "next voice", "voice 3", "cuter" or "lower voice" to change how Jason sounds
-- Three ways to be with him: talk (voice only, nothing written), silent text chat, and screen mode (a room of panels to look round, by dragging or turning the phone); everything is dark
-- Silent text chat; sends messages you can reply to, and rings like a call when you ask ("call me at 8")
-- Acts out the conversation: faces and gestures for what you say, lips that follow his voice, a closer view while you talk
+- Sends messages you can reply to, and rings like a call when you ask ("call me at 8")
+- On calls he acts out the conversation: faces and gestures, and lips that follow his voice
 - With the big brain, talks more like a friend; remembers recent conversations on the phone and asks how things went
-- Keeps listening with the screen off (a notification shows it); answers to "Jason", offers to save plans he overhears, remembers what you tell him about yourself
-- Listens (SenseVoice speech-to-text, Silero speech detection, English and Korean)
+- Hears you only during a call (SenseVoice speech-to-text, Silero speech detection, English and Korean)
 - "What do you see" / "read this" takes one photo, labelled and read on the phone with ML Kit
 - Offline chat via [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)
 - Calendar reading; calendar events, alarms and timers that wait for a yes

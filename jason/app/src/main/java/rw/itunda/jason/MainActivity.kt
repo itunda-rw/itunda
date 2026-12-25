@@ -10,7 +10,6 @@ import android.view.WindowInsets
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.FrameLayout
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -20,31 +19,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlin.concurrent.thread
 import kotlinx.coroutines.launch
 
-/** One screen: Jason. Tap him and talk. */
+/** One screen: a chat with Jason, and calls with him. */
 class MainActivity : ComponentActivity() {
     private val brain: Brain by viewModels()
     lateinit var web: WebView
         private set
 
-    private var view = "talk"
-    private val compass by lazy { Compass(this) { web.evaluateJavascript("window.turn&&turn($it)", null) } }
-    private val back = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = web.evaluateJavascript("goBack()", null)
-    }
-
-    private fun show(name: String) {
-        view = name
-        back.isEnabled = name != "talk"
-        fullScreen(name != "chat")
-        if (name == "screen") compass.start() else compass.stop()
-    }
-
     private val askAll = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         brain.onPermissions()
         brain.updateEars()
-    }
-    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) brain.setListening(true) else brain.say("Okay. You can still type to me.")
     }
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         val request = brain.looking.value ?: return@registerForActivityResult
@@ -101,11 +84,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             brain.call.collect { kind ->
                 web.keepScreenOn = kind != null
+                fullScreen(kind != null)
                 if (kind == "video") camera.start() else camera.stop()
             }
         }
-        onBackPressedDispatcher.addCallback(this, back)
-        fullScreen(true)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { brain.screen.collect { draw(it) } }
         }
@@ -155,10 +137,7 @@ class MainActivity : ComponentActivity() {
             overLockScreen(true)
             return brain.answerCall(it)
         }
-        if (intent.hasExtra(Reach.CHAT)) {
-            web.evaluateJavascript("window.openChat && openChat()", null)
-            return
-        }
+        if (intent.hasExtra(Reach.CHAT)) return
         if (!intent.getBooleanExtra("reminder", false)) return
         val (title, text) = Manager(applicationContext).lastMessage() ?: return
         brain.showStory("🔔", title, text)
@@ -172,18 +151,15 @@ class MainActivity : ComponentActivity() {
     private fun permissions(): Array<String> {
         val wanted = mutableListOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
-        wanted += Manifest.permission.RECORD_AUDIO
         return wanted.toTypedArray()
     }
 
     override fun onStart() {
         super.onStart()
         brain.onScreen(true)
-        show(view)
     }
 
     override fun onStop() {
-        compass.stop()
         brain.onScreen(false)
         super.onStop()
     }
@@ -197,7 +173,6 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun ready() = runOnUiThread {
             brain.publish()
             draw(brain.screen.value)
-            if (intent.hasExtra(Reach.CHAT)) web.evaluateJavascript("openChat()", null)
         }
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
         @JavascriptInterface fun reply(text: String, quote: String, mine: Boolean) = runOnUiThread { brain.text(text, quote, mine) }
@@ -206,15 +181,11 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun mute() = runOnUiThread { brain.muteCall() }
         @JavascriptInterface fun flip() = runOnUiThread { camera.flip() }
         @JavascriptInterface fun look() = runOnUiThread { brain.lookNow() }
-        @JavascriptInterface fun view(name: String) = runOnUiThread { show(name) }
-        @JavascriptInterface fun screen(on: Boolean) = runOnUiThread { brain.showScreen(on) }
         @JavascriptInterface fun chat(open: Boolean) = runOnUiThread { brain.openChat(open) }
         @JavascriptInterface fun tap() = runOnUiThread { brain.tap() }
-        @JavascriptInterface fun mic() = runOnUiThread { brain.toggleListening() }
         @JavascriptInterface fun choose(id: String) = runOnUiThread {
             when (id) {
                 "allow" -> askAll.launch(permissions())
-                "hear" -> askMic.launch(Manifest.permission.RECORD_AUDIO)
                 else -> brain.choose(id)
             }
         }

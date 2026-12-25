@@ -49,9 +49,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     /** Set when Jason needs the camera; the screen takes the photo and calls [saw]. */
     val looking = MutableStateFlow<Quick.Look?>(null)
     private var seen = ""
-    private val attention = Attention()
     /** The question Jason raised himself, so that the answer teaches him when to speak up. */
-    private var steppedIn: Action? = null
     private var photo: String? = null
 
     private var bubble = ""
@@ -79,13 +77,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private val journal = Journal(app)
     private val chat = ChatLog(app)
     /** The chat screen is open: everything stays silent and the microphone is ignored. */
-    private var chatting = false
-    /** Screen mode's picture of the day, or null in plain conversation. */
-    private var board: JSONObject? = null
-    private var boardFocus = Panel.TODAY
-    private var boardSeq = 0
+    private var chatting = true
     /** The words being answered were typed, so the answer is written and not spoken. */
-    private var quiet = false
+    private var quiet = true
     private var about: String? = null
     private var quoteNext: String? = null
     private var composing = 0
@@ -107,7 +101,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var callStarted = 0L
     private var callMuted = false
     private var youCalled = false
-    private var earsWereOff = false
 
     private var held = ""
     private var holding: Job? = null
@@ -129,14 +122,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
         app, viewModelScope, store, prefs,
         object : Hearing.Screen {
             override val brainReady get() = loaded
-            override val deaf: Boolean
-                get() {
-                    // The follow-up window counts from when Jason stops talking.
-                    if (voice.speaking) attention.engaged(SystemClock.elapsedRealtime())
-                    // On a call he keeps listening while he talks, so that you can cut in.
-                    return chatting || looking.value != null ||
-                        if (call.value != null) callMuted else voice.speaking
-                }
+            // On a call he keeps listening while he talks, so that you can cut in.
+            override val deaf: Boolean get() = looking.value != null || callMuted
             override fun heard(text: String) = overheard(text)
             override fun attending(on: Boolean) {
                 acting.tryEmit("attend($on)")
@@ -151,6 +138,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     init {
         // He got a new look and a voice to match; drop the voice picked for the old one, once.
         if (!prefs.getBoolean("catVoice", false)) prefs.edit().remove("voiceNumber").remove("pitch").putBoolean("catVoice", true).apply()
+        ListenService.stopAsked = { viewModelScope.launch { endCall() } }
         Reach.onReply = { text -> viewModelScope.launch { replied(text) } }
         voice.onLevel = { acting.tryEmit("lip($it)") }
         voice.onLine = {
@@ -179,7 +167,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         manager.enabled = true
         if (first) {
             say(
-                if (getApplication<Application>().canReadCalendar()) "Thank you. Just talk to me, or use the chat button when you can't talk."
+                if (getApplication<Application>().canReadCalendar()) "Thank you. Message me here, or call me with the buttons at the top."
                 else "I can't see your calendar yet. You can allow it in Android Settings.",
             )
         }
@@ -202,31 +190,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
             story = null
         }
         publish()
-    }
-
-    fun showScreen(on: Boolean, focus: Int = Panel.TODAY) {
-        if (!on) {
-            board = null
-            return publish()
-        }
-        boardFocus = focus
-        boardSeq++
-        story = null
-        drawScreen()
-    }
-
-    private fun drawScreen() {
-        viewModelScope.launch {
-            board = withContext(Dispatchers.IO) {
-                board(LocalDateTime.now(), manager.events(), memory.tasks, memory.facts, boardFocus, boardSeq)
-            }
-            publish()
-        }
-    }
-
-    /** Redraws the room after something in it changed. */
-    private fun refreshScreen() {
-        if (board != null) drawScreen()
     }
 
     /** Typed in the chat: shown at once, and answered in writing after a short pause. */
@@ -320,7 +283,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
         quiet = false
         byMessage = false
         lastChat = 0
-        attention.engaged(SystemClock.elapsedRealtime())
         journal.record("(a phone call)", reason, LocalDateTime.now())
         say("Hi, it's me. $reason", log = false)
     }
@@ -333,8 +295,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
         quiet = false
         byMessage = false
         story = null
-        board = null
-        attention.engaged(SystemClock.elapsedRealtime())
         val korean = chat.all().let { log -> log.length() > 0 && languageOf(log.getJSONObject(log.length() - 1).getString("text")) == "ko" }
         say(
             when {
@@ -352,9 +312,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         youCalled = byYou
         callMuted = false
         callStarted = System.currentTimeMillis()
-        earsWereOff = !prefs.getBoolean("ears", true)
         route(true)
-        if (earsWereOff) hearing.set(true)
         hearing.call(true)
     }
 
@@ -403,12 +361,13 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val seconds = (System.currentTimeMillis() - callStarted) / 1000
             val name = if (kind == "video") "📹 영상통화" else "📞 음성통화"
             chat.add(mine = youCalled, text = "$name %d:%02d".format(seconds / 60, seconds % 60))
-            if (earsWereOff) hearing.set(false)
         }
         // Only a call that woke the phone puts Jason away again.
         leave.value = kind == null || !youCalled
         story = null
         bubble = ""
+        chatting = true
+        quiet = true
         publish()
     }
 
@@ -417,7 +376,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         hearing.onScreen(on)
         if (!on) return
         leave.value = false
-        quiet = false
+        quiet = call.value == null
         byMessage = false
         val waiting = chat.waiting
         if (waiting != null && !busy) {
@@ -426,25 +385,15 @@ class Brain(app: Application) : AndroidViewModel(app) {
         } else if (!briefing && !busy && pending.isEmpty()) journal.takeDue(LocalDateTime.now())?.let(::followUp)
     }
 
-    fun setListening(on: Boolean) = hearing.set(on)
-
     private fun followUp(question: String) {
         journal.record("(nothing yet)", question, LocalDateTime.now())
         lastChat = 0 // so the next chat knows what was just asked
-        attention.engaged(SystemClock.elapsedRealtime())
         say(question)
     }
 
-    fun toggleListening() {
-        val on = !hearing.listening
-        setListening(on)
-        say(if (!on) "Okay, I'm not listening." else if (hearing.ready) "I'm listening." else "I'll listen as soon as my ears are ready.")
-    }
-
-    /** Words from the microphone, which may not have been meant for Jason at all. */
+    /** Words from the microphone, which is only open during a call. */
     private fun overheard(text: String) {
         spokeAt = SystemClock.elapsedRealtime() - (END_SILENCE * 1000).toLong()
-        // On a call, everything said is said to him.
         if (call.value != null) {
             val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
             if (word in HANG_UP) return endCall()
@@ -462,11 +411,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 }
             }
             return turn(text)
-        }
-        when (val verdict = attention.judge(text, hearing.visible, SystemClock.elapsedRealtime(), LocalDateTime.now())) {
-            is Attention.Verdict.Answer -> turn(verdict.words)
-            is Attention.Verdict.StepIn -> if (!busy) stepIn(verdict.plan)
-            Attention.Verdict.StayQuiet -> {}
         }
     }
 
@@ -527,25 +471,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Offers to save a plan. He keeps his voice down on a silent phone, or after being turned down. */
-    private fun stepIn(plan: SpokenPlan) {
-        if (manager.upcoming().any { it.start == plan.start }) return
-        val action = Action.Event(plan.title, plan.start, 60)
-        pending.clear()
-        pending += action
-        steppedIn = action
-        val words = "I heard a plan. ${action.question}"
-        if (!hearing.visible) {
-            // Not in a conversation, so a message rather than a voice out of nowhere.
-            quiet = true
-            say(words, log = false)
-            return Reach.message(getApplication(), words)
-        }
-        quiet = false
-        val ringer = getApplication<Application>().getSystemService(AudioManager::class.java).ringerMode
-        say(words, aloud = ringer == AudioManager.RINGER_MODE_NORMAL && prefs.getInt("turnedDown", 0) < 3)
-    }
-
     fun saw(picture: Bitmap?, request: Quick.Look) {
         looking.value = null
         if (picture == null) return say("I couldn't use the camera.")
@@ -582,15 +507,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
             if (question != null) {
                 journal.record("(nothing yet)", question, LocalDateTime.now())
                 lastChat = 0
-                attention.engaged(SystemClock.elapsedRealtime())
             }
             val words = listOfNotNull(text, question).joinToString("\n")
-            if (chatting || quiet) say("$title\n$words", aloud = false)
-            else {
-                // Said out loud, with the day drawn on screen rather than written out.
-                showScreen(true, if (tomorrow) Panel.TOMORROW else Panel.TODAY)
-                say("$title. $words")
-            }
+            say(if (call.value == null) "$title\n$words" else "$title. $words", aloud = call.value != null)
             briefing = false
         }
     }
@@ -790,15 +709,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
             return
         }
         pending.removeFirst()
-        if (action === steppedIn) {
-            prefs.edit().putInt("turnedDown", if (yes) 0 else prefs.getInt("turnedDown", 0) + 1).apply()
-            steppedIn = null
-        }
         if (yes) {
             val result = tools.perform(action)
             viewModelScope.launch(Dispatchers.IO) { manager.run() }
             lastChat = 0 // the schedule changed, so the next chat reads it again
-            refreshScreen()
             say(result)
         } else say("Okay, I won't.")
         inbox.poke()
@@ -841,10 +755,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 changed("Added to your to-do list.")
             }
             is Quick.Done -> changed(memory.completeTask(request.words)?.let { "Nice. I ticked off $it." } ?: "I couldn't find that one on your list.")
-            Quick.Tasks -> if (board != null) {
-                showScreen(true, Panel.TASKS)
-                say("Here are your to-dos.")
-            } else say(memory.tasks.joinToString("\n").ifEmpty { "Your to-do list is empty." })
+            Quick.Tasks -> say(memory.tasks.joinToString("\n").ifEmpty { "Your to-do list is empty." })
             is Quick.Briefing -> {
                 manager.prefs = if (request.morning) manager.prefs.copy(morning = request.time) else manager.prefs.copy(evening = request.time)
                 say("Okay, your ${if (request.morning) "morning" else "evening"} briefing is at ${request.time.format(CLOCK_FORMAT)}.")
@@ -869,16 +780,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 prefs.edit().putFloat("pitch", pitch).putBoolean("voice", true).apply()
                 say("How about this? 이 목소리는 어때요?")
             }
-            Quick.Learned -> if (board != null) {
-                showScreen(true, Panel.ABOUT)
-                say("Here's what I know.")
-            } else say(
+            Quick.Learned -> say(
                 memory.facts.takeLast(8).joinToString("\n").ifEmpty { "Nothing yet. Tell me what you like, and I'll remember." },
             )
-            is Quick.ScreenMode -> {
-                showScreen(request.on)
-                say(if (request.on) "Here's your day." else "Okay.")
-            }
             is Quick.CallMe -> {
                 val now = LocalDateTime.now()
                 val time = request.at?.let { at -> now.toLocalDate().atTime(at).let { if (it > now) it else it.plusDays(1) } }
@@ -909,10 +813,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
             is Quick.Look -> if (!hearing.visible) say("Open me first, so I can look.") else {
                 say(if (request.reading) "Let me read it." else "Let me look.")
                 looking.value = request
-            }
-            is Quick.Listen -> {
-                setListening(request.on)
-                say(if (request.on) "I'm listening." else "Okay, I'm not listening.")
             }
             is Quick.Reminders -> {
                 manager.enabled = request.on
@@ -950,7 +850,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun changed(reply: String) {
         lastChat = 0 // the notes changed, so the next chat reads them again
-        refreshScreen()
         say(reply)
     }
 
@@ -981,7 +880,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 raw.append(piece)
                 withContext(Dispatchers.Main) {
                     if (abandoned) return@withContext
-                    val shown = plain(raw.toString())
+                    val shown = honest(plain(raw.toString()))
                     if (shown.isNotEmpty() && firstWord == 0L) firstWord = System.currentTimeMillis()
                     bubble = shown.ifEmpty { "Let me see…" }
                     publish()
@@ -1018,7 +917,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 if (unproven) prefs.edit().putBoolean("gpuProven", true).apply()
                 lastSpeed = "My last answer started after ${seconds(firstWord - started)} and finished after ${seconds(lastChat - started)}."
                 val question = pending.firstOrNull()?.question
-                val reply = plain(raw.toString())
+                val reply = honest(plain(raw.toString())).ifEmpty {
+                    if (raw.isBlank()) "" else cannotDoThat(languageOf(text) == "ko")
+                }
                 if (reply.isNotEmpty()) journal.record(text, reply, LocalDateTime.now())
                 when {
                     question != null -> say(question)
@@ -1031,7 +932,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 ensureActive()
                 lastChat = 0
-                val partly = plain(raw.toString())
+                val partly = honest(plain(raw.toString()))
                 if (!abandoned) {
                     if (partly.isEmpty()) say("Sorry, can you say that again?") else say(partly, aloud = false)
                 }
@@ -1081,7 +982,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
         bubble = text
         story = null
         talking = true
-        if (pending.isNotEmpty()) attention.engaged(SystemClock.elapsedRealtime())
         publish()
         if (aloud) speak(text)
         viewModelScope.launch {
@@ -1121,7 +1021,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
             add("yes", "Yes")
             add("no", "No")
         } else setupChoice?.let { add(it.first, it.second) }
-            ?: if (prefs.getBoolean("introduced", false) && !hearing.mayHear() && prefs.getBoolean("ears", true)) add("hear", "Let Jason hear you") else Unit
         val (mode, expr) = when {
             busy -> "Stand" to "Thinking"
             pending.isNotEmpty() -> "Wave" to "Smile"
@@ -1129,12 +1028,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
         screen.value = JSONObject()
             .put("mode", mode).put("expr", expr).put("talk", talking)
-            .put("bubble", bubble).put("heard", heard).put("status", status.ifEmpty { if (hearing.listening && !busy) "👂 Listening" else "" }).put("progress", progress)
-            .put("busy", busy || testing).put("choices", choices).put("mic", hearing.mayHear()).put("listening", hearing.listening).put("story", story ?: JSONObject.NULL)
+            .put("bubble", bubble).put("heard", heard).put("status", if (ringing != null) "Jason is calling…" else status).put("progress", progress)
+            .put("busy", busy || testing).put("choices", choices).put("story", story ?: JSONObject.NULL)
             .put("feel", feel ?: JSONObject.NULL)
             .put("chat", chat.all()).put("call", call.value ?: false).put("muted", callMuted).put("since", callStarted).put("typing", quiet).put("composing", composing > 0)
-            .put("board", board ?: JSONObject.NULL)
-            // In conversation he is only heard. Words show if he can't talk, or there's a button to answer.
+            // On a call he is only heard. Words show if his voice is off, or there's a button to answer.
             .put("words", (!prefs.getBoolean("voice", true) && call.value == null) || choices.length() > 0)
             .toString()
     }

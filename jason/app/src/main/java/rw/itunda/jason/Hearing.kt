@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Gets the ears downloaded and loaded, and decides whether they should be on right now. */
+/** Gets the ears downloaded and loaded, and turns them on for calls. */
 class Hearing(
     private val app: Application,
     private val scope: CoroutineScope,
@@ -40,10 +40,6 @@ class Hearing(
     val ready: Boolean get() = ears != null
     val decodeMillis: Long get() = ears?.lastDecode ?: 0
 
-    init {
-        ListenService.stopAsked = { set(false) }
-    }
-
     fun mayHear() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     fun onScreen(on: Boolean) {
@@ -51,28 +47,20 @@ class Hearing(
         update()
     }
 
-    /** The microphone button, "stop listening", or the notification. */
-    fun set(on: Boolean) {
-        prefs.edit().putBoolean("ears", on).remove("earCrashes").apply()
-        update()
-    }
-
-    /** Listens on screen, and off screen for as long as the listening notification is up. */
+    /** Gets the ears ready while he is on screen. The microphone is only open during a call. */
     fun update() {
         if (!prefs.getBoolean("introduced", false)) return
-        val allowed = prefs.getBoolean("ears", true) && mayHear()
-        if (!allowed || (!visible && !ListenService.running)) {
+        if (!onCall) {
             ears?.stop()
             listening = false
             ListenService.stop(app)
             screen.changed()
-            return
         }
         ears?.let {
-            start(it)
+            if (onCall && mayHear()) start(it)
             return
         }
-        if (job?.isActive == true || prefs.getInt("earCrashes", 0) >= 2) return
+        if (job?.isActive == true || !visible || prefs.getInt("earCrashes", 0) >= 2) return
         job = scope.launch { load() }
     }
 
@@ -136,7 +124,7 @@ class Hearing(
             ears = withContext(Dispatchers.IO) { Ears(app, store.file(EARS[0]), store.file(EARS[1])) }
             prefs.edit().remove("earCrashes").apply()
             // Not update(): this job still counts as running.
-            ears?.let { if (prefs.getBoolean("ears", true) && visible) start(it) }
+            ears?.let { if (onCall && mayHear()) start(it) }
         } catch (e: Exception) {
             screen.status("My ears aren't working on this phone. You can still type.", -1)
         } finally {

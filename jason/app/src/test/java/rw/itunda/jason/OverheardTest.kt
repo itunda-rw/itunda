@@ -36,14 +36,4 @@ class OverheardTest {
         assertNull(factIn("Do I like coffee?"))
         assertNull(factIn("What time is it"))
     }
-
-    @Test fun knowsWhenItIsSpokenTo() {
-        val attention = Attention()
-        assertEquals(Attention.Verdict.StayQuiet, attention.judge("so how was your day", false, 0, now))
-        assertEquals(Attention.Verdict.Answer("what's on today?"), attention.judge("Hey Jason, what's on today?", false, 1_000, now))
-        assertEquals(Attention.Verdict.Answer("and tomorrow"), attention.judge("and tomorrow", false, 20_000, now))
-        assertEquals(Attention.Verdict.StayQuiet, attention.judge("nice weather", false, 90_000, now))
-        assert(attention.judge("let's meet tomorrow at 3", false, 100_000, now) is Attention.Verdict.StepIn)
-        assertEquals(Attention.Verdict.StayQuiet, attention.judge("lunch tomorrow at 1", false, 150_000, now))
-    }
 }

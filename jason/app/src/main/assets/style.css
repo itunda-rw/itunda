@@ -1,4 +1,4 @@
-/* Everything is dark. Three places: talking face to face (default), .chatting and .boarding. */
+/* Everything is dark. Two places: the chat (.chatting), which is home, and a call (.calling). */
 /* The main colour is the purple of Jason's fur, with dark ink on it like his outline. Type is Pretendard. */
 @font-face{font-family:Pretendard;font-weight:400 500;src:url(fonts/Pretendard-Regular.woff2) format('woff2')}
 @font-face{font-family:Pretendard;font-weight:600;src:url(fonts/Pretendard-SemiBold.woff2) format('woff2')}
@@ -7,13 +7,13 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg)}
 body{color:var(--text);font:500 16px/1.45 Pretendard,system-ui,sans-serif;background:#000}
-body.boarding,body.chatting{background:var(--bg)}
+body.chatting{background:var(--bg)}
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 .row,#app{display:none}
 
-/* talking */
+/* on a call */
 #dock{position:fixed;z-index:3;left:16px;right:16px;bottom:96px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
 #dock>*{pointer-events:auto}
 #bub,#heard{max-width:100%;background:#201e2eee;border:1px solid var(--line);border-radius:20px;padding:11px 16px}
@@ -30,12 +30,7 @@ canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 #bar{width:180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}#bar i{display:block;height:100%;background:var(--accent)}
 #choices,#picks{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 #choices button,#picks button{font-size:18px;background:var(--accent);color:var(--ink);font-weight:700;border:0;border-radius:16px;padding:11px 26px}
-#nav{position:fixed;z-index:3;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:28px;transition:opacity .6s}
-#nav button{width:58px;height:58px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;padding:0}
-nav img,#go img,#shut img{width:28px;height:28px;pointer-events:none}
-#mic.on{background:var(--accent)}#mic.on img{filter:brightness(0) opacity(.85)}
 .pop img{width:1.3em;height:1.3em}
-.idle #nav{opacity:.28}
 .pop{position:fixed;z-index:4;pointer-events:none;opacity:0;animation:pop 2.4s ease-out forwards}
 @keyframes pop{0%{opacity:0;transform:scale(.2) translateY(30px)}18%{opacity:1;transform:scale(1.25)}35%{transform:scale(1) translateY(-8px)}100%{opacity:0;transform:translateY(-90px) rotate(12deg)}}
 #story{position:fixed;z-index:6;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#100f17f2}
@@ -47,7 +42,7 @@ nav img,#go img,#shut img{width:28px;height:28px;pointer-events:none}
 #chat{position:fixed;z-index:5;inset:0;display:flex;flex-direction:column;background:var(--bg)}
 #chat header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
 #chat header b{display:block;font-size:17px}#chat header small{color:var(--dim)}
-#shut{border:0;background:none;font-size:30px;line-height:1;padding:0 8px}
+#cbar{height:4px;background:var(--line)}#cbar i{display:block;height:100%;background:var(--accent)}
 .face{width:40px;height:40px;border-radius:16px;background:#e8ddf6 center/cover;flex:none}
 #log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:4px}
 .day{align-self:center;font-size:12px;color:var(--dim);background:var(--panel);border-radius:12px;padding:3px 12px;margin:10px 0}
@@ -69,31 +64,10 @@ nav img,#go img,#shut img{width:28px;height:28px;pointer-events:none}
 #picks{padding:6px}#picks:empty{display:none}
 #ask{display:flex;gap:8px;padding:8px 10px;background:var(--bg);border-top:1px solid var(--line)}
 #q{flex:1;min-width:0;background:var(--panel);border:0;border-radius:22px;padding:11px 16px;outline:0}
+#go img{pointer-events:none}
 #go{width:44px;height:44px;border:0;border-radius:50%;background:var(--accent);align-self:center;display:grid;place-items:center;padding:0}
 #go img{width:22px;height:22px}
-.chatting canvas#c,.chatting #dock,.chatting #nav,.chatting .pop{display:none}
-
-/* screen: a room with panels all round. The middle of the ring is where you stand. */
-#room{position:fixed;z-index:1;inset:0;overflow:hidden;touch-action:none;background:linear-gradient(var(--bg),#1e1b36 62%,var(--bg))}
-#floor{position:absolute;left:-50%;right:-50%;bottom:-8%;height:44%;transform:perspective(320px) rotateX(64deg);background:repeating-linear-gradient(90deg,#9690ef40 0 1px,transparent 1px 44px),repeating-linear-gradient(#9690ef40 0 1px,transparent 1px 44px);mask:linear-gradient(transparent,#000 45%)}
-#view{position:absolute;left:0;right:0;top:56px;height:54%;perspective:var(--r)}
-#ring{position:absolute;left:50%;top:0;height:100%;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.3,1)}
-#room.turning #ring{transition:none}
-.panel{position:absolute;top:0;height:100%;width:var(--w);margin-left:calc(var(--w) / -2);padding:14px 16px;overflow:hidden;background:#181624f2;border:1px solid #9690ef55;border-radius:20px;box-shadow:0 0 24px #9690ef22;backface-visibility:hidden}
-.panel h2{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:16px;color:var(--text)}.panel h2 img{width:24px;height:24px}
-.panel p{margin:0 0 7px}.big{font-size:56px;font-weight:800;line-height:1.1}.dim{color:var(--dim)}
-.ev{display:flex;gap:10px;margin-bottom:8px;animation:rise .45s ease-out backwards}
-.ev i{font-style:normal;min-width:48px;text-align:right;color:var(--accent);padding-top:6px}
-.ev div{flex:1;background:var(--chip);border-left:4px solid var(--accent);border-radius:8px;padding:6px 10px}.ev small{display:block;color:var(--dim)}.ev.past{opacity:.4}
-@keyframes rise{from{transform:translateY(24px);opacity:0}}
-.chip{display:inline-block;background:var(--chip);border-radius:12px;padding:4px 10px;margin:0 6px 6px 0}
-#where{position:absolute;left:0;right:0;top:calc(56px + 54% + 10px);display:flex;justify-content:center;gap:7px}
-#where i{width:7px;height:7px;border-radius:50%;background:var(--line)}#where i.on{background:var(--accent)}
-#unsee{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel)}
-#bsay{position:fixed;z-index:3;left:16px;right:16px;bottom:14px;margin:0;max-height:18%;overflow:auto;text-align:center;font-size:17px;text-shadow:0 1px 6px #000}
-#bsay:empty{display:none}
-.boarding canvas#c{z-index:2;top:auto;bottom:4%;height:34%;pointer-events:none}
-.boarding #dock,.boarding #nav{display:none}
+.chatting canvas#c,.chatting #dock,.chatting .pop{display:none}
 
 /* a call with Jason */
 #chat header .grow{flex:1}#chat header button[id^=h]{border:0;background:none;padding:6px}#chat header button[id^=h] img{width:24px;height:24px;display:block}
@@ -105,4 +79,4 @@ nav img,#go img,#shut img{width:28px;height:28px;pointer-events:none}
 #callbar img{width:28px;height:28px}#mute.off{background:var(--text)}#mute.off img{filter:brightness(0)}
 #hang{background:#f04452!important}
 body:not(.video) #flip,body:not(.video) #look{display:none}
-.calling #nav,.calling #status{display:none}.calling #dock{bottom:116px}
+.calling #status{display:none}.calling #dock{bottom:116px}

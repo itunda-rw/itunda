@@ -1,29 +1,27 @@
-// Draws what the app says into the three places: talking, chat and screen.
+// Draws what the app says: the chat, which is home, and calls.
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
-let drawn='',boarded='',portraitUrl='cat/face.webp',place='',idleTimer=0,focusSeq=-1;
-
-function look(){const now=!$('chat').hidden?'chat':!$('room').hidden?'screen':'talk';if(now!==place){place=now;Android.view(now)}}
+let drawn='',portraitUrl='cat/face.webp';
 
 function render(s){
   mode=s.mode;expr=s.expr;talk=s.talk;window.thinking=s.busy;window.busyNow=s.busy;
   $('bub').textContent=s.bubble;$('heard').textContent=s.heard;$('status').textContent=s.status;
   $('bar').hidden=s.progress<0;$('bar').firstChild.style.width=s.progress+'%';
-  $('mic').hidden=!s.mic;$('mic').classList.toggle('on',s.listening);
+  $('cbar').hidden=s.progress<0;$('cbar').firstChild.style.width=s.progress+'%';
   const picks=s.choices;
   for(const box of[$('choices'),$('picks')])box.replaceChildren(...picks.map(c=>{const b=el('button','',c.label);b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
   document.body.classList.toggle('talkonly',!s.words);
-  drawCall(s);drawChat(s);drawRoom(s);
+  drawCall(s);drawChat(s);
   const t=s.story;$('story').style.display=t?'flex':'none';
   if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text;const p=$('story').querySelector('img');p.hidden=!t.photo;if(t.photo)p.src=t.photo;$('story').querySelector('.ic').hidden=!!t.photo}
-  look();
 }
 
 // ---------- calls ----------
 let callSince=0,calling=false;
 function drawCall(s){
-  if(s.call&&!calling&&!$('chat').hidden)openChat(false);
   calling=!!s.call;callSince=s.since;
+  // The chat is home: it steps aside for a call and comes back after it.
+  if($('chat').hidden!==calling)openChat(!calling);
   $('call').hidden=!calling;document.body.classList.toggle('calling',calling);document.body.classList.toggle('video',s.call==='video');
   $('mute').classList.toggle('off',!!s.muted);tickCall();
 }
@@ -40,7 +38,7 @@ const day=at=>new Date(at).toLocaleDateString('ko-KR',{year:'numeric',month:'lon
 function portrait(){const e=el('div','face');if(portraitUrl)e.style.backgroundImage='url('+portraitUrl+')';return e}
 function drawChat(s){
   const list=s.chat,typing=(s.busy&&s.typing)||s.composing;
-  $('presence').textContent=typing?'입력 중…':'online';
+  $('presence').textContent=typing?'입력 중…':s.status||'online';
   const key=JSON.stringify([list,typing]);if(key===drawn)return;drawn=key;
   const rows=[];let lastDay='',lastMe=null;
   list.forEach((m,i)=>{
@@ -86,68 +84,14 @@ function send(){
 }
 
 /** Jason's own face, cut out of the drawing, for the chat. */
-function openChat(on=true){$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on){drawn='';$('log').scrollTop=$('log').scrollHeight}else $('q').blur();look()}
-
-// ---------- screen: panels all round ----------
-const PANELS=['지금 · NOW','오늘 · TODAY','내일 · TOMORROW','할 일 · TO DO','당신에 대해 · YOU','JASON'],STEP=360/PANELS.length;
-let angle=0,drag=0,yaw=null,yawBase=0,says=[];
-function layout(){const w=Math.min(innerWidth*.82,360),r=w/2/Math.tan(Math.PI/PANELS.length)+4;
-  $('room').style.setProperty('--w',w+'px');$('room').style.setProperty('--r',r+'px');
-  [...$('ring').children].forEach((p,i)=>p.style.transform='rotateY('+(-i*STEP)+'deg) translateZ('+(-r)+'px)');turnRing()}
-function turnRing(){const r=parseFloat($('room').style.getPropertyValue('--r'))||260,a=angle+drag+(yaw===null?0:yaw-yawBase);
-  $('ring').style.transform='translateZ('+r+'px) rotateY('+a+'deg)';
-  const front=((Math.round(a/STEP)%PANELS.length)+PANELS.length)%PANELS.length;
-  // What is behind you is not drawn.
-  [...$('ring').children].forEach((p,i)=>{const d=Math.abs(((i*STEP-a)%360+540)%360-180);p.style.visibility=d<=STEP+1||d<100?'visible':'hidden'});
-  [...$('where').children].forEach((d,i)=>d.classList.toggle('on',i===front))}
-/** Turns the room so that panel [i] is in front, going the short way round. */
-function faceTo(i){const now=angle+drag+(yaw===null?0:yaw-yawBase),diff=(((i*STEP-now)%360)+540)%360-180;angle+=diff;turnRing()}
-window.turn=deg=>{if(yaw===null)yawBase=deg;
-  // Carry on smoothly when the compass wraps from 180 to -180.
-  else while(deg-yaw>180)deg-=360;if(yaw!==null)while(yaw-deg>180)deg+=360;yaw=deg;turnRing()};
-function events(list,empty){return list.length?list.map((v,i)=>{const row=el('div','ev'+(v.past?' past':'')),card=el('div','',v.title);row.style.animationDelay=i*.1+'s';if(v.place)card.append(el('small','','📍 '+v.place));row.append(el('i','',v.time),card);return row}):[el('p','dim',empty)]}
-const PANEL_ICONS=['clock','calendar','calendar','todo','heart','chat'];
-function panel(i,nodes){const p=$('ring').children[i],head=el('h2'),icon=el('img');icon.src='icons/'+PANEL_ICONS[i]+'.svg';icon.alt='';head.append(icon,PANELS[i]);p.replaceChildren(head,...nodes)}
-function drawRoom(s){
-  const d=s.board,open=!!d&&$('chat').hidden;
-  if(!d){$('room').hidden=true;document.body.classList.remove('boarding');boarded='';focusSeq=-1;yaw=null;return}
-  const was=$('room').hidden;$('room').hidden=!open;document.body.classList.toggle('boarding',open);
-  const key=JSON.stringify(d);
-  if(key!==boarded){boarded=key;
-    const next=d.today.find(v=>!v.past&&v.time!=='All day');
-    panel(0,[el('p','big',d.time),el('p','dim',d.date),el('h2','','NEXT'),...events(next?[next]:[],'Nothing else today. 🌙')]);
-    panel(1,events(d.today,'Nothing on the calendar. ☀️'));
-    panel(2,events(d.tomorrow,'Tomorrow is free. 🌿'));
-    panel(3,d.tasks.length?d.tasks.map(t=>el('p','','☐ '+t)):[el('p','dim','No to-dos. "Add to-do …"')]);
-    panel(4,d.facts.length?d.facts.map(t=>el('span','chip',t)):[el('p','dim','Tell me what you like, and I will remember.')])}
-  if(was&&open)layout();
-  if(d.seq!==focusSeq){focusSeq=d.seq;angle=0;drag=0;if(yaw!==null)yawBase=yaw;faceTo(d.focus)}
-}
-function said(text){if(text&&says[says.length-1]!==text){says=[...says,text].slice(-5);panel(5,says.map(t=>el('p','',t)))}}
-for(let i=0;i<PANELS.length;i++){$('ring').append(el('section','panel'));$('where').append(el('i'))}
-panel(5,[el('p','dim','What I say appears here.')]);
-addEventListener('resize',layout);
-let from=null;
-$('room').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;from=e.clientX;$('room').classList.add('turning')});
-addEventListener('pointermove',e=>{if(from===null)return;drag+=(e.clientX-from)*.35;from=e.clientX;turnRing()});
-addEventListener('pointerup',()=>{if(from===null)return;from=null;$('room').classList.remove('turning');const a=angle+drag+(yaw===null?0:yaw-yawBase);faceTo(Math.round(a/STEP))});
+function openChat(on=true){$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on){drawn='';$('log').scrollTop=$('log').scrollHeight}else $('q').blur()}
+document.body.classList.add('chatting');
 
 // ---------- touches ----------
-function wake(){document.body.classList.remove('idle');clearTimeout(idleTimer);idleTimer=setTimeout(()=>document.body.classList.add('idle'),4000)}
-addEventListener('pointerdown',wake);wake();
-/** The back button: out of chat or screen mode, back to the two of you. */
-function goBack(){if(!$('chat').hidden)openChat(false);else if(!$('room').hidden)Android.screen(false)}
-document.addEventListener('click',e=>{
-  if(e.target.closest('button,input,#bub,.paper,#chat,#room,#call'))return;
-  Android.tap();
-});
-$('see').onclick=e=>{e.stopPropagation();Android.screen(true)};
-$('unsee').onclick=e=>{e.stopPropagation();Android.screen(false)};
-$('open').onclick=e=>{e.stopPropagation();openChat()};
-$('shut').onclick=()=>openChat(false);
+// A tap on him during a call makes him stop talking.
+document.addEventListener('click',e=>{if(!e.target.closest('button,input,#bub,.paper,#chat,#call'))Android.tap()});
 $('ask').onsubmit=e=>{e.preventDefault();send()};
 $('q').oninput=()=>Android.typing();
 $('unreply').onclick=()=>{answering=null;drawReply()};
 // Keeps the keyboard up between messages.
 $('go').onpointerdown=e=>e.preventDefault();
-$('mic').onclick=e=>{e.stopPropagation();Android.mic()};

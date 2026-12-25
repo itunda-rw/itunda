@@ -22,6 +22,5 @@ class SensesWordsTest {
         assertEquals(Quick.Look(reading = false, front = false), quick("What do you see?"))
         assertEquals(Quick.Look(reading = true, front = false), quick("이거 읽어줘"))
         assertEquals(Quick.Look(reading = false, front = true), quick("Look at me."))
-        assertEquals(Quick.Listen(false), quick("Stop listening."))
     }
 }

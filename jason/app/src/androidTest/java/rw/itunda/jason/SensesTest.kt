@@ -55,7 +55,7 @@ class SensesTest {
         voice.release()
     }
 
-    @Test fun keepsListeningNotificationUp() {
+    @Test fun keepsCallNotificationUp() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { ListenService.start(it) }
             for (i in 1..50) if (!ListenService.running) Thread.sleep(100)

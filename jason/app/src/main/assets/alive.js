@@ -22,16 +22,13 @@ function act(){
   window.thinking=state.busy&&!reacting;
   const pose=window.pose||(state.expr==='Thinking'?'think':state.mode==='Wave'?'curious':null);
   // Messages about downloads and the like matter more than a mood.
-  const quiet=!state.status||state.status==='👂 Listening',mood=quiet?(LABELS[pose]?pose:state.status?'listen':''):'';
+  const mood=!state.status&&LABELS[pose]?pose:'';
   if(mood)el('status').dataset.mood=mood;else delete el('status').dataset.mood;
   el('status').textContent=mood?LABELS[mood]:state.status;
   const text=line||state.bubble;
   if(text!==shown){shown=text;shownAt=t}
   const old=!line&&!state.busy&&!state.choices.length&&t-shownAt>Math.max(7000,shown.length*90);
   el('bub').textContent=old?'':shown;
-  // Screen mode has no speech bubble, so what he is saying runs under the pictures.
-  el('bsay').textContent=state.board?line:'';
-  if(line)said(line);
 }
 window.render=s=>{show(s);state=s;
   if(s.feel&&s.feel.id!==feltId){feltId=s.feel.id;felt=s.feel;feltUntil=now()+3200;if(!DRAWN.has(felt.pose))pop(felt.emoji);nodNow()}
