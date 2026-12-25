@@ -229,6 +229,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 prefs.edit().putBoolean("seeingNow", true).commit()
                 try {
                     withContext(Dispatchers.IO) { llm.openEyes(notes(light), path, gpu, threads) }
+                    lastChat = System.currentTimeMillis()
                 } catch (e: Exception) {
                     ensureActive()
                     prefs.edit().putInt("photoStrikes", prefs.getInt("photoStrikes", 0) + 1).apply()
@@ -375,7 +376,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
         callStarted = System.currentTimeMillis()
         route(true)
         hearing.call(true)
+        // A new chat, so that he knows he is on a call now.
+        lastChat = 0
         if (video) openEyesEarly()
+        warm()
     }
 
     /** Loudspeaker or earphones, through the path that cancels echo. */
@@ -419,6 +423,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
         ringing = null
         val kind = call.value
         call.value = null
+        // And again once it is over.
+        if (kind != null) lastChat = 0
         held = ""
         asking = null
         holding?.cancel()
@@ -1126,7 +1132,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val events = manager.upcoming().take(if (brief) 3 else 10)
         val tasks = memory.tasks.take(if (brief) 3 else 15)
         val facts = memory.facts.takeLast(if (brief) 3 else 15)
-        return (if (seen.isEmpty()) "" else "Your camera just showed: $seen\n") + "Upcoming events:\n" + events.joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }.ifEmpty { "none" } +
+        return scene(call.value) + (if (seen.isEmpty()) "" else "Your camera just showed: $seen\n") + "Upcoming events:\n" + events.joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }.ifEmpty { "none" } +
             "\nOpen to-dos:\n" + tasks.joinToString("\n").ifEmpty { "none" } +
             "\nAbout the user:\n" + facts.joinToString("\n").ifEmpty { "nothing yet" } +
             if (friendly) "\nEarlier talk:\n" + journal.recent(LocalDateTime.now()).ifEmpty { "none" } else ""
