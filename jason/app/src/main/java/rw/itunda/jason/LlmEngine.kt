@@ -98,9 +98,13 @@ class LlmEngine(private val context: Context, private val tools: ToolSet) : Auto
     }
 
     /** Streams the reply in pieces. */
-    fun send(text: String): Flow<String> = chat!!.sendMessageStream(text).map { it.toString() }
+    fun send(text: String): Flow<String> = chat!!.sendMessageStream(inTheirLanguage(text)).map { it.toString() }
         .onStart { writing = true }
         .onCompletion { writing = false }
+
+    /** A small model answers Korean in English unless each message says otherwise. */
+    private fun inTheirLanguage(text: String) =
+        if (small && !detailed && languageOf(text) == "ko") "$text\n(한국어로 짧게 대답해 주세요.)" else text
 
     /** Only stops a reply being written now, so that a late stop cannot cut off the next one. */
     fun stop() {

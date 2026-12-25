@@ -35,6 +35,7 @@ class SmokeTest {
                     val reply = runBlocking { llm.send(question).toList() }.joinToString("")
                     Log.i("JasonSmoke", "qwen35 $question -> $reply")
                     assertTrue("empty reply", visibleText(reply).isNotBlank())
+                    if (i == 1) assertTrue("not in Korean: $reply", languageOf(reply) == "ko")
                 }
             }
         } finally {
