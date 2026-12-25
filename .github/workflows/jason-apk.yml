@@ -69,8 +69,8 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          ram-size: 8192M
-          disk-size: 14G
+          ram-size: 4096M
+          disk-size: 10G
           working-directory: jason
           script: ./ci-test.sh
       - if: always()
