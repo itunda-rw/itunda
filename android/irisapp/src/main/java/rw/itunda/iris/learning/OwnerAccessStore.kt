@@ -34,35 +34,31 @@ class OwnerAccessStore(context: Context) {
     @Synchronized fun isConfigured(): Boolean = readStateOrNull() != null
 
     @Synchronized fun configure(pin: CharArray) {
-        require(validPin(pin)) { "Choose a PIN containing 6 to 12 digits." }
-        check(readStateOrNull() == null) { "Owner access is already configured." }
-        val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
-        val verifier = derive(pin, salt)
-        writeState(State(salt, verifier, failedAttempts = 0, lockUntilEpochMillis = 0L))
-        pin.fill('\u0000')
+        try {
+            require(validPin(pin)) { "Choose a PIN containing 6 to 12 digits." }
+            check(readStateOrNull() == null) { "Owner access is already configured." }
+            val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
+            val verifier = derive(pin, salt)
+            writeState(State(salt, verifier, failedAttempts = 0, lockUntilEpochMillis = 0L))
+        } finally {
+            pin.fill('\\u0000')
+        }
     }
 
     @Synchronized fun verify(pin: CharArray): OwnerPinResult {
-        val state = readStateOrNull() ?: run {
-            pin.fill('\u0000')
-            return OwnerPinResult.NOT_CONFIGURED
-        }
-        val now = System.currentTimeMillis()
-        if (now < state.lockUntilEpochMillis) {
-            pin.fill('\u0000')
-            return OwnerPinResult.LOCKED_OUT
-        }
-        if (!validPin(pin)) {
-            pin.fill('\u0000')
+        try {
+            val state = readStateOrNull() ?: return OwnerPinResult.NOT_CONFIGURED
+            if (System.currentTimeMillis() < state.lockUntilEpochMillis) return OwnerPinResult.LOCKED_OUT
+            if (!validPin(pin)) return recordFailure(state)
+            val matches = MessageDigest.isEqual(derive(pin, state.salt), state.verifier)
+            if (matches) {
+                writeState(state.copy(failedAttempts = 0, lockUntilEpochMillis = 0L))
+                return OwnerPinResult.SUCCESS
+            }
             return recordFailure(state)
+        } finally {
+            pin.fill('\\u0000')
         }
-        val matches = MessageDigest.isEqual(derive(pin, state.salt), state.verifier)
-        pin.fill('\u0000')
-        if (matches) {
-            writeState(state.copy(failedAttempts = 0, lockUntilEpochMillis = 0L))
-            return OwnerPinResult.SUCCESS
-        }
-        return recordFailure(state)
     }
 
     private fun recordFailure(state: State): OwnerPinResult {
