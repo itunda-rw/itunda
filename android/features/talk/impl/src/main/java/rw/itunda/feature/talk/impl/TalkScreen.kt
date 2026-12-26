@@ -1,5 +1,9 @@
 package rw.itunda.feature.talk.impl
 
+import rw.itunda.core.designsystem.components.ItundaArtSet
+import rw.itunda.core.designsystem.components.ItundaArt
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -28,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -67,8 +74,7 @@ fun TalkTab(
     // Real KakaoTalk 전체/안읽음/통화 filter (itunda Talk redesign, 2026-08-28) -- see
     // TalkFilterTabs.kt's own doc comment.
     var directFilter by remember { mutableStateOf(TalkDirectFilter.ALL) }
-    var showServiceChannel by remember { mutableStateOf(false) }
-    var showAiChat by remember { mutableStateOf(false) }
+    var chatQuery by remember { mutableStateOf("") }
     // Real per-room Links/Settings + input-lock (itunda Talk redesign, 2026-08-28) --
     // see TalkLinksTab.kt/TalkRoomSettings.kt's own doc comments.
     var showLinksTab by remember { mutableStateOf(false) }
@@ -83,6 +89,7 @@ fun TalkTab(
     // (N)" toggle has a real count without an extra round-trip when first tapped.
     var archivedConversations by remember { mutableStateOf<List<ConversationSummaryDto>?>(null) }
     var openConversationId by remember { mutableStateOf<String?>(null) }
+    var actionsFor by remember { mutableStateOf<ConversationSummaryDto?>(null) }
     var groups by remember { mutableStateOf<List<GroupSummaryDto>?>(null) }
     var groupsError by remember { mutableStateOf<String?>(null) }
     var openGroupId by remember { mutableStateOf<String?>(null) }
@@ -213,6 +220,9 @@ fun TalkTab(
     LaunchedEffect(Unit) { loadConversations(); loadArchivedConversations(); loadGroups() }
 
     LaunchedEffect(conversations?.map { it.otherUserId }) {
+        // Demo fixtures have static presence; skip the live polling loop so screenshot and preview
+        // compositions can settle deterministically. Real sessions keep the normal 10s refresh.
+        if (NetworkClient.demoMode) return@LaunchedEffect
         val otherIds = conversations?.map { it.otherUserId }?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
         while (true) {
             try {
@@ -246,18 +256,8 @@ fun TalkTab(
     // 2026-08-28) -- both are client-side-synthesized entries (no real backend
     // conversation row exists for either, see ServiceChannelService.kt's own doc
     // comment), so they're gated here rather than matched against `conversations`.
-    if (showServiceChannel) {
-        // onNavigate is a real, deliberate no-op for now -- this app has no generic
-        // route-string navigator anywhere yet (ItundaTab is a fixed 5-tab enum with
-        // no "Bank" tab at all; see project_itunda_tabs_as_access_points memory), and
-        // a real ctaRoute like "/bank/transactions" doesn't map onto it. Building a
-        // real app-wide deep-link router is a separate, larger piece of work, not
-        // something to fake here as a side effect of the service channel.
-        ServiceChannelThreadView(onBack = { showServiceChannel = false }, onNavigate = {})
-        return
-    }
-    if (showAiChat) {
-        AiChatThreadView(onBack = { showAiChat = false })
+    actionsFor?.let { c ->
+        ConversationActionsPage(c, c.pinnedToTop, c.quiet, onBack = { actionsFor = null }, onChanged = { actionsFor = null; loadConversations(); loadArchivedConversations() })
         return
     }
 
@@ -283,23 +283,7 @@ fun TalkTab(
             )
             return
         }
-        Box(modifier = Modifier.fillMaxSize()) {
-            ChatThreadView(conversation = openConversation, onBack = { openConversationId = null; loadConversations() }, deviceStepUpHost = deviceStepUpHost)
-            // Real Links/Settings entry point -- an overlay rather than an edit to
-            // ChatThreadView itself, which is frozen at its file-size-lint baseline
-            // (TalkChatThread.kt, 751/751 lines) with zero real headroom. BackTopBar's
-            // own title Text has no weight(1f) -- it sits left-aligned right after the
-            // back icon, so this overlay lands in real empty space for any
-            // reasonably-sized conversation name rather than colliding with it.
-            Row(modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)) {
-                IconButton(onClick = { showLinksTab = true }) {
-                    Icon(Icons.Outlined.Link, contentDescription = "Links", tint = Ids.colors.textPrimary)
-                }
-                IconButton(onClick = { showRoomSettings = true }) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Room settings", tint = Ids.colors.textPrimary)
-                }
-            }
-        }
+        ProtoChatThreadView(conversation = openConversation, onBack = { openConversationId = null; loadConversations() }, deviceStepUpHost = deviceStepUpHost)
         return
     }
     val openGroup = groups?.find { it.groupId == openGroupId }
@@ -312,14 +296,23 @@ fun TalkTab(
     // ItundaAppScreen.kt's PayTab/MenuScreen/MyTab (that file's own doc comment has
     // the full account): this bottom padding was stacking with the Scaffold's already
     // -correct bottomBar inset. Top kept, bottom now comes from Scaffold alone.
-    Column(modifier = Modifier.fillMaxSize().padding(start = Ids.layout.screenHorizontal, end = Ids.layout.screenHorizontal, top = Ids.layout.screenVertical)) {
-        TabHeader("Talk")
-        IdsSegmentedControl(
-            options = listOf(TalkView.DIRECT to "Direct", TalkView.GROUPS to "Groups", TalkView.FRIENDS to "Friends"),
-            selected = view,
-            onSelect = { view = it },
-            modifier = Modifier.padding(bottom = Ids.layout.cardGap),
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(74.dp).background(if (Ids.colors.background.luminance() < 0.5f) Color(0xFF101013) else Ids.colors.surfaceSoft).padding(start = 24.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Messages", color = Ids.colors.textPrimary, fontSize = 24.sp, lineHeight = 33.6.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, modifier = Modifier.weight(1f))
+            Box(Modifier.size(48.dp).pressScaleClickable { view = TalkView.FRIENDS }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Edit, "New message", Modifier.size(24.dp), tint = Ids.colors.textPrimary)
+            }
+        }
+        Column(Modifier.padding(horizontal = Ids.layout.screenHorizontal)) {
+        if (view == TalkView.DIRECT) { Spacer(Modifier.height(4.dp)); ProtoSearchField(chatQuery, { chatQuery = it }); Spacer(Modifier.height(20.dp)) }
+        // One chip row (prototype): All / Market / Jobs / Homes / Neighbours / Unread filter the direct list.
+        ProtoChips(
+            TalkDirectFilter.entries.filter { it != TalkDirectFilter.CALLS }.map { (TalkView.DIRECT to it) to (if (it == TalkDirectFilter.UNREAD) "Unread · ${conversations.orEmpty().count { c -> c.unreadCount > 0 }}" else it.label) },
+            view to (if (view == TalkView.DIRECT) directFilter else TalkDirectFilter.ALL),
+            { (v, f) -> view = v; directFilter = f },
+            hasDot = { (_, f) -> f.source != null && conversations.orEmpty().any { c -> c.source == f.source && c.unreadCount > 0 } },
         )
+        if (view == TalkView.DIRECT) Spacer(Modifier.height(5.dp))
         if (view == TalkView.FRIENDS) {
             FriendsView(
                 onStarted = { conversationId ->
@@ -334,14 +327,12 @@ fun TalkTab(
             // they're always reachable regardless of the current filter. Neither is a
             // real conversation row (see ServiceChannelService.kt's own doc comment),
             // so they're rendered here rather than injected into `conversations`.
-            SyntheticTalkChannelRow("itunda", "Payments, security, and account updates", onClick = { showServiceChannel = true })
-            SyntheticTalkChannelRow("itunda AI", "Ask anything -- powered by a self-hosted model", onClick = { showAiChat = true })
-            TalkFilterTabsRow(selected = directFilter, onSelect = { directFilter = it })
             if (directFilter == TalkDirectFilter.CALLS) {
                 CallHistoryList(conversations = conversations)
             } else {
                 DirectMessagesList(
-                    conversations = if (directFilter == TalkDirectFilter.UNREAD) conversations?.filter { it.unreadCount > 0 } else conversations,
+                    emptyText = directFilter.source?.let { "No ${directFilter.label} chats yet. Message a neighbour from a listing to start one." },
+                    conversations = conversations?.filter { (directFilter != TalkDirectFilter.UNREAD || it.unreadCount > 0) && (directFilter.source == null || it.source == directFilter.source) && it.otherUserName.contains(chatQuery.trim(), ignoreCase = true) },
                     archivedConversations = archivedConversations,
                     error = conversationsError,
                     presence = presence,
@@ -349,6 +340,7 @@ fun TalkTab(
                     onStarted = { conversationId -> loadConversations(); openConversationId = conversationId },
                     onOpen = { openConversationId = it },
                     onArchiveChanged = { loadConversations(); loadArchivedConversations() },
+                    onLongPress = { actionsFor = it },
                     hasMore = conversationsHasMore,
                     archivedHasMore = archivedHasMore,
                     loadingMore = conversationsLoadingMore,
@@ -369,6 +361,7 @@ fun TalkTab(
                 onLoadMore = ::loadMoreGroups,
             )
         }
+        }
     }
 }
 
@@ -378,18 +371,18 @@ fun TalkTab(
 // that real state to show.
 @Composable
 private fun SyntheticTalkChannelRow(name: String, subtitle: String, onClick: () -> Unit) {
+    // Same row anatomy as ProtoChatRow: 52dp soft circle avatar, bold name, tertiary preview.
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .pressScaleClickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().height(72.dp).pressScaleClickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IdsAvatar(name = name)
-        Spacer(modifier = Modifier.width(12.dp))
+        Box(Modifier.size(52.dp).clip(CircleShape).background(Ids.colors.brand.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            ItundaArt(if (name == "itunda AI") "chat" else "bell", ItundaArtSet.Proto, 30.dp)
+        }
+        Spacer(modifier = Modifier.width(14.dp))
         Column {
-            Text(name, color = Ids.colors.textPrimary, fontWeight = FontWeight.Medium, fontSize = 16.sp)
-            Text(subtitle, color = Ids.colors.textSecondary, fontSize = 13.sp, maxLines = 1)
+            Text(name, color = Ids.colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(subtitle, color = Ids.colors.textTertiary, fontSize = 14.sp, maxLines = 1)
         }
     }
 }

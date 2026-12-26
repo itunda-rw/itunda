@@ -46,6 +46,10 @@ class RecentlyViewedRestaurantsStore(context: Context) {
         return next
     }
 
+    fun clear() {
+        prefs.edit().remove(KEY_RECENT).apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "itunda_eats_recently_viewed"
         const val KEY_RECENT = "recent"

@@ -44,7 +44,9 @@ import java.io.IOException
 // history from the new calling backend; this pass is call-log-display only, no
 // dial/answer/end UI (that's a separate, later pass -- see CallService.kt's own
 // doc comment on why calling is scoped to 1:1 this pass).
-internal enum class TalkDirectFilter(val label: String) { ALL("전체"), UNREAD("안읽음"), CALLS("통화") }
+internal enum class TalkDirectFilter(val label: String, val source: String? = null) {
+    ALL("All"), MARKET("Market", "market"), JOBS("Jobs", "jobs"), HOMES("Homes", "homes"), NEIGHBOURS("Neighbours", "neighbours"), UNREAD("Unread"), CALLS("Calls"),
+}
 
 @Composable
 internal fun TalkFilterTabsRow(selected: TalkDirectFilter, onSelect: (TalkDirectFilter) -> Unit) {
@@ -152,4 +154,10 @@ private fun CallHistoryRow(call: CallSessionDto, name: String) {
         )
         Text(call.startedAt.take(10), color = Ids.colors.textTertiary, fontSize = 12.sp)
     }
+}
+
+/** Prototype empty state for a filtered chat list: centred secondary text, no icon. */
+@Composable
+internal fun FilterEmptyText(text: String) {
+    androidx.compose.material3.Text(text, color = Ids.colors.textSecondary, fontSize = 15.sp, lineHeight = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 48.dp))
 }
