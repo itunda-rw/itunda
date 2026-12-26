@@ -604,7 +604,10 @@ private fun IrisChatScreen() {
                                         scope.launch {
                                             initializeInstalledModel(installedModel!!)
                                         }
-                                    } else if (primaryModel != null) beginModelInstall(primaryModel)
+                                    } else if (primaryModel != null) {
+                                        modelAwaitingLicense = primaryModel
+                                        showModelLicenseDialog = true
+                                    }
                                 }) { Text(if (installedModel != null) "Retry AI startup" else "Retry download") }
                             }
                             TextButton(onClick = { showModels = true }) { Text("Open setup details", color = Color(0xFFE2DFFF)) }
