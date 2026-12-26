@@ -31,3 +31,10 @@ fun honest(text: String): String = text.replace(EMPTY_PROMISE, "").trim()
 fun cannotDoThat(korean: Boolean): String =
     if (korean) "그건 내가 찾아 주거나 보내 줄 수가 없어. 아는 선에서는 얘기해 줄 수 있어."
     else "I can't look that up or send it to you. I can only tell you what I already know."
+
+/** Korean if a good part of the sentence is Hangul, otherwise English. */
+fun languageOf(sentence: String): String {
+    val hangul = sentence.count { it in '가'..'힣' }
+    val latin = sentence.count { it in 'a'..'z' || it in 'A'..'Z' }
+    return if (hangul > 0 && hangul * 2 >= latin) "ko" else "en"
+}

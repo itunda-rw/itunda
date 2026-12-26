@@ -1,43 +1,35 @@
-// Draws what the app says: the chat, which is home, and calls.
+// Draws what the app says: the chat, which is home, and the Today page.
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
-let drawn='',portraitUrl='cat/face.webp';
+let drawn='';
+const portraitUrl='cat/face.webp';
 
 function render(s){
-  mode=s.mode;expr=s.expr;talk=s.talk;window.thinking=s.busy;window.busyNow=s.busy;
-  $('bub').textContent=s.bubble;$('heard').textContent=s.heard;$('status').textContent=s.status;
-  $('bar').hidden=s.progress<0;$('bar').firstChild.style.width=s.progress+'%';
   $('cbar').hidden=s.progress<0;$('cbar').firstChild.style.width=s.progress+'%';
-  const picks=s.choices;
-  for(const box of[$('choices'),$('picks')])box.replaceChildren(...picks.map(c=>{const b=el('button','',c.label);b.onclick=e=>{e.stopPropagation();Android.choose(c.id)};return b}));
-  document.body.classList.toggle('talkonly',!s.words);
-  drawCall(s);drawChat(s);
-  const t=s.story;$('story').style.display=t?'flex':'none';
-  if(t){$('story').querySelector('.ic').textContent=t.icon;$('story').querySelector('h1').textContent=t.title;$('story').querySelector('.paper').textContent=t.text;const p=$('story').querySelector('img');p.hidden=!t.photo;if(t.photo)p.src=t.photo;$('story').querySelector('.ic').hidden=!!t.photo}
+  $('picks').replaceChildren(...s.choices.map(c=>{const b=el('button','',c.label);b.onclick=()=>Android.choose(c.id);return b}));
+  drawChat(s);drawToday(s.today);
 }
 
-// ---------- calls ----------
-let callSince=0,calling=false;
-function drawCall(s){
-  calling=!!s.call;callSince=s.since;
-  // The chat is home: it steps aside for a call and comes back after it.
-  if($('chat').hidden!==calling)openChat(!calling);
-  $('call').hidden=!calling;document.body.classList.toggle('calling',calling);document.body.classList.toggle('video',s.call==='video');
-  $('mute').classList.toggle('off',!!s.muted);tickCall();
+// ---------- today ----------
+function list(id,items,empty,row){$(id).replaceChildren(...(items.length?items.map(row):[el('li','none',empty)]))}
+function item(text,label,press){const li=el('li'),span=el('span','',text);li.append(span);
+  if(press){const b=el('button','',label);b.type='button';b.setAttribute('aria-label',label+' '+text);b.onclick=()=>press(text);li.append(b)}return li}
+function drawToday(t){
+  list('events',t.events,'일정 없음 · Nothing planned',e=>item(e.day+' '+e.line));
+  list('tasks',t.tasks,'할 일 없음 · All done',x=>item(x,'✓',v=>Android.finishTask(v)));
+  list('facts',t.facts,'아직 없음 · Nothing yet',x=>item(x,'✕',v=>Android.forget(v)));
 }
-function tickCall(){if(!calling)return;const t=Math.max(0,Math.floor((Date.now()-callSince)/1000));
-  $('calltime').textContent=(document.body.classList.contains('video')?'영상통화 ':'음성통화 ')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
-setInterval(tickCall,1000);
-for(const[id,video]of[['hcall',false],['hvideo',true]])$(id).onclick=e=>{e.stopPropagation();Android.call(video)};
-$('mute').onclick=e=>{e.stopPropagation();Android.mute()};$('flip').onclick=e=>{e.stopPropagation();Android.flip()};
-$('look').onclick=e=>{e.stopPropagation();Android.look()};$('hang').onclick=e=>{e.stopPropagation();Android.choose('hangup')};
+$('opentoday').onclick=()=>{$('today').hidden=false};
+$('closetoday').onclick=()=>{$('today').hidden=true};
+$('newevent').onsubmit=e=>{e.preventDefault();Android.addEvent($('etitle').value,$('estart').value);$('etitle').value=$('estart').value='';$('today').hidden=true};
+$('newtask').onsubmit=e=>{e.preventDefault();Android.addTask($('ttext').value);$('ttext').value=''};
 
 // ---------- chat ----------
 const clock=at=>new Date(at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
 const day=at=>new Date(at).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
 function portrait(){const e=el('div','face');if(portraitUrl)e.style.backgroundImage='url('+portraitUrl+')';return e}
 function drawChat(s){
-  const list=s.chat,typing=(s.busy&&s.typing)||s.composing;
+  const list=s.chat,typing=s.typing;
   $('presence').textContent=typing?'입력 중…':s.status||'online';
   const key=JSON.stringify([list,typing]);if(key===drawn)return;drawn=key;
   const rows=[];let lastDay='',lastMe=null;
@@ -47,8 +39,7 @@ function drawChat(s){
     if(m.quote){const q=el('span','quote');
       // Who is being answered, seen from the phone's owner.
       q.append(el('b','',m.quoteMine?(m.me?'나에게 답장':'회원님에게 답장'):(m.me?'Jason에게 답장':'나에게 답장')),el('span','',m.quote));bubble.append(q)}
-    if(m.photo){const pic=el('img','pic');pic.src='file://'+m.photo;pic.alt='Photo';pic.onload=()=>{$('log').scrollTop=$('log').scrollHeight};bubble.append(pic)}
-    bubble.append(m.text);if(!m.photo)swipeable(row,bubble,m);lineEl.append(bubble);
+    bubble.append(m.text||'📷 사진');swipeable(row,bubble,m);lineEl.append(bubble);
     // Only the last of several messages sent in the same minute carries the time.
     if(!next||next.me!==m.me||clock(next.at)!==clock(m.at))lineEl.append(el('time','',clock(m.at)));
     if(!m.me){const who=portrait();if(lastMe===false)who.classList.add('none');else col.append(el('span','who','Jason'));row.append(who)}
@@ -84,16 +75,8 @@ function send(){
   if(answering){Android.reply(t,picked(),answering.mine);answering=null;drawReply()}else Android.say(t);
 }
 
-/** Jason's own face, cut out of the drawing, for the chat. */
-function openChat(on=true){$('chat').hidden=!on;document.body.classList.toggle('chatting',on);Android.chat(on);if(on){drawn='';$('log').scrollTop=$('log').scrollHeight}else $('q').blur()}
-document.body.classList.add('chatting');
-
-// ---------- touches ----------
-// A tap on him during a call makes him stop talking.
-document.addEventListener('click',e=>{if(!e.target.closest('button,input,#bub,.paper,#chat,#call'))Android.tap()});
 $('ask').onsubmit=e=>{e.preventDefault();send()};
 $('q').oninput=()=>Android.typing();
-$('plus').onclick=()=>Android.attach();
 $('unreply').onclick=()=>{answering=null;drawReply()};
 // Keeps the keyboard up between messages.
 $('go').onpointerdown=e=>e.preventDefault();

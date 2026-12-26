@@ -23,7 +23,7 @@ class ModelStore(private val context: Context) {
 
     /** Removes the models that earlier versions downloaded and this one no longer uses. */
     fun deleteRetired() {
-        dir.listFiles()?.filter { it.name.startsWith("Qwen") }?.forEach { it.delete() }
+        dir.listFiles()?.filter { it.name.startsWith("Qwen") || it.name.startsWith("sense-voice") }?.forEach { it.delete() }
     }
     private fun part(m: Model) = File(dir, m.file + ".part")
 

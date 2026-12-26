@@ -54,7 +54,7 @@ class ManagerTest {
     @Test fun eventAddedByJasonGetsAReminder() {
         createCalendar()
         val start = LocalDateTime.now().plusMinutes(30).withSecond(0).withNano(0)
-        val result = DeviceTools(context) {}.perform(Action.Event("Fitting", start, 30))
+        val result = DeviceTools(context).perform(Action.Event("Fitting", start, 30))
         assertTrue(result, result.startsWith("Done"))
 
         val manager = Manager(context)
@@ -72,7 +72,7 @@ class ManagerTest {
             val latch = CountDownLatch(1)
             var bubble = ""
             scenario.onActivity { activity ->
-                activity.web.evaluateJavascript("document.getElementById('bub').textContent") {
+                activity.web.evaluateJavascript("document.getElementById('log').textContent") {
                     bubble = it
                     latch.countDown()
                 }

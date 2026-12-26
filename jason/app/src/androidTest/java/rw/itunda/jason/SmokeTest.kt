@@ -1,9 +1,5 @@
 package rw.itunda.jason
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,9 +26,8 @@ class SmokeTest {
         val file = File(context.cacheDir, model.file)
         URL(model.url).openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
         try {
-            LlmEngine(context, DeviceTools(context) {}).use { llm ->
-                llm.load(file.path, gpu = false, small = true, threads = 4)
-                Log.i("JasonSmoke", "test speed: ${runBlocking { llm.measure() }} letters a second")
+            LlmEngine(context).use { llm ->
+                llm.load(file.path)
                 val hello = runBlocking { llm.send("Say hello in five words.").toList() }.joinToString("")
                 Log.i("JasonSmoke", "hello: $hello")
                 assertTrue("empty reply", visibleText(hello).isNotBlank())
@@ -45,23 +40,6 @@ class SmokeTest {
                 val next = runBlocking { llm.send("Say goodbye in five words.").toList() }.joinToString("")
                 Log.i("JasonSmoke", "after stopping: $next")
                 assertTrue("cut off after a stop", visibleText(next).isNotBlank())
-
-                // A picture: a big red circle on white.
-                val picture = File(context.cacheDir, "circle.jpg")
-                val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
-                Canvas(bitmap).apply {
-                    drawColor(Color.WHITE)
-                    drawCircle(256f, 256f, 180f, Paint().apply { color = Color.RED })
-                }
-                picture.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                llm.openEyes("", file.path, false, 4)
-                for (question in listOf("What shape and colour is in this picture?", "이 사진에 뭐가 보여?")) {
-                    llm.newChat()
-                    val started = System.currentTimeMillis()
-                    val seen = runBlocking { llm.send(question, picture.path).toList() }.joinToString("")
-                    Log.i("JasonSmoke", "saw in ${System.currentTimeMillis() - started} ms: $question => $seen")
-                    assertTrue("nothing said about the picture", visibleText(seen).isNotBlank())
-                }
             }
         } finally {
             file.delete()

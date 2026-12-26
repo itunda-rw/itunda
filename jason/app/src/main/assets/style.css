@@ -1,4 +1,4 @@
-/* Everything is dark. Two places: the chat (.chatting), which is home, and a call (.calling). */
+/* Everything is dark. Two places: the chat, which is home, and the Today page. */
 /* The main colour is the purple of Jason's fur, with dark ink on it like his outline. Type is Pretendard. */
 @font-face{font-family:Pretendard;font-weight:400 500;src:url(fonts/Pretendard-Regular.woff2) format('woff2')}
 @font-face{font-family:Pretendard;font-weight:600;src:url(fonts/Pretendard-SemiBold.woff2) format('woff2')}
@@ -6,37 +6,9 @@
 :root{--bg:#100f17;--panel:#201e2e;--chip:#2c2942;--line:#312e48;--text:#f9f8ff;--dim:#a5a1bd;--accent:#9690ef;--ink:#1e1a3a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg)}
-body{color:var(--text);font:500 16px/1.45 Pretendard,system-ui,sans-serif;background:#000}
-body.chatting{background:var(--bg)}
+body{color:var(--text);font:500 16px/1.45 Pretendard,system-ui,sans-serif}
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
-canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
-.row,#app{display:none}
-
-/* on a call */
-#dock{position:fixed;z-index:3;left:16px;right:16px;bottom:96px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
-#dock>*{pointer-events:auto}
-#bub,#heard{max-width:100%;background:#201e2eee;border:1px solid var(--line);border-radius:20px;padding:11px 16px}
-#bub{max-height:28vh;overflow:auto;font-size:18px;white-space:pre-wrap;text-align:center}
-#heard{color:var(--dim);font-size:14px}
-#bub:empty,#heard:empty,#status:empty{display:none}
-.talkonly #bub,.talkonly #heard{display:none}
-#status{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--text);background:var(--panel);border-radius:18px;padding:6px 14px;text-align:center}
-#status[data-mood]::before{content:'';width:18px;height:18px;background:center/contain no-repeat}
-#status[data-mood=listen]::before{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:blink 1.6s infinite}
-#status[data-mood=wave]::before{background-image:url(icons/happy.svg)}#status[data-mood=joke]::before{background-image:url(icons/joking.svg)}
-#status[data-mood=cry]::before,#status[data-mood=wipe]::before{background-image:url(icons/sad.svg)}
-#status[data-mood=curious]::before,#status[data-mood=think]::before{background-image:url(icons/curious.svg)}
-#bar{width:180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}#bar i{display:block;height:100%;background:var(--accent)}
-#choices,#picks{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-#choices button,#picks button{font-size:18px;background:var(--accent);color:var(--ink);font-weight:700;border:0;border-radius:16px;padding:11px 26px}
-.pop img{width:1.3em;height:1.3em}
-.pop{position:fixed;z-index:4;pointer-events:none;opacity:0;animation:pop 2.4s ease-out forwards}
-@keyframes pop{0%{opacity:0;transform:scale(.2) translateY(30px)}18%{opacity:1;transform:scale(1.25)}35%{transform:scale(1) translateY(-8px)}100%{opacity:0;transform:translateY(-90px) rotate(12deg)}}
-#story{position:fixed;z-index:6;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#100f17f2}
-#story .ic{font-size:84px;line-height:1.1}#story h1{margin:0;font-size:30px}
-#story .paper{max-height:48%;overflow:auto;white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
-#story small{color:var(--dim)}#story img{max-width:86%;max-height:36%;border-radius:16px}
 
 /* chat */
 #chat{position:fixed;z-index:5;inset:0;display:flex;flex-direction:column;background:var(--bg)}
@@ -65,20 +37,21 @@ canvas#c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 #ask{display:flex;gap:8px;padding:8px 10px;background:var(--bg);border-top:1px solid var(--line)}
 #q{flex:1;min-width:0;background:var(--panel);border:0;border-radius:22px;padding:11px 16px;outline:0}
 #go img{pointer-events:none}
-#plus{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:var(--panel);align-self:center;font-size:26px;line-height:1;padding:0}
-.pic{display:block;width:200px;max-width:100%;max-height:260px;object-fit:cover;border-radius:12px}
 #go{width:44px;height:44px;border:0;border-radius:50%;background:var(--accent);align-self:center;display:grid;place-items:center;padding:0}
 #go img{width:22px;height:22px}
-.chatting canvas#c,.chatting #dock,.chatting .pop{display:none}
 
-/* a call with Jason */
-#chat header .grow{flex:1}#chat header button[id^=h]{border:0;background:none;padding:6px}#chat header button[id^=h] img{width:24px;height:24px;display:block}
-#callhead{position:fixed;z-index:3;top:28px;left:20px;right:20px;text-align:center;pointer-events:none}
-#callhead b{display:block;font-size:24px}#callhead small{font-size:15px;color:var(--dim)}
-.video #callhead{text-align:left;right:140px}
-#callbar{position:fixed;z-index:3;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:18px}
-#callbar button{width:64px;height:64px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center;padding:0}
-#callbar img{width:28px;height:28px}#mute.off{background:var(--text)}#mute.off img{filter:brightness(0)}
-#hang{background:#f04452!important}
-body:not(.video) #flip,body:not(.video) #look{display:none}
-.calling #status{display:none}.calling #dock{bottom:116px}
+#picks button{font-size:18px;background:var(--accent);color:var(--ink);font-weight:700;border:0;border-radius:16px;padding:11px 26px}
+#picks{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}#picks:empty{display:none}
+.grow{flex:1}#opentoday{border:0;background:var(--chip);border-radius:16px;padding:8px 14px}
+#today{position:fixed;z-index:6;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+#today header{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+#cat{width:56px;height:56px;object-fit:contain}
+#closetoday{border:0;background:none;font-size:22px;padding:8px}
+.page{flex:1;overflow:auto;padding:12px 16px 32px}
+h2{font-size:14px;color:var(--dim);margin:18px 0 8px}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+li{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px 14px}li span{flex:1;min-width:0;overflow-wrap:anywhere}
+li.none{color:var(--dim)}li button{border:0;background:var(--chip);border-radius:10px;width:36px;height:36px;flex:none}
+.page form{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.page input{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 14px;min-width:0;width:100%;color-scheme:dark}
+.page form button{background:var(--accent);color:var(--ink);font-weight:700;border:0;border-radius:14px;padding:11px}

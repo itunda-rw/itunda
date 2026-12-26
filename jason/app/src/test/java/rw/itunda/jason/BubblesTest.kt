@@ -25,11 +25,4 @@ class BubblesTest {
         assertNull(pointOf(listOf("저녁 뭐 먹을까?")))
         assertNull(pointOf(listOf("오늘 바빴어", "피곤해")))
     }
-
-    @Test fun startsTalkingAtTheFirstPause() {
-        assertEquals(4, speakableEnd("아이고, 속상", 0))
-        assertEquals(0, speakableEnd("아이고 속상", 0))
-        assertEquals(4, speakableEnd("Yes. And, then", 0))
-        assertEquals(4, speakableEnd("Yes. And, then", 4))
-    }
 }

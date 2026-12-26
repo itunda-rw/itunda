@@ -35,14 +35,3 @@ fun pointOf(sent: List<String>): String? {
     if (parts.size < 2) return null
     return parts.lastOrNull { ASKS.containsMatchIn(it) }
 }
-
-/**
- * How far into a reply that is still being written can be said aloud. The first piece may end at a
- * comma, so that he starts talking without waiting for a whole sentence.
- */
-fun speakableEnd(text: String, spoken: Int): Int {
-    val sentence = text.indexOfLast { it in ".!?。！？\n" } + 1
-    if (spoken > 0 || sentence > 0) return sentence
-    val pause = text.indexOfLast { it in ",，~…" } + 1
-    return if (pause >= 3) pause else 0
-}

@@ -26,12 +26,9 @@ class ReachTest {
         return manager.activeNotifications.any { it.id == id }
     }
 
-    @Test fun messagesAndCalls() {
+    @Test fun messages() {
         Reach.message(context, "저번에 말한 면접, 어땠어요?")
         assertTrue("no message", shown(Reach.MESSAGE_ID))
-        Reach.call(context, "Time to get ready.")
-        assertTrue("no call", shown(Reach.CALL_ID))
-        Reach.hush(context)
         assertTrue(ChatLog(context).all().toString().contains("면접"))
         context.getSystemService(NotificationManager::class.java).cancelAll()
         ChatLog(context).clear()

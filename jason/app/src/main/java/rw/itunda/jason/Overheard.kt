@@ -8,14 +8,6 @@ import java.time.LocalTime
 /** A plan somebody made out loud, such as "let's meet tomorrow at 3". */
 data class SpokenPlan(val title: String, val start: LocalDateTime)
 
-private val NAME = Regex("^\\s*(?:(?:hey|hi|okay|ok)[, ]+)?(?:jason|제이슨아|제이슨|재이슨)(?![a-z])[,.!? ]*", RegexOption.IGNORE_CASE)
-private val NAMED = Regex("\\bjason\\b|제이슨|재이슨", RegexOption.IGNORE_CASE)
-
-/** "Jason, what's on today?" becomes "what's on today?". */
-fun withoutName(text: String): String = text.replace(NAME, "").ifBlank { text }
-
-fun saysName(text: String): Boolean = NAMED.containsMatchIn(text)
-
 private val NOT_A_PLAN = Regex(
     "\\b(can't|cannot|not|don't|won't|cancel|cancelled|canceled|yesterday|was|were)\\b|취소|어제|못 |안 돼|안돼|말자|였|했",
 )
