@@ -128,6 +128,8 @@ private fun IrisChatScreen() {
     var startupElapsedSeconds by remember { mutableIntStateOf(0) }
     var setupError by remember { mutableStateOf<String?>(null) }
     var installedModel by remember { mutableStateOf<InstalledModel?>(null) }
+    var modelAwaitingLicense by remember { mutableStateOf<ModelDescriptor?>(null) }
+    var showModelLicenseDialog by remember { mutableStateOf(false) }
     var showModels by remember { mutableStateOf(false) }
     var showMemoryManager by remember { mutableStateOf(false) }
     var showReminderEditor by remember { mutableStateOf(false) }
@@ -256,8 +258,15 @@ private fun IrisChatScreen() {
         val model = primaryModel ?: return@LaunchedEffect
         setupStage = "Checking whether the AI model is already installed…"
         installedModel = withContext(Dispatchers.IO) { storage.findInstalled(model) }
-        if (installedModel != null) { modelInstallStatus = "AI model verified on this device."; setupStage = "Starting the on-device AI…" }
-        else beginModelInstall(model)
+        if (installedModel != null) {
+            modelInstallStatus = "AI model verified on this device."
+            setupStage = "Starting the on-device AI…"
+        } else {
+            modelAwaitingLicense = model
+            showModelLicenseDialog = true
+            setupStage = "Model license review required"
+            modelInstallStatus = "Review the model license before downloading it."
+        }
     }
 
 
@@ -345,6 +354,39 @@ private fun IrisChatScreen() {
     }
 
     if (showMemoryManager) SemanticMemoryManager(onDismiss = { showMemoryManager = false })
+
+    if (showModelLicenseDialog && modelAwaitingLicense != null) {
+        val modelForConsent = modelAwaitingLicense!!
+        AlertDialog(
+            onDismissRequest = {
+                showModelLicenseDialog = false
+                modelInstallStatus = "Download not started. Model license approval is required."
+            },
+            title = { Text("Review Luna's AI model license") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Luna needs to download ${modelForConsent.displayName} (${modelForConsent.sizeBytes / (1024L * 1024L)} MB) to this phone.")
+                    Text("License: ${modelForConsent.licenseName}")
+                    Text(modelForConsent.licenseUrl, style = MaterialTheme.typography.bodySmall)
+                    Text("The model runs on this device after installation. Downloading it requires an internet connection.")
+                    Text("Please review the license before continuing. Nothing will download unless you choose Continue.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showModelLicenseDialog = false
+                    modelAwaitingLicense = null
+                    beginModelInstall(modelForConsent)
+                }) { Text("Continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showModelLicenseDialog = false
+                    modelInstallStatus = "Download not started. Model license approval is required."
+                }) { Text("Not now") }
+            },
+        )
+    }
 
     if (showReminderManager) {
         AlertDialog(
@@ -514,7 +556,8 @@ private fun IrisChatScreen() {
                                 scope.launch { initializeInstalledModel(installedModel!!) }
                             } else {
                                 modelDownloadStarted = false
-                                beginModelInstall(primaryModel!!)
+                                modelAwaitingLicense = primaryModel
+                                showModelLicenseDialog = true
                             }
                         }) { Text(if (installedModel != null) "Retry AI startup" else "Retry setup") }
                     }
