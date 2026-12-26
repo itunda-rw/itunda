@@ -12,6 +12,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +47,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import rw.itunda.core.designsystem.theme.IdsTheme
 import rw.itunda.iris.ai.LiteRtLocalInferenceEngine
 import rw.itunda.iris.ai.ConversationMessage
@@ -52,13 +61,17 @@ import rw.itunda.iris.models.ModelDescriptor
 import rw.itunda.iris.models.InstalledModel
 import rw.itunda.iris.memory.LocalConversationStore
 import rw.itunda.iris.memory.StoredConversationMessage
+import rw.itunda.iris.learning.LearningCandidateManager
 import rw.itunda.iris.models.ModelStorage
 import rw.itunda.iris.tools.LocalReminderScheduler
 import rw.itunda.iris.tools.ReminderRecord
 import rw.itunda.iris.tools.PreparedReminder
+import rw.itunda.iris.tools.CalendarAgendaReader
 import java.util.UUID
 import java.time.Instant
 import java.util.Calendar
+
+private val LUNA_SYSTEM_PROMPT = LunaCorePrompt.SYSTEM
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,18 +99,29 @@ private fun IrisChatScreen() {
     var persistenceJob by remember { mutableStateOf<Job?>(null) }
     var generationJob by remember { mutableStateOf<Job?>(null) }
     var isGenerating by remember { mutableStateOf(false) }
+    var isThinking by remember { mutableStateOf(false) }
+    var isResponding by remember { mutableStateOf(false) }
     var streamingText by remember { mutableStateOf("") }
     var generationError by remember { mutableStateOf<String?>(null) }
     var runtimeReady by remember { mutableStateOf(false) }
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
-    var modelInstallStatus by remember { mutableStateOf("Preparing Iris…") }
+    var modelInstallStatus by remember { mutableStateOf("Preparing Luna…") }
     var modelDownloadProgress by remember { mutableFloatStateOf(0f) }
     var modelDownloadRunning by remember { mutableStateOf(false) }
     var modelDownloadStarted by remember { mutableStateOf(false) }
+    var modelDownloadJob by remember { mutableStateOf<Job?>(null) }
+    var modelDownloadReceivedBytes by remember { mutableLongStateOf(0L) }
+    var modelDownloadTotalBytes by remember { mutableLongStateOf(0L) }
+    var setupStage by remember { mutableStateOf("Checking this device…") }
+    var startupElapsedSeconds by remember { mutableIntStateOf(0) }
+    var setupError by remember { mutableStateOf<String?>(null) }
     var installedModel by remember { mutableStateOf<InstalledModel?>(null) }
+    var modelAwaitingLicense by remember { mutableStateOf<ModelDescriptor?>(null) }
+    var showModelLicenseDialog by remember { mutableStateOf(false) }
     var showModels by remember { mutableStateOf(false) }
     var showMemoryManager by remember { mutableStateOf(false) }
+    var showLearningManager by remember { mutableStateOf(false) }
     var showReminderEditor by remember { mutableStateOf(false) }
     var showReminderManager by remember { mutableStateOf(false) }
     var reminderRecords by remember { mutableStateOf(emptyList<ReminderRecord>()) }
@@ -127,7 +151,53 @@ private fun IrisChatScreen() {
     }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var historyReady by remember { mutableStateOf(false) }
+    var pendingCalendarPrompt by remember { mutableStateOf<String?>(null) }
+    val calendarReader = remember { CalendarAgendaReader(context) }
     val messages = remember { mutableStateListOf<StoredConversationMessage>() }
+    fun isCalendarRequest(text: String): Boolean {
+        val normalized = text.lowercase()
+        val asksForSchedule = listOf("schedule", "calendar", "appointments", "events", "일정", "약속", "캘린더").any { normalized.contains(it) }
+        val asksForToday = listOf("today", "this day", "오늘", "금일").any { normalized.contains(it) }
+        return asksForSchedule && asksForToday
+    }
+
+    suspend fun appendCalendarResult(message: String) {
+        val assistant = StoredConversationMessage(
+            id = UUID.randomUUID().toString(),
+            role = "assistant",
+            content = message,
+            createdAtEpochMillis = System.currentTimeMillis(),
+        )
+        val updated = withContext(Dispatchers.IO) { conversationStore.append(assistant) }
+        messages.clear()
+        messages.addAll(updated)
+        isGenerating = false
+        isThinking = false
+        isResponding = true
+        delay(1600)
+        isResponding = false
+    }
+
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val originalPrompt = pendingCalendarPrompt
+        pendingCalendarPrompt = null
+        if (originalPrompt != null) {
+            scope.launch {
+                isGenerating = true
+                isThinking = true
+                val answer = if (!granted) {
+                    "I can't see your calendar yet because calendar access wasn't allowed. You can still ask me other questions."
+                } else {
+                    runCatching { withContext(Dispatchers.IO) { calendarReader.today().asPlainLanguage() } }
+                        .getOrElse { "I couldn't read your calendar. Please check that a calendar is available on this phone and try again." }
+                }
+                appendCalendarResult(answer)
+            }
+        }
+    }
+
     val availableModels = remember { catalog.availableModels() }
 
     val primaryModel = availableModels.firstOrNull()
@@ -136,38 +206,62 @@ private fun IrisChatScreen() {
         if (modelDownloadRunning || modelDownloadStarted) return
         modelDownloadStarted = true
         modelDownloadRunning = true
-        modelInstallStatus = "Preparing Iris…"
-        scope.launch {
+        modelDownloadProgress = 0f
+        modelDownloadReceivedBytes = 0L
+        modelDownloadTotalBytes = model.sizeBytes
+        setupStage = "Connecting to the model server…"
+        setupError = null
+        modelInstallStatus = "Starting the on-device AI download…"
+        modelDownloadJob = scope.launch {
             try {
                 val installed = modelDownloader.downloadAndInstall(model, licenseAccepted = true) { progress ->
                     scope.launch {
                         modelDownloadProgress = progress.fraction
-                        modelInstallStatus = "Preparing Iris: ${(progress.fraction * 100).toInt()}%"
+                        modelDownloadReceivedBytes = progress.receivedBytes
+                        modelDownloadTotalBytes = progress.totalBytes
+                        setupStage = "Downloading Luna's AI model"
+                        modelInstallStatus = "Downloaded ${(progress.fraction * 100).toInt()}%"
                     }
                 }
                 installedModel = installed
                 modelDownloadProgress = 1f
-                modelInstallStatus = "Iris setup complete."
+                modelInstallStatus = "Download verified. Starting Luna's AI…"
+                setupStage = "Starting the on-device AI…"
             } catch (cancelled: CancellationException) {
+                modelInstallStatus = "Download paused. Its partial file is kept for resuming."
+                setupStage = "Download paused"
+                modelDownloadStarted = false
                 throw cancelled
             } catch (error: Exception) {
-                modelInstallStatus = error.message ?: "Iris setup could not finish. Reopen the app to resume."
+                setupError = error.message ?: error.javaClass.simpleName
+                modelInstallStatus = "Luna couldn't download the AI model."
+                setupStage = "Setup needs attention"
                 modelDownloadStarted = false
             } finally {
                 modelDownloadRunning = false
+                modelDownloadJob = null
             }
         }
     }
 
     LaunchedEffect(primaryModel?.id) {
         val model = primaryModel ?: return@LaunchedEffect
+        setupStage = "Checking whether the AI model is already installed…"
         installedModel = withContext(Dispatchers.IO) { storage.findInstalled(model) }
-        if (installedModel != null) modelInstallStatus = "Iris setup files verified."
-        else beginModelInstall(model)
+        if (installedModel != null) {
+            modelInstallStatus = "AI model verified on this device."
+            setupStage = "Starting the on-device AI…"
+        } else {
+            modelAwaitingLicense = model
+            showModelLicenseDialog = true
+            setupStage = "Model license review required"
+            modelInstallStatus = "Review the model license before downloading it."
+        }
     }
 
 
     LaunchedEffect(inference, storage, conversationStore) {
+        setupStage = "Checking the local AI runtime…"
         runtimeStatus = runCatching {
             val status = inference.getStatus()
             status.detail ?: status.state.name
@@ -184,28 +278,106 @@ private fun IrisChatScreen() {
             historyReady = true
         }.onFailure {
             persistenceStatus = "Could not open encrypted history. Sending is disabled to protect existing data."
+            setupStage = "Conversation history unavailable"
+            setupError = it.message ?: "Luna couldn't open the saved conversation history."
+        }
+    }
+
+    suspend fun initializeInstalledModel(model: InstalledModel) {
+        runtimeReady = false
+        startupElapsedSeconds = 0
+        setupStage = "Loading the AI model into memory…"
+        runtimeStatus = "Luna is starting the local AI engine. This step can take several minutes on some phones."
+        modelInstallStatus = "Model downloaded and verified. Initializing the AI engine…"
+        setupError = null
+        // LiteRT initializes through a blocking native call. A coroutine timeout cannot
+        // safely stop that native call, so report elapsed time and real runtime status.
+        val monitor = scope.launch {
+            while (isActive) {
+                delay(1_000)
+                startupElapsedSeconds += 1
+                val status = withContext(Dispatchers.IO) { runCatching { inference.getStatus() }.getOrNull() }
+                runtimeStatus = status?.detail ?: when (status?.state?.name) {
+                    "LOADING" -> "The model is being loaded into phone memory."
+                    "READY" -> "The local AI engine reports ready."
+                    else -> "Waiting for the local AI engine to finish initializing."
+                }
+                if (startupElapsedSeconds >= 180 && !runtimeReady) {
+                    setupStage = "AI startup is taking longer than expected"
+                    modelInstallStatus = "Still initializing after ${startupElapsedSeconds / 60} min ${startupElapsedSeconds % 60} sec. Luna has not marked itself ready."
+                }
+            }
+        }
+        try {
+            withContext(Dispatchers.IO) { inference.load(model.file.absolutePath) }
+            runtimeReady = true
+            runtimeStatus = "Ready on this device"
+            modelInstallStatus = "Luna is ready."
+            setupStage = "Ready"
+            setupError = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            runtimeReady = false
+            setupStage = "AI startup failed"
+            setupError = error.message ?: error.javaClass.simpleName
+            runtimeStatus = "Luna couldn't start the on-device AI."
+            modelInstallStatus = "The model is installed, but the AI engine did not start."
+        } finally {
+            monitor.cancel()
         }
     }
 
     LaunchedEffect(installedModel?.id) {
         val model = installedModel ?: return@LaunchedEffect
-        runtimeReady = false
-        runtimeStatus = "Loading local assistant…"
-        runCatching { inference.load(model.file.absolutePath) }
-            .onSuccess {
-                runtimeReady = true
-                runtimeStatus = "Ready on this device"
-                modelInstallStatus = "Iris is ready."
-            }
-            .onFailure {
-                runtimeReady = false
-                runtimeStatus = it.message ?: "Local assistant could not start."
-            }
+        initializeInstalledModel(model)
     }
 
     LaunchedEffect(reminderScheduler) { refreshReminders() }
 
+    val characterState = when {
+        isThinking -> IrisCharacterState.THINKING
+        isGenerating -> IrisCharacterState.WORKING
+        isResponding -> IrisCharacterState.RESPONDING
+        !runtimeReady || !historyReady -> IrisCharacterState.PREPARING
+        else -> IrisCharacterState.IDLE
+    }
+
     if (showMemoryManager) SemanticMemoryManager(onDismiss = { showMemoryManager = false })
+    if (showLearningManager) LearningCandidateManager(onDismiss = { showLearningManager = false })
+
+    if (showModelLicenseDialog && modelAwaitingLicense != null) {
+        val modelForConsent = modelAwaitingLicense!!
+        AlertDialog(
+            onDismissRequest = {
+                showModelLicenseDialog = false
+                modelInstallStatus = "Download not started. Model license approval is required."
+            },
+            title = { Text("Review Luna's AI model license") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Luna needs to download ${modelForConsent.displayName} (${modelForConsent.sizeBytes / (1024L * 1024L)} MB) to this phone.")
+                    Text("License: ${modelForConsent.licenseName}")
+                    Text(modelForConsent.licenseUrl, style = MaterialTheme.typography.bodySmall)
+                    Text("The model runs on this device after installation. Downloading it requires an internet connection.")
+                    Text("Please review the license before continuing. Nothing will download unless you choose Continue.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showModelLicenseDialog = false
+                    modelAwaitingLicense = null
+                    beginModelInstall(modelForConsent)
+                }) { Text("Continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showModelLicenseDialog = false
+                    modelInstallStatus = "Download not started. Model license approval is required."
+                }) { Text("Not now") }
+            },
+        )
+    }
 
     if (showReminderManager) {
         AlertDialog(
@@ -251,14 +423,14 @@ private fun IrisChatScreen() {
                     OutlinedTextField(
                         value = reminderTitle,
                         onValueChange = { reminderTitle = it.take(120) },
-                        label = { Text("What should Iris remind you about?") },
+                        label = { Text("What should Luna remind you about?") },
                         singleLine = true,
                     )
                     val formatted = java.text.DateFormat.getDateTimeInstance(
                         java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
                     ).format(java.util.Date(reminderDateTime))
                     Text("Scheduled for: $formatted")
-                    Text("Iris uses a local notification on this device. Android may ask permission before scheduling; no reminder is created unless you confirm here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Luna uses a local notification on this device. Android may ask permission before scheduling; no reminder is created unless you confirm here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             val calendar = Calendar.getInstance().apply { timeInMillis = reminderDateTime }
@@ -341,192 +513,192 @@ private fun IrisChatScreen() {
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("Iris", style = MaterialTheme.typography.headlineLarge)
-                Text("Your personal assistant", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!showModels) {
-                    TextButton(onClick = { showMemoryManager = true }) { Text("Memories") }
-                    TextButton(onClick = { refreshReminders(); showReminderManager = true }) { Text("My reminders") }
-                    TextButton(onClick = {
-                        editingReminderId = null
-                        reminderTitle = ""
-                        reminderDateTime = System.currentTimeMillis() + 5 * 60 * 1000L
-                        showReminderEditor = true
-                    }) { Text("Reminder") }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080D20), Color(0xFF111B3A), Color(0xFF211A43))))) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("LUNA", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                    Text("YOUR AI COMPANION", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9C5F4))
                 }
-                if (!showModels && messages.isNotEmpty()) {
-                    TextButton(onClick = { showClearConfirmation = true }) { Text("Clear") }
+                Surface(color = Color(0xFF172746), shape = RoundedCornerShape(50)) {
+                    Text(if (runtimeReady && historyReady) "● READY" else if (setupError != null) "● NEEDS HELP" else if (modelDownloadRunning) "● DOWNLOADING" else "● STARTING", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = if (runtimeReady && historyReady) Color(0xFF7CE6C1) else if (setupError != null) Color(0xFFFFA69A) else Color(0xFFFFD18A), style = MaterialTheme.typography.labelMedium)
                 }
-                Button(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Setup") }
+                TextButton(onClick = { showModels = !showModels }) { Text(if (showModels) "Chat" else "Setup", color = Color.White) }
             }
-        }
-        Card(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(if (showModels) "Iris setup" else "Your personal assistant",
-                    style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (showModels) "${availableModels.size} approved models available. No unverified model can be installed."
-                    else runtimeStatus,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                if (!showModels) {
-                    Text(
-                        modelInstallStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (showModels) {
+                Column(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Luna setup", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text(storageStatus, color = Color(0xFFD5DDF8))
+                    Text(modelInstallStatus, color = Color(0xFFD5DDF8))
+                    Text("Current step: $setupStage", color = Color(0xFFD5DDF8))
+                    Text(runtimeStatus, color = Color(0xFFAEBCE6))
+                    if (installedModel != null && !runtimeReady) {
+                        Text("Time spent initializing: ${startupElapsedSeconds / 60} min ${startupElapsedSeconds % 60} sec", color = Color(0xFFB9C5F4))
+                    }
+                    if (setupError != null) Text("What went wrong: $setupError", color = Color(0xFFFFB4AB))
                     if (modelDownloadRunning) {
-                        LinearProgressIndicator(
-                            progress = modelDownloadProgress,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        )
+                        LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFF9B91FF))
+                        Text("${(modelDownloadProgress * 100).toInt()}% · ${modelDownloadReceivedBytes / (1024L * 1024L)} MB of ${modelDownloadTotalBytes / (1024L * 1024L)} MB", color = Color(0xFFD5DDF8))
+                        TextButton(onClick = { modelDownloadJob?.cancel() }) { Text("Pause download") }
+                    } else if (setupError != null || (installedModel == null && primaryModel != null)) {
+                        Button(onClick = {
+                            setupError = null
+                            if (installedModel != null) {
+                                scope.launch { initializeInstalledModel(installedModel!!) }
+                            } else {
+                                modelDownloadStarted = false
+                                modelAwaitingLicense = primaryModel
+                                showModelLicenseDialog = true
+                            }
+                        }) { Text(if (installedModel != null) "Retry AI startup" else "Retry setup") }
                     }
-                    if (installedModel == null) {
-                        TextButton(
-                            onClick = { showModels = true },
-                            modifier = Modifier.padding(top = 2.dp),
-                        ) { Text(if (modelDownloadRunning) "View setup progress" else "View setup status") }
-                    } else {
-                        Text(
-                            "Iris setup files are verified on this device. Local assistant replies will be enabled after runtime verification.",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 6.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    if (installedModel != null) Text("Setup files verified on this device.", color = Color(0xFF7CE6C1))
+                    Text("Your conversations stay on this device. The assistant responds when its local model is ready.", color = Color(0xFFAEBCE6))
                 }
-            }
-        }
-        if (!showModels) {
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(messages, key = { it.id }) { line ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (line.role == "user") MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                        ),
-                    ) { Text(line.content, Modifier.padding(14.dp)) }
+            } else {
+                IrisCharacter(state = characterState, modifier = Modifier.fillMaxWidth().height(224.dp).padding(top = 2.dp))
+                if (!runtimeReady || !historyReady) {
+                    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF172746)), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(setupStage, color = Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text(when {
+                                setupError != null -> "Luna isn't ready yet. Here's what stopped: $setupError"
+                                !historyReady -> "I'm opening your saved conversation history before enabling chat."
+                                modelDownloadRunning -> "I'm downloading the AI model to this phone. You can see the actual progress below."
+                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine has not finished after 3 minutes. Chat stays disabled until it is ready. To retry safely, close Luna completely from Recent Apps and reopen it; Luna will load the installed model again automatically."
+                                installedModel != null -> "The model is installed. Luna is starting the AI engine. I will keep showing elapsed time and runtime status instead of leaving you with a vague loading message."
+                                primaryModel == null -> "No AI model is configured in this app build, so I can't answer messages yet."
+                                !historyReady -> "I'm opening your saved conversation history before enabling chat."
+                                else -> "I'm checking the app and preparing the on-device AI. If a step fails, I'll explain it here."
+                            }, color = Color(0xFFD5DDF8), style = MaterialTheme.typography.bodySmall)
+                            if (modelDownloadRunning) {
+                                LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFF9B91FF))
+                                Text("${(modelDownloadProgress * 100).toInt()}% · ${modelDownloadReceivedBytes / (1024L * 1024L)} MB of ${modelDownloadTotalBytes / (1024L * 1024L)} MB", color = Color(0xFFB9C5F4), style = MaterialTheme.typography.labelSmall)
+                                TextButton(onClick = { modelDownloadJob?.cancel() }) { Text("Pause download", color = Color(0xFFE2DFFF)) }
+                            }
+                            if (!historyReady && !modelDownloadRunning) {
+                                Button(onClick = {
+                                    setupError = null
+                                    setupStage = "Opening saved conversation history…"
+                                    scope.launch {
+                                        runCatching { withContext(Dispatchers.IO) { conversationStore.load() } }
+                                            .onSuccess { restored -> messages.clear(); messages.addAll(restored); historyReady = true; setupError = null; setupStage = "Ready"; persistenceStatus = "Encrypted on-device history" }
+                                            .onFailure { setupStage = "Conversation history unavailable"; setupError = it.message ?: "Could not open saved history." }
+                                    }
+                                }) { Text("Retry opening history") }
+                            } else if (setupError != null || (!modelDownloadRunning && !runtimeReady && primaryModel != null && installedModel == null)) {
+                                Button(onClick = {
+                                    setupError = null
+                                    modelDownloadStarted = false
+                                    if (installedModel != null) {
+                                        setupStage = "Retrying AI startup…"
+                                        scope.launch {
+                                            initializeInstalledModel(installedModel!!)
+                                        }
+                                    } else if (primaryModel != null) {
+                                        modelAwaitingLicense = primaryModel
+                                        showModelLicenseDialog = true
+                                    }
+                                }) { Text(if (installedModel != null) "Retry AI startup" else "Retry download") }
+                            }
+                            TextButton(onClick = { showModels = true }) { Text("Open setup details", color = Color(0xFFE2DFFF)) }
+                        }
+                    }
                 }
                 if (messages.isEmpty()) {
-                    item {
-                        Text("Ask Iris to help plan your day, find information, or organize tasks. Your encrypted conversation history stays on this device.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("I'm here with you.", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                        Text("Tell me what you want to get done.", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFB9C5F4), modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { input = "Show my schedule today" }) { Text("🗓 My day", color = Color(0xFFE2DFFF)) }
+                            TextButton(onClick = { editingReminderId = null; reminderTitle = ""; reminderDateTime = System.currentTimeMillis() + 5 * 60 * 1000L; showReminderEditor = true }) { Text("⏰ Reminder", color = Color(0xFFE2DFFF)) }
+                        }
                     }
-                }
-            }
-            Text(persistenceStatus, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (generationError != null) {
-                Text(generationError!!, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp))
-            }
-            if (streamingText.isNotEmpty()) {
-                Card(Modifier.fillMaxWidth()) { Text(streamingText, Modifier.padding(14.dp)) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = input, onValueChange = { input = it },
-                    modifier = Modifier.weight(1f), placeholder = { Text("Message Iris…") }, maxLines = 4)
-                Button(
-                    onClick = {
-                        if (isGenerating) {
-                            inference.cancelActiveGeneration()
-                            generationJob?.cancel()
-                        } else {
-                            val prompt = input.trim()
-                            if (prompt.isNotEmpty() && runtimeReady && historyReady) {
-                                val pending = StoredConversationMessage(
-                                    id = UUID.randomUUID().toString(), role = "user", content = prompt,
-                                    createdAtEpochMillis = System.currentTimeMillis(),
-                                )
-                                messages.add(pending)
-                                input = ""
-                                generationError = null
-                                streamingText = ""
-                                isGenerating = true
-                                generationJob = scope.launch {
-                                    try {
-                                        persistenceJob?.join()
-                                        val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }
-                                        messages.clear()
-                                        messages.addAll(saved)
-                                        persistenceStatus = "Encrypted on-device history"
-                                        val requestMessages = messages.mapNotNull { line ->
-                                            val role = when (line.role) {
-                                                "user" -> MessageRole.USER
-                                                "assistant" -> MessageRole.ASSISTANT
-                                                "system" -> MessageRole.SYSTEM
-                                                "tool" -> MessageRole.TOOL
-                                                else -> null
-                                            }
-                                            role?.let { ConversationMessage(it, line.content) }
-                                        }
-                                        val response = StringBuilder()
-                                        inference.generate(GenerationRequest(requestMessages)) { event ->
-                                            if (event is GenerationEvent.TextDelta) {
-                                                response.append(event.text)
-                                                scope.launch { streamingText = response.toString() }
-                                            }
-                                        }
-                                        val answer = response.toString().trim()
-                                        if (answer.isNotEmpty()) {
-                                            val assistant = StoredConversationMessage(
-                                                id = UUID.randomUUID().toString(), role = "assistant", content = answer,
-                                                createdAtEpochMillis = System.currentTimeMillis(),
-                                            )
-                                            val updated = withContext(Dispatchers.IO) { conversationStore.append(assistant) }
-                                            messages.clear()
-                                            messages.addAll(updated)
-                                            streamingText = ""
-                                        } else {
-                                            generationError = "The local model returned an empty response. Please try again."
-                                        }
-                                    } catch (cancelled: CancellationException) {
-                                        generationError = "Response stopped."
-                                        throw cancelled
-                                    } catch (error: Exception) {
-                                        generationError = error.message ?: "Local response failed."
-                                    } finally {
-                                        isGenerating = false
-                                        streamingText = ""
-                                        runtimeStatus = runCatching { inference.getStatus().state.name }.getOrDefault("Runtime status unavailable")
+                } else {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        items(messages, key = { it.id }) { line ->
+                            val fromUser = line.role == "user"
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(0.88f),
+                                    color = if (fromUser) Color(0xFF514A91) else Color(0xFF172746),
+                                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (fromUser) 5.dp else 18.dp, bottomStart = if (fromUser) 18.dp else 5.dp),
+                                ) {
+                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                        Text(if (fromUser) "YOU" else "LUNA", style = MaterialTheme.typography.labelSmall, color = if (fromUser) Color(0xFFE1DDFF) else Color(0xFF8FE5D0))
+                                        Text(line.content, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                                     }
                                 }
                             }
                         }
-                    },
-                    enabled = isGenerating || (input.isNotBlank() && runtimeReady && historyReady),
-                ) { Text(if (isGenerating) "Stop" else "Send") }
-            }
-        } else {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Iris setup")
-                Text(storageStatus)
-                Text(modelInstallStatus)
-                if (modelDownloadRunning) {
-                    LinearProgressIndicator(progress = modelDownloadProgress, modifier = Modifier.fillMaxWidth())
-                    Text("Preparing the on-device assistant. Keep Iris open; setup will resume automatically if interrupted.")
-                } else if (installedModel == null && primaryModel != null) {
-                    Button(onClick = { beginModelInstall(primaryModel) }) { Text("Retry setup") }
+                    }
                 }
-                if (installedModel != null) Text("Setup files verified on this device.")
-                Text("Your messages are processed on this device. Responses are available when the local model is ready.")
+                if (generationError != null) Text(generationError!!, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
+                if (streamingText.isNotEmpty()) Surface(color = Color(0xFF172746), shape = RoundedCornerShape(16.dp)) { Text(streamingText, Modifier.fillMaxWidth().padding(14.dp), color = Color.White) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { showLearningManager = true }) { Text("Teach Luna", color = Color(0xFFE2DFFF)) }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f),
+                        placeholder = { Text("Give Luna a mission…", color = Color(0xFF9CAAD1)) }, maxLines = 3, shape = RoundedCornerShape(28.dp),
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFF9B91FF), unfocusedBorderColor = Color(0xFF53618B), cursorColor = Color(0xFFB9AEFF)),
+                    )
+                    Button(
+                        onClick = {
+                            if (isGenerating) { inference.cancelActiveGeneration(); generationJob?.cancel() }
+                            else {
+                                val prompt = input.trim()
+                                if (prompt.isNotEmpty() && historyReady && (runtimeReady || isCalendarRequest(prompt))) {
+                                    val pending = StoredConversationMessage(id = UUID.randomUUID().toString(), role = "user", content = prompt, createdAtEpochMillis = System.currentTimeMillis())
+                                    messages.add(pending); input = ""; generationError = null; streamingText = ""; isGenerating = true; isThinking = true
+                                    if (isCalendarRequest(prompt)) {
+                                        generationJob = scope.launch {
+                                            try {
+                                                persistenceJob?.join()
+                                                val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }; messages.clear(); messages.addAll(saved)
+                                                if (calendarReader.hasPermission()) appendCalendarResult(withContext(Dispatchers.IO) { calendarReader.today().asPlainLanguage() })
+                                                else { pendingCalendarPrompt = prompt; isGenerating = false; isThinking = false; calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR) }
+                                            } catch (error: Exception) { generationError = error.message ?: "I couldn't read your calendar."; isGenerating = false; isThinking = false }
+                                        }
+                                    } else {
+                                        generationJob = scope.launch {
+                                            try {
+                                                persistenceJob?.join()
+                                                val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }; messages.clear(); messages.addAll(saved); persistenceStatus = "Encrypted on-device history"
+                                                val requestMessages = buildList {
+                                                    add(ConversationMessage(MessageRole.SYSTEM, LUNA_SYSTEM_PROMPT))
+                                                    addAll(messages.mapNotNull { line ->
+                                                        val role = when (line.role) { "user" -> MessageRole.USER; "assistant" -> MessageRole.ASSISTANT; "system" -> MessageRole.SYSTEM; "tool" -> MessageRole.TOOL; else -> null }
+                                                        role?.let { ConversationMessage(it, line.content) }
+                                                    })
+                                                }
+                                                isThinking = false
+                                                val response = StringBuilder()
+                                                inference.generate(GenerationRequest(requestMessages)) { event -> if (event is GenerationEvent.TextDelta) { response.append(event.text); scope.launch { streamingText = response.toString() } } }
+                                                val answer = response.toString().trim()
+                                                if (answer.isNotEmpty()) {
+                                                    val assistant = StoredConversationMessage(id = UUID.randomUUID().toString(), role = "assistant", content = answer, createdAtEpochMillis = System.currentTimeMillis())
+                                                    val updated = withContext(Dispatchers.IO) { conversationStore.append(assistant) }; messages.clear(); messages.addAll(updated); streamingText = ""; isResponding = true; scope.launch { delay(1800); isResponding = false }
+                                                } else generationError = "The local model returned an empty response. Please try again."
+                                            } catch (cancelled: CancellationException) { generationError = "Response stopped."; throw cancelled }
+                                            catch (error: Exception) { generationError = error.message ?: "Local response failed." }
+                                            finally { isGenerating = false; isThinking = false; streamingText = ""; runtimeStatus = runCatching { inference.getStatus().state.name }.getOrDefault("Runtime status unavailable") }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        enabled = isGenerating || (input.isNotBlank() && historyReady && (runtimeReady || isCalendarRequest(input))),
+                        shape = RoundedCornerShape(28.dp),
+                    ) { Text(if (isGenerating) "Stop" else "➤") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showMemoryManager = true }) { Text("✧ Memory", color = Color(0xFFCDD5F4)) }
+                    TextButton(onClick = { refreshReminders(); showReminderManager = true }) { Text("◷ Reminders", color = Color(0xFFCDD5F4)) }
+                    TextButton(onClick = { if (messages.isNotEmpty()) showClearConfirmation = true }) { Text("⌫ Clear", color = Color(0xFFCDD5F4)) }
+                }
+                Text(persistenceStatus, Modifier.fillMaxWidth(), color = Color(0xFF8392BC), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
