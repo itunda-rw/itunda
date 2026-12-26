@@ -28,7 +28,7 @@ class IrisModelCatalog : ModelCatalog {
     override fun availableModels(): List<ModelDescriptor> = listOf(
         ModelDescriptor(
             id = "qwen3-0.6b-int4-nothink",
-            displayName = "Iris Local AI · Qwen3 0.6B",
+            displayName = "Luna Local AI · Qwen3 0.6B",
             description = "On-device English and Chinese chat model. Approximately 347 MB download; inference stays on this phone.",
             fileName = "qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm",
             sizeBytes = 347_251_840L,
