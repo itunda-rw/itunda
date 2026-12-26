@@ -233,7 +233,7 @@ private fun IrisChatScreen() {
                 }
                 installedModel = installed
                 modelDownloadProgress = 1f
-                modelInstallStatus = "Download verified. Starting Iris's AI…"
+                modelInstallStatus = "Download verified. Starting Luna's AI…"
                 setupStage = "Starting the on-device AI…"
             } catch (cancelled: CancellationException) {
                 modelInstallStatus = "Download paused. Its partial file is kept for resuming."
@@ -484,7 +484,7 @@ private fun IrisChatScreen() {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("IRIS", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                    Text("LUNA", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                     Text("YOUR AI COMPANION", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9C5F4))
                 }
                 Surface(color = Color(0xFF172746), shape = RoundedCornerShape(50)) {
@@ -531,8 +531,8 @@ private fun IrisChatScreen() {
                                 setupError != null -> "Luna isn't ready yet. Here's what stopped: $setupError"
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
                                 modelDownloadRunning -> "I'm downloading the AI model to this phone. You can see the actual progress below."
-                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine has not finished after 3 minutes. Chat stays disabled until it is ready. To retry safely, close Luna completely from Recent Apps and reopen it; Iris will load the installed model again automatically."
-                                installedModel != null -> "The model is installed. Iris is starting the AI engine. I will keep showing elapsed time and runtime status instead of leaving you with a vague loading message."
+                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine has not finished after 3 minutes. Chat stays disabled until it is ready. To retry safely, close Luna completely from Recent Apps and reopen it; Luna will load the installed model again automatically."
+                                installedModel != null -> "The model is installed. Luna is starting the AI engine. I will keep showing elapsed time and runtime status instead of leaving you with a vague loading message."
                                 primaryModel == null -> "No AI model is configured in this app build, so I can't answer messages yet."
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
                                 else -> "I'm checking the app and preparing the on-device AI. If a step fails, I'll explain it here."
@@ -588,7 +588,7 @@ private fun IrisChatScreen() {
                                     shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (fromUser) 5.dp else 18.dp, bottomStart = if (fromUser) 18.dp else 5.dp),
                                 ) {
                                     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                        Text(if (fromUser) "YOU" else "IRIS", style = MaterialTheme.typography.labelSmall, color = if (fromUser) Color(0xFFE1DDFF) else Color(0xFF8FE5D0))
+                                        Text(if (fromUser) "YOU" else "LUNA", style = MaterialTheme.typography.labelSmall, color = if (fromUser) Color(0xFFE1DDFF) else Color(0xFF8FE5D0))
                                         Text(line.content, color = Color.White, style = MaterialTheme.typography.bodyLarge)
                                     }
                                 }
