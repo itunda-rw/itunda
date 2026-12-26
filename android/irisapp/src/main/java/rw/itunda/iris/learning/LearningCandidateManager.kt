@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -187,7 +186,7 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
                     }
                     else -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Owner access verified for this session.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text("Owner access verified for this session.", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { ownerAuthenticated = false; candidates = emptyList(); ownerPin = "" }) { Text("Lock") }
                         }
                         if (candidates.isEmpty()) {
