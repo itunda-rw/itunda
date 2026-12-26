@@ -91,7 +91,7 @@ internal fun IrisCharacter(
                 webView.evaluateJavascript(stateScript(state), null)
             },
         )
-        Text("IRIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+        Text("LUNA", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
         Text(state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -134,7 +134,7 @@ private fun originalCharacterDocument(context: Context): String {
           </style>
         </head>
         <body>
-          <div id="app"><div id="stage"><canvas id="c" aria-label="Iris animated character"></canvas></div><div id="b"></div><div id="f"></div></div>
+          <div id="app"><div id="stage"><canvas id="c" aria-label="Luna animated character"></canvas></div><div id="b"></div><div id="f"></div></div>
           <script>$renderer</script>
           <script>
             window.irisSetState = function(pose, expression, speaking, busy) {
