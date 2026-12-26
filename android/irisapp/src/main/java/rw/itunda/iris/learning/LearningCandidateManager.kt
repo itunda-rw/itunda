@@ -34,6 +34,11 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { LocalLearningCandidateStore(context) }
+    val ownerAccess = remember { OwnerAccessStore(context) }
+    var ownerConfigured by remember { mutableStateOf<Boolean?>(null) }
+    var ownerAuthenticated by remember { mutableStateOf(false) }
+    var ownerPin by remember { mutableStateOf("") }
+    var confirmOwnerPin by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
     var firstSource by remember { mutableStateOf("") }
     var secondSource by remember { mutableStateOf("") }
@@ -42,6 +47,7 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
 
     fun refresh() {
+        if (!ownerAuthenticated) return
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { store.listGeneralCandidates() } }
                 .onSuccess { candidates = it }
@@ -49,7 +55,14 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
         }
     }
 
-    LaunchedEffect(store) { refresh() }
+    LaunchedEffect(ownerAccess) {
+        ownerConfigured = runCatching { withContext(Dispatchers.IO) { ownerAccess.isConfigured() } }
+            .getOrElse {
+                status = it.message ?: "Owner access could not be checked. Review remains locked."
+                true
+            }
+    }
+    LaunchedEffect(ownerAuthenticated) { if (ownerAuthenticated) refresh() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -120,22 +133,94 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (busy) "Saving…" else "Add to review queue") }
 
-                Text("Review queue", style = MaterialTheme.typography.titleSmall)
-                if (candidates.isEmpty()) {
-                    Text("No general-knowledge candidates yet.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(candidates, key = { it.id }) { candidate ->
-                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(candidate.content, style = MaterialTheme.typography.bodyMedium)
-                                Text(candidate.status.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(candidate.sourceReference, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (candidate.status == LearningCandidateStatus.PENDING_REVIEW) {
-                                    Text(
-                                        "Awaiting owner review. Approval controls will be enabled only after a verified owner-only access gate is connected.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                Text("Owner review", style = MaterialTheme.typography.titleSmall)
+                when {
+                    ownerConfigured == null -> Text("Checking owner access…", style = MaterialTheme.typography.bodySmall)
+                    !ownerAuthenticated && ownerConfigured == false -> {
+                        Text("Set an owner PIN on this phone. The first person to complete setup becomes the owner for this installation. Keep the PIN private; it cannot be recovered.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = ownerPin, onValueChange = { ownerPin = it.filter(Char::isDigit).take(12) }, label = { Text("Create owner PIN (6–12 digits)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(value = confirmOwnerPin, onValueChange = { confirmOwnerPin = it.filter(Char::isDigit).take(12) }, label = { Text("Confirm owner PIN") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Button(
+                            enabled = !busy && ownerPin.length in 6..12 && ownerPin == confirmOwnerPin,
+                            onClick = {
+                                busy = true
+                                val pin = ownerPin.toCharArray()
+                                scope.launch {
+                                    val result = runCatching { withContext(Dispatchers.IO) { ownerAccess.configure(pin) } }
+                                    result.onSuccess {
+                                        ownerConfigured = true
+                                        ownerAuthenticated = true
+                                        ownerPin = ""; confirmOwnerPin = ""
+                                        status = "Owner access is set up on this phone."
+                                    }.onFailure { status = it.message ?: "Could not set up owner access." }
+                                    busy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (busy) "Setting up…" else "Set owner PIN") }
+                    }
+                    !ownerAuthenticated -> {
+                        Text("Enter the owner PIN to view and review learning candidates. Five incorrect attempts trigger a five-minute lockout.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = ownerPin, onValueChange = { ownerPin = it.filter(Char::isDigit).take(12) }, label = { Text("Owner PIN") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Button(
+                            enabled = !busy && ownerPin.isNotEmpty(),
+                            onClick = {
+                                busy = true
+                                val pin = ownerPin.toCharArray()
+                                ownerPin = ""
+                                scope.launch {
+                                    val result = runCatching { withContext(Dispatchers.IO) { ownerAccess.verify(pin) } }
+                                    result.onSuccess { verification ->
+                                        when (verification) {
+                                            OwnerPinResult.SUCCESS -> { ownerAuthenticated = true; status = "Owner access verified." }
+                                            OwnerPinResult.LOCKED_OUT -> status = "Owner access is temporarily locked. Wait five minutes before trying again."
+                                            OwnerPinResult.INVALID_PIN -> status = "That PIN is incorrect."
+                                            OwnerPinResult.NOT_CONFIGURED -> { ownerConfigured = false; status = "Owner access needs to be set up." }
+                                        }
+                                    }.onFailure { status = it.message ?: "Owner access check failed. Review remains locked." }
+                                    busy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (busy) "Checking…" else "Unlock review") }
+                    }
+                    else -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Owner access verified for this session.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { ownerAuthenticated = false; candidates = emptyList(); ownerPin = "" }) { Text("Lock") }
+                        }
+                        if (candidates.isEmpty()) {
+                            Text("No general-knowledge candidates yet.", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(candidates, key = { it.id }) { candidate ->
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(candidate.content, style = MaterialTheme.typography.bodyMedium)
+                                        Text(candidate.status.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(candidate.sourceReference, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (candidate.status == LearningCandidateStatus.PENDING_REVIEW) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                TextButton(onClick = {
+                                                    busy = true
+                                                    scope.launch {
+                                                        runCatching { withContext(Dispatchers.IO) { store.review(candidate.id, approved = true) } }
+                                                            .onSuccess { candidates = it; status = "Approved for the next processing stage. Luna's model has not changed." }
+                                                            .onFailure { status = it.message ?: "Approval failed." }
+                                                        busy = false
+                                                    }
+                                                }, enabled = !busy) { Text("Approve") }
+                                                TextButton(onClick = {
+                                                    busy = true
+                                                    scope.launch {
+                                                        runCatching { withContext(Dispatchers.IO) { store.review(candidate.id, approved = false) } }
+                                                            .onSuccess { candidates = it; status = "Candidate rejected." }
+                                                            .onFailure { status = it.message ?: "Rejection failed." }
+                                                        busy = false
+                                                    }
+                                                }, enabled = !busy) { Text("Reject") }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -144,6 +229,6 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = { ownerAuthenticated = false; ownerPin = ""; confirmOwnerPin = ""; onDismiss() }) { Text("Done") } },
     )
 }
