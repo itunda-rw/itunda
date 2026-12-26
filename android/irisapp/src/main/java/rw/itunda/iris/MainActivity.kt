@@ -70,7 +70,7 @@ import java.util.UUID
 import java.time.Instant
 import java.util.Calendar
 
-private val IRIS_SYSTEM_PROMPT = LunaCorePrompt.SYSTEM
+private val LUNA_SYSTEM_PROMPT = LunaCorePrompt.SYSTEM
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -661,7 +661,7 @@ private fun IrisChatScreen() {
                                                 persistenceJob?.join()
                                                 val saved = withContext(Dispatchers.IO) { conversationStore.append(pending) }; messages.clear(); messages.addAll(saved); persistenceStatus = "Encrypted on-device history"
                                                 val requestMessages = buildList {
-                                                    add(ConversationMessage(MessageRole.SYSTEM, IRIS_SYSTEM_PROMPT))
+                                                    add(ConversationMessage(MessageRole.SYSTEM, LUNA_SYSTEM_PROMPT))
                                                     addAll(messages.mapNotNull { line ->
                                                         val role = when (line.role) { "user" -> MessageRole.USER; "assistant" -> MessageRole.ASSISTANT; "system" -> MessageRole.SYSTEM; "tool" -> MessageRole.TOOL; else -> null }
                                                         role?.let { ConversationMessage(it, line.content) }
