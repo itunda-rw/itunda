@@ -131,22 +131,11 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
                                 Text(candidate.status.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(candidate.sourceReference, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (candidate.status == LearningCandidateStatus.PENDING_REVIEW) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TextButton(onClick = {
-                                            scope.launch {
-                                                runCatching { withContext(Dispatchers.IO) { store.review(candidate.id, approved = true) } }
-                                                    .onSuccess { candidates = it; status = "Candidate approved for the next knowledge-processing stage. It has not changed Luna's model." }
-                                                    .onFailure { status = it.message ?: "Review failed." }
-                                            }
-                                        }) { Text("Approve candidate") }
-                                        TextButton(onClick = {
-                                            scope.launch {
-                                                runCatching { withContext(Dispatchers.IO) { store.review(candidate.id, approved = false) } }
-                                                    .onSuccess { candidates = it; status = "Candidate rejected." }
-                                                    .onFailure { status = it.message ?: "Review failed." }
-                                            }
-                                        }) { Text("Reject") }
-                                    }
+                                    Text(
+                                        "Awaiting owner review. Approval controls will be enabled only after a verified owner-only access gate is connected.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
