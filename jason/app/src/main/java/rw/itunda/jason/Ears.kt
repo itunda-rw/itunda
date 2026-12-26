@@ -53,6 +53,7 @@ class Ears(context: Context, private val model: File, private val tokens: File) 
     /** The tags as they came, for the tests and the speed check. */
     @Volatile var tags = ""
         private set
+    private val loudness = Loudness()
     private val vad = Vad(
         assetManager = context.assets,
         config = VadModelConfig(
@@ -110,7 +111,8 @@ class Ears(context: Context, private val model: File, private val tokens: File) 
             recognizer.decode(stream)
             val result = recognizer.getResult(stream)
             tags = "${result.emotion} ${result.event}".trim()
-            tone = toneOf(result.emotion, result.event)
+            val level = loudness.of(speech)
+            tone = toneOf(result.emotion, result.event) ?: level
             return result.text.trim() to result.lang
         } finally {
             stream.release()

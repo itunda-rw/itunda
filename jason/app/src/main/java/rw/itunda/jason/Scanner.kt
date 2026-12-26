@@ -10,10 +10,12 @@ class Sight(
     val eyesOpen: Float,
     /** A tiny grey version of the picture, to tell whether the scene changed. */
     val thumb: IntArray,
+    /** How many faces are in view. */
+    val people: Int = if (face == true) 1 else 0,
 )
 
 /** Something worth a remark. */
-enum class Notice { SMILE, SLEEPY, AWAY, SHOWING }
+enum class Notice { SMILE, SLEEPY, AWAY, SHOWING, COMPANY, NOD, SHAKE }
 
 private const val SETTLE = 5_000L
 private const val BETWEEN = 25_000L
@@ -41,6 +43,7 @@ class Scanner {
     private var closed = -1L
     private var gone = -1L
     private var wasThere = false
+    private var joined = -1L
 
     fun see(sight: Sight, now: Long): Notice? {
         if (started < 0) started = now
@@ -62,9 +65,11 @@ class Scanner {
         gone = since(gone, there == false && wasThere, now)
         if (there == true) wasThere = true
         if (there == null) wasThere = false
+        joined = since(joined, sight.people > 1, now)
 
         if (now - started < SETTLE) return null
         return when {
+            held(joined, now, 2_000) && may(Notice.COMPANY, now, 180_000) -> Notice.COMPANY
             showing && may(Notice.SHOWING, now, 30_000) -> Notice.SHOWING
             held(smiling, now, 1_000) && may(Notice.SMILE, now, 90_000) -> Notice.SMILE
             held(closed, now, 3_000) && may(Notice.SLEEPY, now, 120_000) -> Notice.SLEEPY
@@ -90,5 +95,6 @@ fun remark(notice: Notice, korean: Boolean): String? = when (notice) {
     Notice.SMILE -> if (korean) "어, 웃네? 좋은 일 있어?" else "Oh, you're smiling. Good news?"
     Notice.SLEEPY -> if (korean) "눈이 감기는데? 졸려?" else "Your eyes are closing. Sleepy?"
     Notice.AWAY -> if (korean) "어디 갔어?" else "Where did you go?"
-    Notice.SHOWING -> null
+    Notice.COMPANY -> if (korean) "어, 누구 같이 있어?" else "Oh, is someone with you?"
+    Notice.SHOWING, Notice.NOD, Notice.SHAKE -> null
 }

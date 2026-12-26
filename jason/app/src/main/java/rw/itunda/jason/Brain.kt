@@ -413,8 +413,16 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var tone: String? = null
     private var callKorean = true
 
+    /** Read from the camera's thread. */
+    val awaitingAnswer: Boolean get() = pending.isNotEmpty()
+
     /** The scanner saw something. He only remarks on it in a quiet moment. */
     fun noticed(notice: Notice) {
+        // A nod or a shake answers the question he has just asked.
+        if (notice == Notice.NOD || notice == Notice.SHAKE) {
+            if (call.value == "video" && pending.isNotEmpty()) answer(notice == Notice.NOD)
+            return
+        }
         if (call.value != "video" || busy || voice.speaking || callMuted) return
         if (held.isNotEmpty() || pending.isNotEmpty() || asking != null || looking.value != null) return
         if (SystemClock.elapsedRealtime() - spokeAt < 4_000) return
