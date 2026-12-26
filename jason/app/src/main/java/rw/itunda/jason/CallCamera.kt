@@ -36,6 +36,8 @@ class CallCamera(
     private val noticed: (Notice) -> Unit = {},
     /** True while he has asked a yes or no question. */
     private val asked: () -> Boolean = { false },
+    /** True while he is thinking or talking, when the processor is needed for that. */
+    private val occupied: () -> Boolean = { false },
 ) {
     private val watcher = Executors.newSingleThreadExecutor()
     private val faces by lazy {
@@ -100,8 +102,8 @@ class CallCamera(
             // A nod is quick, so he looks more often while waiting for one.
             val waiting = selfie && asked()
             if (!waiting) gestures.clear()
-            if (now >= next) {
-                next = now + if (waiting) 150 else 400
+            if (now >= next && (waiting || !occupied())) {
+                next = now + if (waiting) 150 else 1_000
                 runCatching {
                     val turn = Matrix().apply { postRotate(frame.imageInfo.rotationDegrees.toFloat()) }
                     val whole = frame.toBitmap()

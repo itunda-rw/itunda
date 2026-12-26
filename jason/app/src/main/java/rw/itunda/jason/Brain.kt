@@ -413,6 +413,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var tone: String? = null
     private var callKorean = true
 
+    /** Also read from the camera's thread. */
+    val occupied: Boolean get() = busy || voice.speaking
+
     /** Read from the camera's thread. */
     val awaitingAnswer: Boolean get() = pending.isNotEmpty()
 

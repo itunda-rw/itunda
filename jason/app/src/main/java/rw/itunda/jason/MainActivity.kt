@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(0xFF0D0B16.toInt())
         }
         setContentView(root)
-        camera = CallCamera(this, root, { brain.noticed(it) }, { brain.awaitingAnswer })
+        camera = CallCamera(this, root, { brain.noticed(it) }, { brain.awaitingAnswer }, { brain.occupied })
         lifecycleScope.launch {
             brain.call.collect { kind ->
                 web.keepScreenOn = kind != null
