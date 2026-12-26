@@ -41,7 +41,7 @@ class OwnerAccessStore(context: Context) {
             val verifier = derive(pin, salt)
             writeState(State(salt, verifier, failedAttempts = 0, lockUntilEpochMillis = 0L))
         } finally {
-            pin.fill('\\u0000')
+            pin.fill('\u0000')
         }
     }
 
@@ -57,7 +57,7 @@ class OwnerAccessStore(context: Context) {
             }
             return recordFailure(state)
         } finally {
-            pin.fill('\\u0000')
+            pin.fill('\u0000')
         }
     }
 
