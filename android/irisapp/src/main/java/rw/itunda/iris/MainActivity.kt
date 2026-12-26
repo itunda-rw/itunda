@@ -71,7 +71,7 @@ import java.time.Instant
 import java.util.Calendar
 
 private val IRIS_SYSTEM_PROMPT = """
-You are Iris, a capable and thoughtful personal assistant who feels present in the conversation.
+You are Luna, a capable and thoughtful personal assistant who feels present in the conversation.
 Be calm, confident, warm, observant, and proactive. Speak naturally, not like a help-desk script.
 Understand the user's intent rather than repeating their words. Give a direct answer first.
 Use short, plain language that a child or an older adult can easily understand. Avoid jargon.
@@ -117,7 +117,7 @@ private fun IrisChatScreen() {
     var runtimeReady by remember { mutableStateOf(false) }
     var runtimeStatus by remember { mutableStateOf("Checking local runtime…") }
     var storageStatus by remember { mutableStateOf("Checking app storage…") }
-    var modelInstallStatus by remember { mutableStateOf("Preparing Iris…") }
+    var modelInstallStatus by remember { mutableStateOf("Preparing Luna…") }
     var modelDownloadProgress by remember { mutableFloatStateOf(0f) }
     var modelDownloadRunning by remember { mutableStateOf(false) }
     var modelDownloadStarted by remember { mutableStateOf(false) }
@@ -227,7 +227,7 @@ private fun IrisChatScreen() {
                         modelDownloadProgress = progress.fraction
                         modelDownloadReceivedBytes = progress.receivedBytes
                         modelDownloadTotalBytes = progress.totalBytes
-                        setupStage = "Downloading Iris's AI model"
+                        setupStage = "Downloading Luna's AI model"
                         modelInstallStatus = "Downloaded ${(progress.fraction * 100).toInt()}%"
                     }
                 }
@@ -242,7 +242,7 @@ private fun IrisChatScreen() {
                 throw cancelled
             } catch (error: Exception) {
                 setupError = error.message ?: error.javaClass.simpleName
-                modelInstallStatus = "Iris couldn't download the AI model."
+                modelInstallStatus = "Luna couldn't download the AI model."
                 setupStage = "Setup needs attention"
                 modelDownloadStarted = false
             } finally {
@@ -280,7 +280,7 @@ private fun IrisChatScreen() {
         }.onFailure {
             persistenceStatus = "Could not open encrypted history. Sending is disabled to protect existing data."
             setupStage = "Conversation history unavailable"
-            setupError = it.message ?: "Iris couldn't open the saved conversation history."
+            setupError = it.message ?: "Luna couldn't open the saved conversation history."
         }
     }
 
@@ -288,7 +288,7 @@ private fun IrisChatScreen() {
         runtimeReady = false
         startupElapsedSeconds = 0
         setupStage = "Loading the AI model into memory…"
-        runtimeStatus = "Iris is starting the local AI engine. This step can take several minutes on some phones."
+        runtimeStatus = "Luna is starting the local AI engine. This step can take several minutes on some phones."
         modelInstallStatus = "Model downloaded and verified. Initializing the AI engine…"
         setupError = null
         // LiteRT initializes through a blocking native call. A coroutine timeout cannot
@@ -305,7 +305,7 @@ private fun IrisChatScreen() {
                 }
                 if (startupElapsedSeconds >= 180 && !runtimeReady) {
                     setupStage = "AI startup is taking longer than expected"
-                    modelInstallStatus = "Still initializing after ${startupElapsedSeconds / 60} min ${startupElapsedSeconds % 60} sec. Iris has not marked itself ready."
+                    modelInstallStatus = "Still initializing after ${startupElapsedSeconds / 60} min ${startupElapsedSeconds % 60} sec. Luna has not marked itself ready."
                 }
             }
         }
@@ -313,7 +313,7 @@ private fun IrisChatScreen() {
             withContext(Dispatchers.IO) { inference.load(model.file.absolutePath) }
             runtimeReady = true
             runtimeStatus = "Ready on this device"
-            modelInstallStatus = "Iris is ready."
+            modelInstallStatus = "Luna is ready."
             setupStage = "Ready"
             setupError = null
         } catch (cancelled: CancellationException) {
@@ -322,7 +322,7 @@ private fun IrisChatScreen() {
             runtimeReady = false
             setupStage = "AI startup failed"
             setupError = error.message ?: error.javaClass.simpleName
-            runtimeStatus = "Iris couldn't start the on-device AI."
+            runtimeStatus = "Luna couldn't start the on-device AI."
             modelInstallStatus = "The model is installed, but the AI engine did not start."
         } finally {
             monitor.cancel()
@@ -390,14 +390,14 @@ private fun IrisChatScreen() {
                     OutlinedTextField(
                         value = reminderTitle,
                         onValueChange = { reminderTitle = it.take(120) },
-                        label = { Text("What should Iris remind you about?") },
+                        label = { Text("What should Luna remind you about?") },
                         singleLine = true,
                     )
                     val formatted = java.text.DateFormat.getDateTimeInstance(
                         java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
                     ).format(java.util.Date(reminderDateTime))
                     Text("Scheduled for: $formatted")
-                    Text("Iris uses a local notification on this device. Android may ask permission before scheduling; no reminder is created unless you confirm here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Luna uses a local notification on this device. Android may ask permission before scheduling; no reminder is created unless you confirm here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             val calendar = Calendar.getInstance().apply { timeInMillis = reminderDateTime }
@@ -494,7 +494,7 @@ private fun IrisChatScreen() {
             }
             if (showModels) {
                 Column(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Iris setup", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text("Luna setup", style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(storageStatus, color = Color(0xFFD5DDF8))
                     Text(modelInstallStatus, color = Color(0xFFD5DDF8))
                     Text("Current step: $setupStage", color = Color(0xFFD5DDF8))
@@ -528,10 +528,10 @@ private fun IrisChatScreen() {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(setupStage, color = Color.White, style = MaterialTheme.typography.titleSmall)
                             Text(when {
-                                setupError != null -> "Iris isn't ready yet. Here's what stopped: $setupError"
+                                setupError != null -> "Luna isn't ready yet. Here's what stopped: $setupError"
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
                                 modelDownloadRunning -> "I'm downloading the AI model to this phone. You can see the actual progress below."
-                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine has not finished after 3 minutes. Chat stays disabled until it is ready. To retry safely, close Iris completely from Recent Apps and reopen it; Iris will load the installed model again automatically."
+                                installedModel != null && startupElapsedSeconds >= 180 -> "The model is installed, but the AI engine has not finished after 3 minutes. Chat stays disabled until it is ready. To retry safely, close Luna completely from Recent Apps and reopen it; Iris will load the installed model again automatically."
                                 installedModel != null -> "The model is installed. Iris is starting the AI engine. I will keep showing elapsed time and runtime status instead of leaving you with a vague loading message."
                                 primaryModel == null -> "No AI model is configured in this app build, so I can't answer messages yet."
                                 !historyReady -> "I'm opening your saved conversation history before enabling chat."
@@ -601,7 +601,7 @@ private fun IrisChatScreen() {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f),
-                        placeholder = { Text("Give Iris a mission…", color = Color(0xFF9CAAD1)) }, maxLines = 3, shape = RoundedCornerShape(28.dp),
+                        placeholder = { Text("Give Luna a mission…", color = Color(0xFF9CAAD1)) }, maxLines = 3, shape = RoundedCornerShape(28.dp),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFF9B91FF), unfocusedBorderColor = Color(0xFF53618B), cursorColor = Color(0xFFB9AEFF)),
                     )
                     Button(
