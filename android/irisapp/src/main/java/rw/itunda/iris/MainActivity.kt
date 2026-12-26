@@ -61,6 +61,7 @@ import rw.itunda.iris.models.ModelDescriptor
 import rw.itunda.iris.models.InstalledModel
 import rw.itunda.iris.memory.LocalConversationStore
 import rw.itunda.iris.memory.StoredConversationMessage
+import rw.itunda.iris.learning.LearningCandidateManager
 import rw.itunda.iris.models.ModelStorage
 import rw.itunda.iris.tools.LocalReminderScheduler
 import rw.itunda.iris.tools.ReminderRecord
@@ -120,6 +121,7 @@ private fun IrisChatScreen() {
     var showModelLicenseDialog by remember { mutableStateOf(false) }
     var showModels by remember { mutableStateOf(false) }
     var showMemoryManager by remember { mutableStateOf(false) }
+    var showLearningManager by remember { mutableStateOf(false) }
     var showReminderEditor by remember { mutableStateOf(false) }
     var showReminderManager by remember { mutableStateOf(false) }
     var reminderRecords by remember { mutableStateOf(emptyList<ReminderRecord>()) }
@@ -342,6 +344,7 @@ private fun IrisChatScreen() {
     }
 
     if (showMemoryManager) SemanticMemoryManager(onDismiss = { showMemoryManager = false })
+    if (showLearningManager) LearningCandidateManager(onDismiss = { showLearningManager = false })
 
     if (showModelLicenseDialog && modelAwaitingLicense != null) {
         val modelForConsent = modelAwaitingLicense!!
@@ -632,6 +635,9 @@ private fun IrisChatScreen() {
                 }
                 if (generationError != null) Text(generationError!!, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
                 if (streamingText.isNotEmpty()) Surface(color = Color(0xFF172746), shape = RoundedCornerShape(16.dp)) { Text(streamingText, Modifier.fillMaxWidth().padding(14.dp), color = Color.White) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { showLearningManager = true }) { Text("Teach Luna", color = Color(0xFFE2DFFF)) }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f),
