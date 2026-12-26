@@ -154,7 +154,7 @@ class LocalLearningCandidateStore private constructor(
                     sourceReference = item.getString("sourceReference"),
                     confidence = item.getDouble("confidence").toFloat(),
                     corroboratingSourceCount = item.getInt("sourceCount"),
-                    privateProfileId = item.optString("privateProfileId").takeIf { it.isNotEmpty() },
+                    privateProfileId = if (item.isNull("privateProfileId")) null else item.getString("privateProfileId"),
                     status = LearningCandidateStatus.valueOf(item.getString("status")),
                     createdAtEpochMillis = item.getLong("createdAt"),
                     reviewedAtEpochMillis = if (item.isNull("reviewedAt")) null else item.getLong("reviewedAt"),
