@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,14 +67,14 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
                 )
                 OutlinedTextField(
                     value = firstSource,
-                    onValueChange = { firstSource = it.take(300) },
+                    onValueChange = { firstSource = it.take(120) },
                     label = { Text("Supporting reference 1") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = secondSource,
-                    onValueChange = { secondSource = it.take(300) },
+                    onValueChange = { secondSource = it.take(120) },
                     label = { Text("Supporting reference 2") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -123,7 +124,7 @@ fun LearningCandidateManager(onDismiss: () -> Unit) {
                 if (candidates.isEmpty()) {
                     Text("No general-knowledge candidates yet.", style = MaterialTheme.typography.bodySmall)
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(candidates, key = { it.id }) { candidate ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(candidate.content, style = MaterialTheme.typography.bodyMedium)
