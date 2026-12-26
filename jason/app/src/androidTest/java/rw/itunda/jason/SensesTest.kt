@@ -44,7 +44,7 @@ class SensesTest {
             val all = FloatArray(8000) + speech + FloatArray(24_000)
             val started = System.currentTimeMillis()
             val heard = (all.indices step 512).flatMap { ears.feed(all.copyOfRange(it, minOf(it + 512, all.size))) }
-            Log.i("JasonSmoke", "heard '$sentence' as $heard in ${System.currentTimeMillis() - started} ms")
+            Log.i("JasonSmoke", "heard '$sentence' as $heard in ${System.currentTimeMillis() - started} ms, tags '${ears.tags}'")
             return heard.joinToString(" ")
         }
         val english = hear("What is on my schedule today?")

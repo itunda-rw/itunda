@@ -39,6 +39,8 @@ class Hearing(
         private set
     val ready: Boolean get() = ears != null
     val decodeMillis: Long get() = ears?.lastDecode ?: 0
+    val tone: String? get() = ears?.tone
+    val tags: String get() = ears?.tags.orEmpty()
 
     fun mayHear() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 

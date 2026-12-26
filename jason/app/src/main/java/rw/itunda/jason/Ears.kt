@@ -47,6 +47,12 @@ class Ears(context: Context, private val model: File, private val tokens: File) 
     /** How long the last words took to write down, for the speed check. */
     @Volatile var lastDecode = 0L
         private set
+    /** How the last words sounded, or null. */
+    @Volatile var tone: String? = null
+        private set
+    /** The tags as they came, for the tests and the speed check. */
+    @Volatile var tags = ""
+        private set
     private val vad = Vad(
         assetManager = context.assets,
         config = VadModelConfig(
@@ -103,6 +109,8 @@ class Ears(context: Context, private val model: File, private val tokens: File) 
             stream.acceptWaveform(speech, RATE)
             recognizer.decode(stream)
             val result = recognizer.getResult(stream)
+            tags = "${result.emotion} ${result.event}".trim()
+            tone = toneOf(result.emotion, result.event)
             return result.text.trim() to result.lang
         } finally {
             stream.release()

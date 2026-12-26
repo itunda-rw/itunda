@@ -44,6 +44,7 @@ dependencies {
     // On-device picture labels and text reading. Free, though not open source.
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation("org.jetbrains.kotlin:kotlin-reflect:2.4.0")
     implementation("androidx.activity:activity-ktx:1.11.0")

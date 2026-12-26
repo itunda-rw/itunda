@@ -1,13 +1,17 @@
 package rw.itunda.jason
 
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Outline
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -15,12 +19,29 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
+import java.util.concurrent.Executors
 
 /**
- * Your own picture in the corner of a video call. Nothing is recorded or sent: a frame is only
- * read, on the phone, when you ask Jason to look.
+ * Your own picture in the corner of a video call. While it is up, frames are checked on the phone
+ * for a smile or something held up. None of them are saved or sent.
  */
-class CallCamera(private val activity: ComponentActivity, private val root: FrameLayout) {
+class CallCamera(
+    private val activity: ComponentActivity,
+    private val root: FrameLayout,
+    private val noticed: (Notice) -> Unit = {},
+) {
+    private val watcher = Executors.newSingleThreadExecutor()
+    private val faces by lazy {
+        FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+                .build(),
+        )
+    }
     private var view: PreviewView? = null
     private var capture: ImageCapture? = null
     private var front = true
@@ -57,10 +78,54 @@ class CallCamera(private val activity: ComponentActivity, private val root: Fram
                 val still = ImageCapture.Builder().build()
                 provider.unbindAll()
                 val camera = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                provider.bindToLifecycle(activity, camera, preview, still)
+                // A phone that cannot do all three at once still gets the call, without the watching.
+                runCatching { provider.bindToLifecycle(activity, camera, preview, still, watching(front)) }
+                    .onFailure { provider.bindToLifecycle(activity, camera, preview, still) }
                 capture = still
             }
         }, ContextCompat.getMainExecutor(activity))
+    }
+
+    /** Looks at a few frames a second. A new one is skipped while the last is being checked. */
+    private fun watching(selfie: Boolean): ImageAnalysis {
+        val scanner = Scanner()
+        var next = 0L
+        val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+        analysis.setAnalyzer(watcher) { frame ->
+            val now = SystemClock.elapsedRealtime()
+            if (now >= next) {
+                next = now + 400
+                runCatching {
+                    val turn = Matrix().apply { postRotate(frame.imageInfo.rotationDegrees.toFloat()) }
+                    val whole = frame.toBitmap()
+                    val scale = 320f / maxOf(whole.width, whole.height)
+                    turn.postScale(scale, scale)
+                    val small = Bitmap.createBitmap(whole, 0, 0, whole.width, whole.height, turn, true)
+                    scanner.see(sight(small, selfie), now)?.let { notice -> activity.runOnUiThread { noticed(notice) } }
+                }
+            }
+            frame.close()
+        }
+        return analysis
+    }
+
+    private fun sight(picture: Bitmap, selfie: Boolean): Sight {
+        val face = if (selfie) {
+            Tasks.await(faces.process(InputImage.fromBitmap(picture, 0))).maxByOrNull { it.boundingBox.width() }
+        } else {
+            null
+        }
+        val tiny = Bitmap.createScaledBitmap(picture, 16, 16, true)
+        val grey = IntArray(256) {
+            val pixel = tiny.getPixel(it % 16, it / 16)
+            (Color.red(pixel) * 3 + Color.green(pixel) * 6 + Color.blue(pixel)) / 10
+        }
+        return Sight(
+            face = if (selfie) face != null else null,
+            smile = face?.smilingProbability ?: 0f,
+            eyesOpen = maxOf(face?.leftEyeOpenProbability ?: 1f, face?.rightEyeOpenProbability ?: 1f),
+            thumb = grey,
+        )
     }
 
     fun flip() {

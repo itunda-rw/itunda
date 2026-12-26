@@ -409,6 +409,23 @@ class Brain(app: Application) : AndroidViewModel(app) {
         if (call.value == "video" && !busy) glance("지금 뭐가 보여?")
     }
 
+    /** How they sounded when they said what is being answered now. */
+    private var tone: String? = null
+    private var callKorean = true
+
+    /** The scanner saw something. He only remarks on it in a quiet moment. */
+    fun noticed(notice: Notice) {
+        if (call.value != "video" || busy || voice.speaking || callMuted) return
+        if (held.isNotEmpty() || pending.isNotEmpty() || asking != null || looking.value != null) return
+        if (SystemClock.elapsedRealtime() - spokeAt < 4_000) return
+        val words = remark(notice, callKorean)
+        if (words != null) say(words, log = false)
+        else if (prefs.getInt("photoStrikes", 0) < 2) glance(
+            "(They said nothing. Something new is in front of the camera. In one short, natural sentence " +
+                "${if (callKorean) "of casual Korean " else ""}react to what they seem to be showing you.)",
+        )
+    }
+
     /** What they asked while showing him something on a video call. */
     private var asking: String? = null
 
@@ -426,6 +443,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         // And again once it is over.
         if (kind != null) lastChat = 0
         held = ""
+        tone = null
         asking = null
         holding?.cancel()
         if (busy) abandon()
@@ -496,6 +514,9 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private fun turn(words: String) {
         // A nod while he is thinking is not something new to think about.
         if (busy && isNod(words) && pending.isEmpty()) return
+        if (held.isEmpty()) tone = null
+        hearing.tone?.let { tone = it }
+        callKorean = languageOf(words) == "ko"
         held = "$held $words".trim()
         holding?.cancel()
         if (unfinished(held)) hold(2200) else reply()
@@ -516,7 +537,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             // once, or a noisy room would keep him from ever answering. Otherwise it waits its turn.
             if (thinkingSilently && !abandoned && restarts == 0 && words.count { it.isLetterOrDigit() } >= 4) {
                 restarts++
-                held = "$asked $words"
+                held = if (asked.startsWith("(")) words else "$asked $words"
                 abandon()
             }
             return
@@ -761,6 +782,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             if (replyDelay == 0L) "" else
                 "Out loud: I started answering ${replyDelay / 100 / 10.0} s after you stopped. Writing down your words took ${hearing.decodeMillis / 100 / 10.0} s.",
             voice.lastTiming,
+            if (hearing.tags.isEmpty()) "" else "Your voice last sounded: ${hearing.tags}",
             prefs.getString("test-$modelId", "").orEmpty(),
         ).joinToString("\n")
         story = JSONObject().put("icon", "⏱️").put("title", "Speed check").put("text", text)
@@ -969,12 +991,22 @@ class Brain(app: Application) : AndroidViewModel(app) {
             var spoken = 0
             var firstWord = 0L
             val started = System.currentTimeMillis()
-            val prompt = about.orEmpty() + text
+            val prompt = about.orEmpty() + tone?.let(::toneNote).orEmpty() + text
             about = null
+            tone = null
+            // What the scanner asks of him is not something they said.
+            val unprompted = text.startsWith("(")
             // Out loud, he makes a small sound at once instead of leaving silence.
             // Looking on a call takes seconds, so he says what he is doing.
             val lookingNow = photo != null && call.value != null
-            if (lookingNow) speak(if (languageOf(text) == "ko") "잠깐만, 볼게." else "Hang on, let me see.", after = false)
+            if (lookingNow) {
+                val korean = if (unprompted) callKorean else languageOf(text) == "ko"
+                speak(
+                    if (unprompted) { if (korean) "어, 잠깐." else "Oh, hang on." }
+                    else if (korean) "잠깐만, 볼게." else "Hang on, let me see.",
+                    after = false,
+                )
+            }
             val filled = lookingNow || !quiet && !chatting && (call.value != null || prefs.getBoolean("voice", true)) &&
                 voice.think(languageOf(text) == "ko")
             var sentAt = started
@@ -1040,7 +1072,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 val reply = honest(plain(raw.toString())).ifEmpty {
                     if (raw.isBlank()) "" else cannotDoThat(languageOf(text) == "ko")
                 }
-                if (reply.isNotEmpty()) journal.record(if (photo == null) text else if (lookingNow) "(showed the camera) $text" else "(sent a photo) $text", reply, LocalDateTime.now())
+                if (reply.isNotEmpty()) journal.record(if (photo == null) text else if (unprompted) "(showed something on the video call)" else if (lookingNow) "(showed the camera) $text" else "(sent a photo) $text", reply, LocalDateTime.now())
                 when {
                     question != null -> say(question)
                     reply.isEmpty() -> say("Sorry, can you say that another way?")
@@ -1071,6 +1103,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 if (unproven) prefs.edit().remove("gpuTrying").apply()
                 if (photo != null) {
                     prefs.edit().remove("seeingNow").apply()
+                    // A frame from a call is not kept once he has seen it.
+                    if (photo.endsWith("look.jpg")) File(photo).delete()
                     setStatus("", -1)
                 }
                 busy = false
