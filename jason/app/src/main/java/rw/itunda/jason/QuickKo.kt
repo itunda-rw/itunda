@@ -21,6 +21,7 @@ private val REMINDERS = Regex("(?:일정 )?알림(?:을)? ?(꺼|끄|켜)$PLEASE"
 private val BRIEFING_KO = Regex("(아침|저녁) ?브리핑(?:은|을)? .*시.*")
 private val LEAD_KO = Regex("(?:일정|약속|회의) ?(?:하기 )?(\\d{1,3}) ?분 ?전에 ?알려$PLEASE")
 private val WAKE = Regex(".*(?:깨워$PLEASE|알람(?: ?(?:을)?)? ?(?:맞춰|설정|켜)?$PLEASE)")
+private val NEXT = Regex("(?:내 )?다음 (?:일정|약속)(?:은|이)?(?: ?(?:뭐야|뭐지|뭐 ?있어|언제야|알려$PLEASE))?")
 private val CALL_IN = Regex("(\\d{1,3}) ?분 ?(?:뒤|후)에? ?(?:전화$PLEASE|깨워$PLEASE)")
 private val CALL = Regex("(.*?)\\s*전화$PLEASE")
 private val CALLS = Regex("(?:내 )?(?:알람|전화)(?: ?목록)?(?:은|이)?(?: ?(?:뭐야|뭐 ?있어|알려$PLEASE|보여$PLEASE))?")
@@ -71,6 +72,7 @@ internal fun quickKo(text: String, question: Boolean): Quick? {
     if (TASKS.matches(text)) return Quick.Tasks
     ADD_TASK.firstNotNullOfOrNull { it.matchEntire(text) }?.let { return Quick.AddTask(it.groupValues[1]) }
     if (WEEK.matches(text)) return Quick.Week
+    if (NEXT.matches(text)) return Quick.Next
     TODAY_KO.matchEntire(text)?.let { return if ("내일" in text) Quick.Tomorrow else Quick.Today }
     REMINDERS.matchEntire(text)?.let { return Quick.Reminders(it.groupValues[1] == "켜") }
     LEAD_KO.matchEntire(text)?.let { return Quick.Lead(it.groupValues[1].toInt()) }

@@ -195,6 +195,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
             Quick.Today -> showBrief(tomorrow = false)
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Week -> showWeek()
+            Quick.Next -> say(nextText(LocalDateTime.now(), manager.upcoming(), korean) { manager.places.forEvent(it)?.travel })
             Quick.Help -> say(help(korean))
             Quick.Speed -> say(speedText(getApplication(), free.loaded, call.timing + lastSpeed))
             is Quick.Event -> offer(Action.Event(request.title, dateFor(request.day, request.time), 60))

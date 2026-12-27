@@ -21,6 +21,7 @@ sealed interface Quick {
     data class Ready(val minutes: Int) : Quick
     data object CancelCalls : Quick
     data object Today : Quick
+    data object Next : Quick
     data object Tomorrow : Quick
     data object Speed : Quick
     /** [day] is "today", "tomorrow", "dayafter", a weekday name, or empty for the next such time. */
@@ -125,6 +126,7 @@ fun quick(text: String): Quick? {
     when (t) {
         "speed", "speed check", "how fast are you" -> return Quick.Speed
         "brief me", "my schedule" -> return Quick.Today
+        "what's next", "what is next", "whats next", "next event", "what's my next meeting" -> return Quick.Next
         "this week", "my week", "what's on this week" -> return Quick.Week
         "help", "what can you do" -> return Quick.Help
         "my alarms", "my calls", "what alarms do i have" -> return Quick.Calls
