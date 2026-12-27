@@ -44,19 +44,19 @@ dependencies {
     implementation(files("libs/iris-runtime-bridge.aar"))
     runtimeOnly(files("libs/iris-runtime-spike.aar"))
     runtimeOnly(files("libs/iris-runtime-adapter.aar"))
-    runtimeOnly("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
-    runtimeOnly("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    runtimeOnly(libs.litertlm.android)
+    runtimeOnly(libs.kotlinx.coroutines.android.runtime)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(platform("androidx.compose:compose-bom:2024.02.00"))
+    implementation(platform(libs.compose.bom))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation(project(":core:designsystem"))
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     // Android's mockable android.jar stubs org.json methods in local JVM tests.
     // Use the real JSON implementation so encrypted-store unit tests run without Robolectric.
-    testImplementation("org.json:json:20240303")
+    testImplementation(libs.json)
 }

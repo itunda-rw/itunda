@@ -28,13 +28,13 @@ class IrisModelCatalog : ModelCatalog {
     override fun availableModels(): List<ModelDescriptor> = listOf(
         ModelDescriptor(
             id = "qwen3-0.6b-int4-nothink",
-            displayName = "Iris Local AI · Qwen3 0.6B",
-            description = "On-device English and Chinese chat model. Approximately 347 MB download; inference stays on this phone.",
+            displayName = "Luna Local AI · Qwen3 0.6B",
+            description = "On-device multilingual chat model. Qwen3 includes Korean in its published 119-language coverage; Korean response quality must still be benchmarked on-device. Approximately 347 MB download; inference stays on this phone.",
             fileName = "qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm",
             sizeBytes = 347_251_840L,
             sha256 = "2df6821ec12702dafd33915e7a1a1adc7c4b053f3672fd9555dfaf3a114c4139",
             minimumRamBytes = 2L * 1024 * 1024 * 1024,
-            supportedLanguages = setOf("en", "zh"),
+            supportedLanguages = setOf("en", "ko", "zh"),
             sourceUrl = "https://huggingface.co/litert-community/Qwen3-0.6B-int4/resolve/6aa2daf8aba4aa456797fb8040b36a3948bcfda7/qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm",
             sourceHost = "huggingface.co",
             licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
