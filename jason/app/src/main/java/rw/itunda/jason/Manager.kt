@@ -90,7 +90,8 @@ class Manager(private val context: Context) {
             dueNudges(now, events, prefs, shown).forEach {
                 if (it is Nudge.Before && callBefore) {
                     val calls = Calls(context)
-                    calls.ring(calls.book(now, it.event.title, jasonKorean()).id)
+                    // Booked for now, so it rings at once.
+                    calls.book(now, it.event.title, jasonKorean())
                 } else show(it, events, now)
                 shown += it.key
             }

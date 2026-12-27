@@ -49,6 +49,16 @@ class QuickKoTest {
         assertNull(quick("친구한테 전화해야 하는데 귀찮아"))
     }
 
+    @Test fun changes() {
+        assertEquals(Quick.Cancel("치과", "tomorrow"), quick("내일 치과 취소해 줘"))
+        assertEquals(Quick.Move("치과", "", "", LocalTime.of(16, 0)), quick("치과 4시로 옮겨줘"))
+        assertEquals(Quick.Move("치과", "tomorrow", "friday", null), quick("내일 치과를 금요일로 미뤄줘"))
+        assertEquals(Quick.CancelCalls, quick("알람 취소해 줘"))
+        assertEquals(Quick.Alarm(7, 0, daily = true), quick("매일 7시에 깨워줘"))
+        assertEquals(Quick.Alarm(21, 0, about = "약 먹기", daily = true), quick("매일 밤 9시에 약 먹으라고 전화해 줘"))
+        assertNull(quick("매일 운동해야 하는데 힘들다"))
+    }
+
     @Test fun smallTalkStaysSmallTalk() {
         assertNull(quick("오늘 너무 피곤해"))
         assertNull(quick("내일 면접이 있어서 떨려"))

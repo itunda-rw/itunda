@@ -20,14 +20,14 @@ fun readEvents(context: Context, from: LocalDateTime, to: LocalDateTime): List<E
         ContentUris.appendId(it, from.atZone(zone).toInstant().toEpochMilli())
         ContentUris.appendId(it, to.atZone(zone).toInstant().toEpochMilli())
     }.build()
-    val columns = arrayOf(Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.EVENT_LOCATION)
+    val columns = arrayOf(Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.EVENT_LOCATION, Instances.EVENT_ID, Instances.RRULE)
     val out = mutableListOf<Event>()
     context.contentResolver.query(uri, columns, "${Instances.VISIBLE} = 1", null, "${Instances.BEGIN} ASC")?.use { c ->
         while (c.moveToNext() && out.size < 100) {
             val allDay = c.getInt(3) == 1
             // All-day events are stored at UTC midnight.
             fun local(col: Int) = Instant.ofEpochMilli(c.getLong(col)).atZone(if (allDay) ZoneId.of("UTC") else zone).toLocalDateTime()
-            out += Event(c.getString(0) ?: "(no title)", local(1), local(2), allDay, c.getString(4))
+            out += Event(c.getString(0) ?: "(no title)", local(1), local(2), allDay, c.getString(4), c.getLong(5), !c.getString(6).isNullOrEmpty())
         }
     }
     return out

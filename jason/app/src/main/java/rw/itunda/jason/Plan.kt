@@ -18,6 +18,9 @@ data class Event(
     val end: LocalDateTime,
     val allDay: Boolean = false,
     val place: String? = null,
+    val id: Long = 0,
+    /** One of a repeating series, which is left to the calendar app. */
+    val repeats: Boolean = false,
 )
 
 data class Prefs(

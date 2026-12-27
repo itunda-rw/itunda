@@ -1,10 +1,12 @@
 package rw.itunda.jason
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -14,16 +16,24 @@ import java.util.Locale
 sealed class Action {
     class Event(val title: String, val start: LocalDateTime, val minutes: Int) : Action()
     /** Jason calls, instead of an alarm in the Clock app. */
-    class Alarm(val at: LocalDateTime, val about: String) : Action()
+    class Alarm(val at: LocalDateTime, val about: String, val daily: Boolean = false) : Action()
+    class Cancel(val event: rw.itunda.jason.Event) : Action()
+    class Move(val event: rw.itunda.jason.Event, val to: LocalDateTime) : Action()
     class Timer(val seconds: Int, val label: String) : Action()
 
     fun question(korean: Boolean): String = when (this) {
         is Event -> if (korean) "${koDate(start)}에 \"$title\" 추가할까?" else "Should I add \"$title\" on ${start.format(PRETTY)}?"
         is Alarm -> {
             val why = about.takeIf { it.isNotEmpty() }
-            if (korean) "${koDate(at)}에 " + (why?.let { "\"$it\" 알려주려고 " } ?: "") + "전화할까?"
-            else "Should I call you on ${at.format(PRETTY)}" + (why?.let { " about \"$it\"" } ?: "") + "?"
+            val whenKo = if (daily) "매일 ${koTime(at.toLocalTime())}" else koDate(at)
+            val whenEn = if (daily) "every day at ${at.format(CLOCK_ONLY)}" else "on ${at.format(PRETTY)}"
+            if (korean) "${whenKo}에 " + (why?.let { "\"$it\" 알려주려고 " } ?: "") + "전화할까?"
+            else "Should I call you $whenEn" + (why?.let { " about \"$it\"" } ?: "") + "?"
         }
+        is Cancel -> if (korean) "${koDate(event.start)} \"${event.title}\" 취소할까?"
+        else "Should I cancel \"${event.title}\" on ${event.start.format(PRETTY)}?"
+        is Move -> if (korean) "\"${event.title}\" ${koDate(event.start)}에서 ${koDate(to)}(으)로 옮길까?"
+        else "Should I move \"${event.title}\" from ${event.start.format(PRETTY)} to ${to.format(PRETTY)}?"
         is Timer -> if (korean) "${duration(seconds, true)} 타이머 시작할까?" else "Should I start a timer for ${duration(seconds, false)}?"
     }
 }
@@ -34,6 +44,7 @@ private fun duration(seconds: Int, korean: Boolean) = listOfNotNull(
     (seconds % 60).takeIf { it > 0 }?.let { if (korean) "${it}초" else "$it sec" },
 ).joinToString(" ")
 
+private val CLOCK_ONLY = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 private val PRETTY = DateTimeFormatter.ofPattern("EEE d MMM 'at' h:mm a", Locale.US)
 /** Makes the changes the person has confirmed. */
 class DeviceTools(private val context: Context) {
@@ -42,6 +53,8 @@ class DeviceTools(private val context: Context) {
         when (action) {
             is Action.Event -> insert(action, korean)
             is Action.Alarm -> call(action, korean)
+            is Action.Cancel -> cancel(action.event, korean)
+            is Action.Move -> move(action, korean)
             is Action.Timer -> clock(
                 korean,
                 Intent(AlarmClock.ACTION_SET_TIMER)
@@ -51,12 +64,31 @@ class DeviceTools(private val context: Context) {
         }
     }.getOrElse { if (korean) "안 됐어: ${it.message}" else "That didn't work: ${it.message}" }
 
+    private fun row(id: Long) = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+
+    private fun cancel(event: Event, korean: Boolean): String =
+        if (context.contentResolver.delete(row(event.id), null, null) > 0) {
+            if (korean) "됐어. 취소했어." else "Done. I cancelled it."
+        } else if (korean) "그 일정은 못 지웠어." else "I couldn't remove that one."
+
+    private fun move(a: Action.Move, korean: Boolean): String {
+        val from = a.to.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val length = Duration.between(a.event.start, a.event.end).toMillis()
+        val values = ContentValues().apply {
+            put(CalendarContract.Events.DTSTART, from)
+            put(CalendarContract.Events.DTEND, from + length)
+        }
+        return if (context.contentResolver.update(row(a.event.id), values, null, null) > 0) {
+            if (korean) "됐어. 옮겼어." else "Done. I moved it."
+        } else if (korean) "그 일정은 못 옮겼어." else "I couldn't move that one."
+    }
+
     private fun call(a: Action.Alarm, korean: Boolean): String {
         val calls = Calls(context)
         if (!Manager(context).canNotify()) {
             return if (korean) "알림 권한이 없어서 전화를 못 해. 설정에서 알림을 허용해 줘." else "I can't ring without notification permission. Allow it in Settings."
         }
-        calls.book(a.at, a.about, korean)
+        calls.book(a.at, a.about, korean, a.daily)
         val warning = if (calls.canFillScreen()) "" else
             if (korean) "\n전체 화면 알림을 허용해야 잠금 화면에 떠." else "\nAllow full screen notifications so the call shows on your lock screen."
         return (if (korean) "알겠어, 전화할게." else "Okay, I'll call you.") + warning

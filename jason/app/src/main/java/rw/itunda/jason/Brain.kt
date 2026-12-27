@@ -1,10 +1,7 @@
 package rw.itunda.jason
 
-import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
-import android.os.Build
-import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.DayOfWeek
@@ -166,7 +163,12 @@ class Brain(app: Application) : AndroidViewModel(app) {
         pending.clear()
         when (val request = quick(text)) {
             is Quick.Timer -> offer(Action.Timer(request.seconds, ""))
-            is Quick.Alarm -> offer(Action.Alarm(dateFor(request.day, LocalTime.of(request.hour, request.minute)), request.about))
+            is Quick.Alarm -> offer(Action.Alarm(dateFor(request.day, LocalTime.of(request.hour, request.minute)), request.about, request.daily))
+            is Quick.Cancel -> change(text, request.words, request.day) { Action.Cancel(it) }
+            is Quick.Move -> change(text, request.words, request.day) {
+                val date = dateOf(request.newDay, LocalDate.now()) ?: it.start.toLocalDate()
+                Action.Move(it, date.atTime(request.time ?: it.start.toLocalTime()))
+            }
             is Quick.CallIn -> {
                 val at = LocalDateTime.now().plusMinutes(request.minutes.coerceIn(1, 1440).toLong())
                 say(tools.perform(Action.Alarm(at, ""), korean))
@@ -177,7 +179,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             }
             Quick.Calls -> say(
                 Calls(getApplication()).all.joinToString("\n") {
-                    (if (korean) koDate(it.time) else it.time.format(CALL_FORMAT)) + if (it.about.isEmpty()) "" else " · ${it.about}"
+                    (if (it.daily) tr("Daily ${it.time.toLocalTime()}", "매일 ${koTime(it.time.toLocalTime())}") else if (korean) koDate(it.time) else it.time.format(CALL_FORMAT)) + if (it.about.isEmpty()) "" else " · ${it.about}"
                 }.ifEmpty { tr("No calls booked.", "예약된 전화가 없어.") },
             )
             Quick.CancelCalls -> {
@@ -188,7 +190,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Week -> showWeek()
             Quick.Help -> say(help(korean))
-            Quick.Speed -> speedReport()
+            Quick.Speed -> say(speedText(getApplication(), llm.loaded, lastSpeed))
             is Quick.Event -> offer(Action.Event(request.title, dateFor(request.day, request.time), 60))
             is Quick.Remember -> {
                 memory.remember(request.fact)
@@ -274,15 +276,26 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private fun showBrief(tomorrow: Boolean) {
         viewModelScope.launch {
             val ko = korean && getApplication<Application>().canReadCalendar()
-            val text = withContext(Dispatchers.IO) {
-                if (ko) {
-                    val day = LocalDate.now().plusDays(if (tomorrow) 1 else 0)
-                    koBrief(if (tomorrow) "내일" else "오늘", manager.events().filter { it.start.toLocalDate() == day }.sortedBy { it.start }, memory.tasks)
-                } else {
-                    "${if (tomorrow) "Tomorrow" else "Your day"}\n" + if (tomorrow) manager.evening() else manager.briefing()
-                }
-            }
-            say(text)
+            say(withContext(Dispatchers.IO) { dayReply(manager, memory, ko, tomorrow) })
+        }
+    }
+
+    /** Moving or cancelling starts with finding the one event meant, and always asks before doing it. */
+    private fun change(said: String, words: String, day: String, action: (Event) -> Action) {
+        val app = getApplication<Application>()
+        if (!app.canReadCalendar()) return say(tr("Allow calendar access for Jason first.", "먼저 캘린더 권한을 허용해 줘."))
+        val now = LocalDateTime.now()
+        val found = findEvents(readEvents(app, now.toLocalDate().atStartOfDay(), now.plusDays(30)), words, dateOf(day, now.toLocalDate()), now)
+        val first = found.firstOrNull()
+        when {
+            // Nothing like that in the calendar, so it was probably just talk.
+            first == null -> if (day.isEmpty()) ask(said) else say(tr("I couldn't find that on your calendar.", "캘린더에서 못 찾았어."))
+            found.any { it.title != first.title } || (day.isEmpty() && found.map { it.start }.distinct().size > 1 && !first.repeats) -> say(
+                tr("Which one? Say its name and day.\n", "어느 거야? 이름이랑 날짜를 말해줘.\n") +
+                    found.take(5).joinToString("\n") { if (korean) "${koDate(it.start)} ${it.title}" else "${it.start.format(CALL_FORMAT)} ${it.title}" },
+            )
+            first.repeats || first.allDay -> say(tr("That one repeats or lasts all day. Please change it in your calendar app.", "반복되거나 종일인 일정은 캘린더 앱에서 바꿔줘."))
+            else -> offer(action(first))
         }
     }
 
@@ -303,7 +316,19 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun offer(action: Action) {
         pending += action
-        say(action.question(korean))
+        say(action.question(korean) + warning(action))
+    }
+
+    /** A manager says so when the time is already taken. */
+    private fun warning(action: Action): String {
+        val (start, minutes, except) = when (action) {
+            is Action.Event -> Triple(action.start, action.minutes, -1L)
+            is Action.Move -> Triple(action.to, java.time.Duration.between(action.event.start, action.event.end).toMinutes().toInt(), action.event.id)
+            else -> return ""
+        }
+        val there = readEvents(getApplication(), start.toLocalDate().atStartOfDay(), start.toLocalDate().plusDays(1).atStartOfDay())
+        val other = clashes(there, start, minutes, except).firstOrNull() ?: return ""
+        return tr("\nCareful, \"${other.title}\" is at that time.", "\n근데 그 시간에 \"${other.title}\" 있어.")
     }
 
     private fun answer(yes: Boolean) {
@@ -444,23 +469,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
             "download" -> startDownload()
         }
         publish()
-    }
-
-    private fun speedReport() {
-        val app = getApplication<Application>()
-        val memoryInfo = ActivityManager.MemoryInfo()
-        app.getSystemService(ActivityManager::class.java).getMemoryInfo(memoryInfo)
-        fun gb(bytes: Long) = "%.1f".format(Locale.US, bytes / 1e9)
-        val saving = app.getSystemService(PowerManager::class.java).isPowerSaveMode
-        say(
-            listOf(
-                "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
-                "Memory: ${gb(memoryInfo.availMem)} GB free of ${gb(memoryInfo.totalMem)} GB",
-                "Battery saver: ${if (saving) "ON" else "off"}",
-                if (llm.loaded) "Free chat model: in memory" else "Free chat model: not loaded",
-                lastSpeed,
-            ).joinToString("\n"),
-        )
     }
 
     /** Jason's answer arrives a bubble at a time, like someone typing. */

@@ -21,7 +21,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** A call Jason has promised. [about] is empty for a plain wake-up or "call me". */
-data class Call(val id: Int, val at: Long, val about: String, val korean: Boolean) {
+data class Call(val id: Int, val at: Long, val about: String, val korean: Boolean, val daily: Boolean = false) {
     val time: LocalDateTime get() = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault())
 }
 
@@ -42,7 +42,7 @@ class Calls(private val context: Context) {
             val array = JSONArray(store.getString("calls", "[]"))
             return List(array.length()) {
                 val c = array.getJSONObject(it)
-                Call(c.getInt("id"), c.getLong("at"), c.getString("about"), c.getBoolean("korean"))
+                Call(c.getInt("id"), c.getLong("at"), c.getString("about"), c.getBoolean("korean"), c.optBoolean("daily"))
             }.sortedBy { it.at }
         }
 
@@ -50,29 +50,42 @@ class Calls(private val context: Context) {
 
     private fun save(calls: List<Call>) {
         val array = JSONArray()
-        calls.forEach { array.put(JSONObject().put("id", it.id).put("at", it.at).put("about", it.about).put("korean", it.korean)) }
+        calls.forEach { array.put(JSONObject().put("id", it.id).put("at", it.at).put("about", it.about).put("korean", it.korean).put("daily", it.daily)) }
         store.edit().putString("calls", array.toString()).commit()
     }
 
-    fun book(at: LocalDateTime, about: String, korean: Boolean): Call {
+    fun book(at: LocalDateTime, about: String, korean: Boolean, daily: Boolean = false): Call {
         val id = store.getInt("next", 100)
         store.edit().putInt("next", id + 1).commit()
-        val call = Call(id, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), about, korean)
+        val call = Call(id, millis(at), about, korean, daily)
         save(all + call)
         schedule(call)
         return call
     }
+
+    private fun millis(at: LocalDateTime) = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private fun schedule(call: Call) {
         alarms.setAlarmClock(AlarmManager.AlarmClockInfo(call.at, screen(call.id, answer = false)), alarm("ring", call.id))
     }
 
     fun cancelAll() {
-        all.forEach { close(it.id) }
+        all.forEach { drop(it.id) }
     }
 
-    /** Stops the ringing and forgets the call. */
+    /** Stops the ringing. A daily call moves on to its next day; any other is forgotten. */
     fun close(id: Int) {
+        val call = find(id)
+        drop(id)
+        if (call?.daily != true) return
+        var next = call.time.plusDays(1)
+        while (millis(next) <= System.currentTimeMillis()) next = next.plusDays(1)
+        val again = call.copy(at = millis(next))
+        save(all + again)
+        schedule(again)
+    }
+
+    private fun drop(id: Int) {
         alarms.cancel(alarm("ring", id))
         alarms.cancel(alarm("missed", id))
         notifications.cancel(id)

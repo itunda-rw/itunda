@@ -9,7 +9,11 @@ import java.time.LocalTime
 sealed interface Quick {
     data class Timer(val seconds: Int) : Quick
     /** Jason calls at this time. [day] is as for [Event]; [about] is what to remind them of. */
-    data class Alarm(val hour: Int, val minute: Int, val day: String = "", val about: String = "") : Quick
+    data class Alarm(val hour: Int, val minute: Int, val day: String = "", val about: String = "", val daily: Boolean = false) : Quick
+    /** Take a calendar event off. [words] names it; [day] is as for [Event]. */
+    data class Cancel(val words: String, val day: String) : Quick
+    /** Move one to [newDay] and/or [time]. Whichever is missing stays as it is. */
+    data class Move(val words: String, val day: String, val newDay: String, val time: LocalTime?) : Quick
     data class CallIn(val minutes: Int) : Quick
     data class CallBefore(val on: Boolean) : Quick
     data object Calls : Quick
@@ -68,6 +72,27 @@ private fun clock(hourText: String, minuteText: String, half: String, morning: B
     return if (hour in 0..23 && minute in 0..59) LocalTime.of(hour, minute) else null
 }
 
+private val CANCEL_EVENT = words("(?:please )?(?:cancel|delete|remove) (?:my |the )?(.+?)(?: (?:on )?(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday))?(?: please)?")
+private val MOVE_EVENT = words("(?:please )?(?:move|reschedule) (?:my |the )?(.+?)(?: ($DAYS))? to (?:($DAYS) ?)?(?:(?:at )?$CLOCK)?(?: ($DAYS))?")
+private val NOT_AN_EVENT = words("\\b(timers?|alarms?|calls|to-?dos?|list|reminders?)\\b")
+private val EVERY_DAY = words("\\s*(?:\\bevery ?day\\b|\\bdaily\\b|매일매일|매일)\\s*")
+
+private fun dayName(said: String) = said.lowercase().removePrefix("on ")
+
+/** Moving and cancelling events. */
+private fun change(text: String): Quick? {
+    CANCEL_EVENT.matchEntire(text)?.destructured?.let { (name, day) ->
+        return if (NOT_AN_EVENT.containsMatchIn(name)) null else Quick.Cancel(name, dayName(day))
+    }
+    MOVE_EVENT.matchEntire(text)?.destructured?.let { (name, day, newBefore, h, m, half, newAfter) ->
+        if (NOT_AN_EVENT.containsMatchIn(name)) return null
+        val newDay = dayName(newBefore.ifEmpty { newAfter })
+        val time = if (h.isEmpty()) null else clock(h, m, half.replace(".", "")) ?: return null
+        return if (time == null && newDay.isEmpty()) null else Quick.Move(name, dayName(day), newDay, time)
+    }
+    return null
+}
+
 /** Things to save or change. These keep the person's own capitals. */
 private fun command(text: String): Quick? {
     WAKE_BRIEFING.matchEntire(text)?.destructured?.let { (h, m, half) ->
@@ -89,6 +114,11 @@ private fun command(text: String): Quick? {
 }
 
 fun quick(text: String): Quick? {
+    // "Every day" only makes sense for a call; said about anything else it is talk for the model.
+    if (EVERY_DAY.containsMatchIn(text)) {
+        val once = quick(text.replace(EVERY_DAY, " ").trim().replace(Regex(" {2,}"), " "))
+        return (once as? Quick.Alarm)?.copy(daily = true)
+    }
     val t = text.trim().lowercase().trimEnd('.', '!', '?', '。', '？').replace('’', '\'')
     when (t) {
         "speed", "speed check", "how fast are you" -> return Quick.Speed
@@ -114,6 +144,7 @@ fun quick(text: String): Quick? {
     CALL_AT.matchEntire(t)?.destructured?.let { (before, h, m, half, after, about) ->
         return clock(h, m, half.replace(".", ""))?.let { Quick.Alarm(it.hour, it.minute, before.ifEmpty { after }, about) }
     }
+    change(text.trim().trimEnd('.', '!', '?', '。', '？'))?.let { return it }
     command(text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null
     DAY_KO.matchEntire(t)?.let { return if (it.groupValues[1] == "내일") Quick.Tomorrow else Quick.Today }

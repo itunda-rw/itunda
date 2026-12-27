@@ -42,6 +42,17 @@ class CallTest {
         ChatLog(context).clear()
     }
 
+    @Test fun aDailyCallComesBackTheNextDay() {
+        val calls = Calls(context)
+        calls.cancelAll()
+        val at = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        val call = calls.book(at, "", korean = false, daily = true)
+        calls.close(call.id)
+        assertTrue(calls.all.toString(), calls.all.single().time == at.plusDays(1))
+        calls.cancelAll()
+        assertTrue(calls.all.isEmpty())
+    }
+
     @Test fun voiceSpeaksKoreanAndEnglish() {
         val voice = loadVoice(context)
         for (sentence in listOf("좋은 아침! 일어날 시간이야.", "Good morning, time to get up.")) {

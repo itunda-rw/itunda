@@ -9,6 +9,7 @@ predictable. A language model is used for one thing only: free chat.
 - Everything happens in one chat, in Korean or English. Ask "뭐 할 수 있어?" or "what can you do" for the phrases
 - "7시에 깨워줘" or "call me at 7": Jason rings like a phone call instead of setting an alarm, says it in his own voice
   ([Supertonic 3](https://huggingface.co/Supertone/supertonic-3), OpenRAIL-M, via [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)), and sends a message if you don't pick up
+- Move or cancel events in the chat, a warning when a new time is already taken, and daily calls
 - Morning briefing, get-ready reminders, evening wrap-up, clash warnings, follow-ups ("how did the interview go?")
 - Plain-code phrases (`Quick.kt`, `QuickKo.kt`) for events, alarms, timers, to-dos and preferences; anything that writes to the calendar or clock waits for a yes
 - Free chat in English and Korean with Gemma 4 E2B (Apache-2.0) through [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM).

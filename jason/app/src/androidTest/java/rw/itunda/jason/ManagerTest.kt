@@ -66,6 +66,24 @@ class ManagerTest {
         manager.enabled = false
     }
 
+    @Test fun movesAndCancelsAnEvent() {
+        createCalendar()
+        val tools = DeviceTools(context)
+        val start = LocalDateTime.now().plusDays(5).withHour(15).withMinute(0).withSecond(0).withNano(0)
+        tools.perform(Action.Event("Dentist check", start, 60))
+        Thread.sleep(1000)
+        fun found() = findEvents(
+            readEvents(context, start.toLocalDate().atStartOfDay(), start.toLocalDate().plusDays(1).atStartOfDay()),
+            "dentist check", start.toLocalDate(), LocalDateTime.now(),
+        )
+        tools.perform(Action.Move(found().first(), start.plusHours(1)))
+        Thread.sleep(1000)
+        assertTrue(found().toString(), found().first().start == start.plusHours(1))
+        found().forEach { tools.perform(Action.Cancel(it)) }
+        Thread.sleep(1000)
+        assertTrue(found().toString(), found().isEmpty())
+    }
+
     @Test fun screenShowsWhatJasonSays() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             Thread.sleep(5000)

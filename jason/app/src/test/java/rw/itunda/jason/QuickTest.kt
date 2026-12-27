@@ -27,6 +27,13 @@ class QuickTest {
         assertEquals(Quick.CancelCalls, quick("cancel my alarms"))
     }
 
+    @Test fun changes() {
+        assertEquals(Quick.Cancel("dentist", "tomorrow"), quick("cancel my dentist tomorrow"))
+        assertEquals(Quick.Move("dentist", "", "friday", LocalTime.of(15, 0)), quick("move dentist to friday at 3"))
+        assertEquals(Quick.Alarm(7, 0, daily = true), quick("wake me every day at 7"))
+        assertNull(quick("cancel the 5 minute timer"))
+    }
+
     @Test fun days() {
         assertEquals(Quick.Today, quick("What's on today?"))
         assertEquals(Quick.Tomorrow, quick("tomorrow"))

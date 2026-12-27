@@ -26,6 +26,9 @@ private val CALL = Regex("(.*?)\\s*전화$PLEASE")
 private val CALLS = Regex("(?:내 )?(?:알람|전화)(?: ?목록)?(?:은|이)?(?: ?(?:뭐야|뭐 ?있어|알려$PLEASE|보여$PLEASE))?")
 private val CANCEL_CALLS = Regex("(?:내 )?(?:모든 )?(?:알람|전화)(?: ?예약)?(?:을|를)? ?(?:다 )?(?:취소|꺼|지워|삭제)$PLEASE")
 private val CALL_BEFORE = Regex("(?:일정|약속|회의) ?(?:하기 )?전에(?:는)? ?전화(하지 ?마)?$PLEASE(?:라)?")
+private val CANCEL_EVENT = Regex("(.+?)\\s*(?:은|는|을|를)?\\s*(?:취소|삭제)\\s*(?:해\\s*(?:줘|줄래|주세요|라)?|줘)")
+private const val TARGET = "((?:(?:오늘|내일|모레|[월화수목금토일]요일)\\s*)?(?:(?:오전|오후|아침|낮|저녁|밤)\\s*)?(?:\\d{1,2}|열두|열한|열|한|두|세|네|다섯|여섯|일곱|여덟|아홉)\\s*시(?:\\s*반|\\s*\\d{1,2}\\s*분)?|오늘|내일|모레|[월화수목금토일]요일)"
+private val MOVE_EVENT = Regex("(.+?)(?:을|를)?\\s+$TARGET\\s*(?:으로|로)\\s*(?:옮겨|바꿔|변경해|변경|미뤄|당겨)$PLEASE")
 private val ADD_EVENT = Regex("(.*?)\\s*(?:추가|등록|잡아|넣어)$PLEASE")
 private val TELL = Regex("(.+?)\\s*알려$PLEASE")
 /** "약 먹으라고" names the thing "약 먹기". */
@@ -79,6 +82,12 @@ internal fun quickKo(text: String, question: Boolean): Quick? {
     // What to remember may well be something they cannot or did not do.
     REMEMBER_KO.matchEntire(text)?.let { return Quick.Remember(it.groupValues[1]) }
     FORGET.matchEntire(text)?.let { return Quick.Forget(it.groupValues[1]) }
+    if (!question) {
+        MOVE_EVENT.matchEntire(text)?.destructured?.let { (what, to) ->
+            return Quick.Move(title(what), day(what), day(to), timeIn(to))
+        }
+        CANCEL_EVENT.matchEntire(text)?.let { return Quick.Cancel(title(it.groupValues[1]), day(it.groupValues[1])) }
+    }
     if (!question) DONE_KO.matchEntire(text)?.let { return Quick.Done(it.groupValues[1]) }
     if (question || NOT_NOW.containsMatchIn(text)) return null
     if (WAKE.matches(text) && "타이머" !in text) {
