@@ -17,6 +17,8 @@ sealed interface Quick {
     data class CallIn(val minutes: Int) : Quick
     data class CallBefore(val on: Boolean) : Quick
     data object Calls : Quick
+    data class Places(val ask: PlaceAsk) : Quick
+    data class Ready(val minutes: Int) : Quick
     data object CancelCalls : Quick
     data object Today : Quick
     data object Tomorrow : Quick
@@ -137,13 +139,15 @@ fun quick(text: String): Quick? {
         "forget that", "forget it", "그거 잊어", "잊어버려", "잊어줘" -> return Quick.ForgetLast
     }
     if (t.any { it in '가'..'힣' }) {
-        val bare = text.trim().trimEnd('.', '!', '?', '。', '？')
         quickKo(bare, question = text.trim().endsWith("?") || text.trim().endsWith("？"))?.let { return it }
     }
     CALL_IN.matchEntire(t)?.let { return Quick.CallIn(it.groupValues[1].toInt()) }
     CALL_AT.matchEntire(t)?.destructured?.let { (before, h, m, half, after, about) ->
         return clock(h, m, half.replace(".", ""))?.let { Quick.Alarm(it.hour, it.minute, before.ifEmpty { after }, about) }
     }
+    val bare = text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\'')
+    readyIn(bare)?.let { return Quick.Ready(it) }
+    quickPlace(bare)?.let { return Quick.Places(it) }
     change(text.trim().trimEnd('.', '!', '?', '。', '？'))?.let { return it }
     command(text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null

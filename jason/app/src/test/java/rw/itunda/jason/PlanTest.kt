@@ -7,6 +7,18 @@ import org.junit.Test
 
 class PlanTest {
     private val prefs = Prefs()
+
+    @Test fun knowsWhenToLeave() {
+        val start = java.time.LocalDateTime.of(2026, 12, 28, 15, 0)
+        val dentist = Event("치과", start, start.plusHours(1))
+        val travel: Travel = { 40 }
+        fun due(minutesBefore: Long) = dueNudges(start.minusMinutes(minutesBefore), listOf(dentist), prefs, emptySet(), travel)
+            .filter { it is Nudge.Before || it is Nudge.Leave }.map { it.javaClass.simpleName }
+        assertTrue(due(75).isEmpty())
+        assertTrue(due(70) == listOf("Before"))
+        assertTrue(due(40) == listOf("Leave"))
+        assertTrue(due(10) == listOf("Leave"))
+    }
     private fun at(day: Int, hour: Int, minute: Int = 0) = LocalDateTime.of(2027, 1, day, hour, minute)
     private fun event(title: String, start: LocalDateTime, minutes: Long = 60) =
         Event(title, start, start.plusMinutes(minutes))

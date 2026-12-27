@@ -20,6 +20,9 @@ import kotlin.concurrent.thread
 class Manager(private val context: Context) {
     private val store = context.getSharedPreferences("manager", Context.MODE_PRIVATE)
     private val memory = Memory(context)
+    val places = Places(context)
+    private val travel: Travel = { places.forEvent(it)?.travel }
+    private fun note(event: Event) = places.note(event, korean = false)
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
@@ -40,12 +43,14 @@ class Manager(private val context: Context) {
             LocalTime.ofSecondOfDay(store.getInt("morning", 7 * 3600).toLong()),
             LocalTime.ofSecondOfDay(store.getInt("evening", 22 * 3600).toLong()),
             store.getInt("lead", 60),
+            store.getInt("ready", 30),
         )
         set(value) {
             store.edit()
                 .putInt("morning", value.morning.toSecondOfDay())
                 .putInt("evening", value.evening.toSecondOfDay())
                 .putInt("lead", value.leadMinutes)
+                .putInt("ready", value.readyMinutes)
                 .apply()
             run()
         }
@@ -60,13 +65,13 @@ class Manager(private val context: Context) {
 
     fun briefing(now: LocalDateTime = LocalDateTime.now()): String =
         if (!context.canReadCalendar()) "I can't see your calendar yet. Allow calendar access for Jason in Settings."
-        else morningBrief(now.toLocalDate(), events(now), memory.tasks, prefs)
+        else morningBrief(now.toLocalDate(), events(now), memory.tasks, prefs, travel, ::note)
 
     fun upcoming(now: LocalDateTime = LocalDateTime.now()): List<Event> = events(now).filter { it.end.isAfter(now) }
 
     fun evening(now: LocalDateTime = LocalDateTime.now()): String =
         if (!context.canReadCalendar()) "I can't see your calendar yet. Allow calendar access for Jason in Settings."
-        else eveningBrief(now.toLocalDate(), events(now), memory.tasks, prefs)
+        else eveningBrief(now.toLocalDate(), events(now), memory.tasks, prefs, travel, ::note)
 
     /** The latest notification, so that tapping it can show it in full. */
     fun lastMessage(): Pair<String, String>? {
@@ -87,18 +92,21 @@ class Manager(private val context: Context) {
         val cutoff = now.toLocalDate().minusDays(1).toString()
         val shown = store.getStringSet("shown", emptySet())!!.filter { it >= cutoff }.toMutableSet()
         if (canNotify()) {
-            dueNudges(now, events, prefs, shown).forEach {
-                if (it is Nudge.Before && callBefore) {
-                    val calls = Calls(context)
-                    // Booked for now, so it rings at once.
-                    calls.book(now, it.event.title, jasonKorean())
-                } else show(it, events, now)
+            dueNudges(now, events, prefs, shown, travel).forEach {
+                val about = when {
+                    !callBefore -> null
+                    it is Nudge.Before -> it.event.title
+                    it is Nudge.Leave -> it.event.title + if (jasonKorean()) " 출발" else ", leaving"
+                    else -> null
+                }
+                // Booked for now, so it rings at once.
+                if (about != null) Calls(context).book(now, about, jasonKorean()) else show(it, events, now)
                 shown += it.key
             }
         }
         store.edit().putStringSet("shown", shown).apply()
 
-        val at = nextWake(now, events, prefs).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val at = nextWake(now, events, prefs, travel).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         book(at, wake)
     }
 
@@ -118,9 +126,12 @@ class Manager(private val context: Context) {
     private fun show(nudge: Nudge, events: List<Event>, now: LocalDateTime) {
         val day = nudge.at.toLocalDate()
         val (title, body) = when (nudge) {
-            is Nudge.Morning -> "Good morning. Here's your day" to morningBrief(day, events, memory.tasks, prefs)
-            is Nudge.Evening -> "Wrapping up today" to eveningBrief(day, events, memory.tasks, prefs)
-            is Nudge.Before -> "Up next: ${nudge.event.title}" to beforeText(now, nudge.event)
+            is Nudge.Morning -> "Good morning. Here's your day" to morningBrief(day, events, memory.tasks, prefs, travel, ::note)
+            is Nudge.Evening -> "Wrapping up today" to eveningBrief(day, events, memory.tasks, prefs, travel, ::note)
+            is Nudge.Before -> "Up next: ${nudge.event.title}" to
+                beforeText(now, nudge.event, travel(nudge.event), places.forEvent(nudge.event)?.items.orEmpty())
+            is Nudge.Leave -> "Time to leave: ${nudge.event.title}" to
+                leaveText(now, nudge.event, places.forEvent(nudge.event)?.items.orEmpty())
         }
         store.edit().putString("title", title).putString("body", body).apply()
         ChatLog(context).add(mine = false, text = "$title\n$body")

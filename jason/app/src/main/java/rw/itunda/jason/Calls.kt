@@ -121,7 +121,9 @@ class Calls(private val context: Context) {
         val manager = Manager(context)
         val today = LocalDate.now()
         val plan = if (call.korean) {
-            koBrief("오늘", manager.events().filter { it.start.toLocalDate() == today }.sortedBy { it.start }, Memory(context).tasks)
+            koBrief("오늘", manager.events().filter { it.start.toLocalDate() == today }.sortedBy { it.start }, Memory(context).tasks) {
+                manager.places.note(it, korean = true)
+            }
         } else manager.briefing()
         return "$greeting\n$plan"
     }

@@ -19,13 +19,13 @@ fun koTime(time: LocalTime): String =
 fun koDate(at: LocalDateTime): String = "${at.monthValue}월 ${at.dayOfMonth}일(${KO_DAY[at.dayOfWeek.value - 1]}) ${koTime(at.toLocalTime())}"
 
 /** A day's plan, or several days', in Korean. */
-fun koBrief(label: String, events: List<Event>, tasks: List<String>): String = buildString {
+fun koBrief(label: String, events: List<Event>, tasks: List<String>, note: (Event) -> String = { "" }): String = buildString {
     if (events.isEmpty()) appendLine("$label 일정은 없어.")
     else {
         appendLine("$label 일정 ${events.size}개야.")
         events.forEach {
             val time = if (it.allDay) "종일" else koTime(it.start.toLocalTime())
-            appendLine("$time ${it.title}")
+            appendLine("$time ${it.title}${note(it)}")
         }
     }
     if (tasks.isNotEmpty()) appendLine("할 일: ${tasks.take(5).joinToString(", ")}")
@@ -46,6 +46,7 @@ fun help(korean: Boolean): String = if (korean) {
     """
     이렇게 말해 봐.
     내일 3시 치과 일정 추가해줘
+    치과까지 40분 걸려 · 치과 갈 때 보험증 챙겨 · 치과 준비물 뭐야
     치과 4시로 옮겨줘 · 내일 치과 취소해 줘 · 매일 7시에 깨워줘
     오늘 일정 · 내일 일정 · 이번 주 일정
     우유 사기 할 일에 추가해줘 · 할 일 뭐야 · 우유 사기 다 했어
@@ -58,6 +59,7 @@ fun help(korean: Boolean): String = if (korean) {
     """
     Try saying:
     add dentist tomorrow at 3
+    it takes 40 minutes to get to the dentist · bring my card to the dentist
     move dentist to 4 · cancel dentist tomorrow · wake me every day at 7
     today · tomorrow · this week
     add to my list: buy milk · my to-do list · I finished buy milk
@@ -73,7 +75,7 @@ fun dayReply(manager: Manager, memory: Memory, korean: Boolean, tomorrow: Boolea
     if (!korean) return "${if (tomorrow) "Tomorrow" else "Your day"}\n" + if (tomorrow) manager.evening() else manager.briefing()
     val day = LocalDate.now().plusDays(if (tomorrow) 1 else 0)
     val events = manager.events().filter { it.start.toLocalDate() == day }.sortedBy { it.start }
-    return koBrief(if (tomorrow) "내일" else "오늘", events, memory.tasks)
+    return koBrief(if (tomorrow) "내일" else "오늘", events, memory.tasks) { manager.places.note(it, korean = true) }
 }
 
 /** What the phone and the model are doing, for "speed check". */
@@ -89,4 +91,37 @@ fun speedText(context: Context, loaded: Boolean, last: String): String {
         if (loaded) "Free chat model: in memory" else "Free chat model: not loaded",
         last,
     ).joinToString("\n")
+}
+
+/** Changes to when and how he reminds. */
+fun settingReply(manager: Manager, request: Quick, korean: Boolean): String {
+    fun tr(en: String, ko: String) = if (korean) ko else en
+    return when (request) {
+        is Quick.Briefing -> {
+            manager.prefs = if (request.morning) manager.prefs.copy(morning = request.time) else manager.prefs.copy(evening = request.time)
+            val time = request.time.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", Locale.US))
+            tr(
+                "Okay, your ${if (request.morning) "morning" else "evening"} briefing is at $time.",
+                "알겠어, ${if (request.morning) "아침" else "저녁"} 브리핑은 ${koTime(request.time)}에 할게.",
+            )
+        }
+        is Quick.Lead -> {
+            manager.prefs = manager.prefs.copy(leadMinutes = request.minutes.coerceIn(5, 240))
+            tr("Okay, I'll remind you ${manager.prefs.leadMinutes} minutes before.", "알겠어, ${manager.prefs.leadMinutes}분 전에 알려줄게.")
+        }
+        is Quick.Ready -> {
+            manager.prefs = manager.prefs.copy(readyMinutes = request.minutes)
+            tr("Okay, ${request.minutes} minutes to get ready.", "알겠어, 준비 시간은 ${request.minutes}분.")
+        }
+        is Quick.Reminders -> {
+            manager.enabled = request.on
+            if (request.on) tr("Reminders are on.", "알림 켰어.") else tr("Reminders are off.", "알림 껐어.")
+        }
+        is Quick.CallBefore -> {
+            manager.callBefore = request.on
+            if (request.on) tr("Okay, I'll call before your events.", "알겠어, 일정 전에는 전화할게.")
+            else tr("Okay, I'll just message.", "알겠어, 메시지만 보낼게.")
+        }
+        else -> ""
+    }
 }

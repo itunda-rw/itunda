@@ -55,6 +55,8 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var visible = false
     private var quoteNext: String? = null
     private var about: String? = null
+    /** The place he just asked the travel time of. */
+    private var askedPlace: String? = null
     /** Words for the model that are waiting for it to be downloaded. */
     private var waiting: String? = null
     private var downloading: Job? = null
@@ -135,7 +137,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private fun tr(en: String, ko: String) = if (korean) ko else en
 
     private fun actionable(text: String): Boolean =
-        (pending.isNotEmpty() && yesOrNo(text) != null) || quick(text) != null ||
+        (pending.isNotEmpty() && yesOrNo(text) != null) || quick(text) != null || (askedPlace != null && minutesIn(text) != null) ||
             planIn(text, LocalDateTime.now()) != null || factIn(text) != null
 
     private fun read(notes: List<Note>) {
@@ -161,6 +163,14 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val yes = yesOrNo(text)
         if (pending.isNotEmpty() && yes != null) return answer(yes)
         pending.clear()
+        // "40분" right after he asked how long it takes to get somewhere.
+        val going = askedPlace.also { askedPlace = null }
+        val minutes = minutesIn(text)
+        if (going != null && minutes != null) {
+            changed(manager.places.handle(PlaceAsk.Travel(going, minutes), korean))
+            viewModelScope.launch(Dispatchers.IO) { manager.run() }
+            return
+        }
         when (val request = quick(text)) {
             is Quick.Timer -> offer(Action.Timer(request.seconds, ""))
             is Quick.Alarm -> offer(Action.Alarm(dateFor(request.day, LocalTime.of(request.hour, request.minute)), request.about, request.daily))
@@ -172,10 +182,6 @@ class Brain(app: Application) : AndroidViewModel(app) {
             is Quick.CallIn -> {
                 val at = LocalDateTime.now().plusMinutes(request.minutes.coerceIn(1, 1440).toLong())
                 say(tools.perform(Action.Alarm(at, ""), korean))
-            }
-            is Quick.CallBefore -> {
-                manager.callBefore = request.on
-                say(if (request.on) tr("Okay, I'll call before your events.", "알겠어, 일정 전에는 전화할게.") else tr("Okay, I'll just message.", "알겠어, 메시지만 보낼게."))
             }
             Quick.Calls -> say(
                 Calls(getApplication()).all.joinToString("\n") {
@@ -210,22 +216,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
                 }
             }
             Quick.Tasks -> say(memory.tasks.joinToString("\n").ifEmpty { tr("Your to-do list is empty.", "할 일이 없어.") })
-            is Quick.Briefing -> {
-                manager.prefs = if (request.morning) manager.prefs.copy(morning = request.time) else manager.prefs.copy(evening = request.time)
-                say(
-                    tr(
-                        "Okay, your ${if (request.morning) "morning" else "evening"} briefing is at ${request.time.format(CLOCK_FORMAT)}.",
-                        "알겠어, ${if (request.morning) "아침" else "저녁"} 브리핑은 ${koTime(request.time)}에 할게.",
-                    ),
-                )
-            }
-            is Quick.Lead -> {
-                manager.prefs = manager.prefs.copy(leadMinutes = request.minutes.coerceIn(5, 240))
-                say(tr("Okay, I'll remind you ${manager.prefs.leadMinutes} minutes before.", "알겠어, ${manager.prefs.leadMinutes}분 전에 알려줄게."))
-            }
-            is Quick.Reminders -> {
-                manager.enabled = request.on
-                say(if (request.on) tr("Reminders are on.", "알림 켰어.") else tr("Reminders are off.", "알림 껐어."))
+            is Quick.Briefing, is Quick.Lead, is Quick.Ready, is Quick.Reminders, is Quick.CallBefore ->
+                say(settingReply(manager, request, korean))
+            is Quick.Places -> {
+                changed(manager.places.handle(request.ask, korean))
+                viewModelScope.launch(Dispatchers.IO) { manager.run() }
             }
             Quick.Learned -> say(
                 memory.facts.takeLast(8).joinToString("\n")
@@ -321,8 +316,16 @@ class Brain(app: Application) : AndroidViewModel(app) {
             val result = tools.perform(action, korean)
             viewModelScope.launch(Dispatchers.IO) { manager.run() }
             changed(result)
+            if (action is Action.Event) askTravel(action.title)
         } else say(tr("Okay, I won't.", "알겠어, 안 할게."))
         inbox.poke()
+    }
+
+    /** A manager needs to know how far it is to say when to leave. Asked once per place. */
+    private fun askTravel(title: String) {
+        if (placeFor(manager.places.all, title)?.travel != null || Regex("통화|\\bcall\\b", RegexOption.IGNORE_CASE).containsMatchIn(title)) return
+        askedPlace = title
+        say(tr("How long does it take to get there? Say like \"40 minutes\".", "거기까지 얼마나 걸려? \"40분\"처럼 말해주면 출발 시간 챙길게."))
     }
 
     /** Free chat. Loads the model first if it is not in memory. */
@@ -508,6 +511,5 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         val CALL_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM h:mm a", Locale.US)
-        val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
     }
 }
