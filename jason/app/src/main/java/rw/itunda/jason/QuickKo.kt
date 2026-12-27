@@ -22,7 +22,9 @@ private val BRIEFING_KO = Regex("(아침|저녁) ?브리핑(?:은|을)? .*시.*"
 private val LEAD_KO = Regex("(?:일정|약속|회의) ?(?:하기 )?(\\d{1,3}) ?분 ?전에 ?알려$PLEASE")
 private val WAKE = Regex(".*(?:깨워$PLEASE|알람(?: ?(?:을)?)? ?(?:맞춰|설정|켜)?$PLEASE)")
 private val ADD_EVENT = Regex("(.*?)\\s*(?:추가|등록|잡아|넣어)$PLEASE")
-private val TELL = Regex("(.+?)\\s*(?:(?:하)?라고|다고)?\\s*알려$PLEASE")
+private val TELL = Regex("(.+?)\\s*알려$PLEASE")
+/** "약 먹으라고" names the thing "약 먹기". */
+private val TO_DO = Regex("(?:으)?라고$")
 private val PLAN_NOUN = Regex(".*(?:회의|미팅|약속|수업|병원|치과|예약|면접|발표|점심|저녁 식사)")
 private val NOT_NOW = Regex("취소|삭제|어제|못 |안 ?돼|말자|였|했|하지 ?마")
 private val DAY_WORD = Regex("오늘|내일 ?모레|내일|모레|[월화수목금토일]요일")
@@ -65,6 +67,9 @@ internal fun quickKo(text: String, question: Boolean): Quick? {
         val time = timeIn(text.substringAfter("브리핑")) ?: return null
         return Quick.Briefing(morning, LocalTime.of(time.hour % 12 + if (morning) 0 else 12, time.minute))
     }
+    // What to remember may well be something they cannot or did not do.
+    REMEMBER_KO.matchEntire(text)?.let { return Quick.Remember(it.groupValues[1]) }
+    FORGET.matchEntire(text)?.let { return Quick.Forget(it.groupValues[1]) }
     if (question || NOT_NOW.containsMatchIn(text)) return null
     if (WAKE.matches(text) && "타이머" !in text) {
         val time = timeIn(text) ?: return null
@@ -77,10 +82,8 @@ internal fun quickKo(text: String, question: Boolean): Quick? {
         }
     }
     ADD_EVENT.matchEntire(text)?.let { return event(text, it.groupValues[1]) }
-    TELL.matchEntire(text)?.let { return event(text, it.groupValues[1]) }
+    TELL.matchEntire(text)?.let { return event(text, it.groupValues[1].replace(TO_DO, "기")) }
     if (PLAN_NOUN.matches(text) && day(text).isNotEmpty()) return event(text, text)
-    REMEMBER_KO.matchEntire(text)?.let { return Quick.Remember(it.groupValues[1]) }
-    FORGET.matchEntire(text)?.let { return Quick.Forget(it.groupValues[1]) }
     DONE_KO.matchEntire(text)?.let { return Quick.Done(it.groupValues[1]) }
     return null
 }

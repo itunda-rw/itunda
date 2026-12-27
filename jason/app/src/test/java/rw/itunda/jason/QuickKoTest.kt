@@ -10,7 +10,7 @@ class QuickKoTest {
         assertEquals(Quick.Event("에릭 회의", "tomorrow", LocalTime.of(15, 0)), quick("내일 3시 에릭 회의"))
         assertEquals(Quick.Event("치과", "tomorrow", LocalTime.of(15, 0)), quick("내일 3시에 치과 일정 추가해줘"))
         assertEquals(Quick.Event("엄마 생신", "dayafter", LocalTime.of(18, 30)), quick("모레 저녁 6시 반 엄마 생신 캘린더에 넣어줘"))
-        assertEquals(Quick.Event("약 먹으", "", LocalTime.of(21, 0)).time, (quick("밤 9시에 약 먹으라고 알려줘") as Quick.Event).time)
+        assertEquals(Quick.Event("약 먹기", "", LocalTime.of(21, 0)), quick("밤 9시에 약 먹으라고 알려줘"))
     }
 
     @Test fun todos() {
