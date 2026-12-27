@@ -9,6 +9,15 @@ dump() {
     awk -v p="$pid" '$3 == p' logcat.txt | grep -v ' V ' | tail -90
     echo "---- system"
     grep -E "Process rw.itunda.jason|lowmemorykiller|lmkd|Fatal signal|beginning of crash|DEBUG +:" logcat.txt | tail -60
+    echo "---- crash buffer"
+    adb logcat -b crash -d | tail -60
+    echo "---- what Gradle kept"
+    grep -rhE -A25 "FATAL EXCEPTION|<failure|Fatal signal" app/build/outputs/androidTest-results | head -80
+    echo "---- the screen test on its own"
+    adb logcat -c
+    adb shell am instrument -w -e class 'rw.itunda.jason.ManagerTest#screenShowsWhatJasonSays' \
+        rw.itunda.jason.test/androidx.test.runner.AndroidJUnitRunner
+    adb logcat -d | grep -E -A25 "FATAL EXCEPTION|Fatal signal|has died" | head -80
     exit 1
 }
 ./gradlew :app:connectedDebugAndroidTest -PjasonAbi=x86_64 --no-daemon || dump
