@@ -70,12 +70,14 @@ class ManagerTest {
         createCalendar()
         val tools = DeviceTools(context)
         val start = LocalDateTime.now().plusDays(5).withHour(15).withMinute(0).withSecond(0).withNano(0)
-        tools.perform(Action.Event("Dentist check", start, 60))
+        val added = tools.perform(Action.Event("Dentist check", start, 60))
         Thread.sleep(1000)
+        fun around() = readEvents(context, start.toLocalDate().minusDays(1).atStartOfDay(), start.toLocalDate().plusDays(2).atStartOfDay())
         fun found() = findEvents(
             readEvents(context, start.toLocalDate().atStartOfDay(), start.toLocalDate().plusDays(1).atStartOfDay()),
             "dentist check", start.toLocalDate(), LocalDateTime.now(),
         )
+        assertTrue("$added; wanted $start; calendar has ${around()}", found().isNotEmpty())
         tools.perform(Action.Move(found().first(), start.plusHours(1)))
         Thread.sleep(1000)
         assertTrue(found().toString(), found().first().start == start.plusHours(1))

@@ -282,20 +282,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     /** Moving or cancelling starts with finding the one event meant, and always asks before doing it. */
     private fun change(said: String, words: String, day: String, action: (Event) -> Action) {
-        val app = getApplication<Application>()
-        if (!app.canReadCalendar()) return say(tr("Allow calendar access for Jason first.", "먼저 캘린더 권한을 허용해 줘."))
-        val now = LocalDateTime.now()
-        val found = findEvents(readEvents(app, now.toLocalDate().atStartOfDay(), now.plusDays(30)), words, dateOf(day, now.toLocalDate()), now)
-        val first = found.firstOrNull()
-        when {
-            // Nothing like that in the calendar, so it was probably just talk.
-            first == null -> if (day.isEmpty()) ask(said) else say(tr("I couldn't find that on your calendar.", "캘린더에서 못 찾았어."))
-            found.any { it.title != first.title } || (day.isEmpty() && found.map { it.start }.distinct().size > 1 && !first.repeats) -> say(
-                tr("Which one? Say its name and day.\n", "어느 거야? 이름이랑 날짜를 말해줘.\n") +
-                    found.take(5).joinToString("\n") { if (korean) "${koDate(it.start)} ${it.title}" else "${it.start.format(CALL_FORMAT)} ${it.title}" },
-            )
-            first.repeats || first.allDay -> say(tr("That one repeats or lasts all day. Please change it in your calendar app.", "반복되거나 종일인 일정은 캘린더 앱에서 바꿔줘."))
-            else -> offer(action(first))
+        when (val found = lookUp(getApplication(), words, day, korean)) {
+            is Found.One -> offer(action(found.event))
+            is Found.Reply -> say(found.text)
+            Found.Talk -> ask(said)
         }
     }
 
@@ -316,19 +306,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun offer(action: Action) {
         pending += action
-        say(action.question(korean) + warning(action))
-    }
-
-    /** A manager says so when the time is already taken. */
-    private fun warning(action: Action): String {
-        val (start, minutes, except) = when (action) {
-            is Action.Event -> Triple(action.start, action.minutes, -1L)
-            is Action.Move -> Triple(action.to, java.time.Duration.between(action.event.start, action.event.end).toMinutes().toInt(), action.event.id)
-            else -> return ""
-        }
-        val there = readEvents(getApplication(), start.toLocalDate().atStartOfDay(), start.toLocalDate().plusDays(1).atStartOfDay())
-        val other = clashes(there, start, minutes, except).firstOrNull() ?: return ""
-        return tr("\nCareful, \"${other.title}\" is at that time.", "\n근데 그 시간에 \"${other.title}\" 있어.")
+        say(action.question(korean) + clashWarning(getApplication(), action, korean))
     }
 
     private fun answer(yes: Boolean) {
