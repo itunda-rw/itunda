@@ -4,7 +4,7 @@ A standalone Android assistant that runs an open-weight LLM on the phone.
 Separate from the itunda apps: its own Gradle build, nothing shared.
 
 A personal manager that runs on the phone. The manager work is plain code, so it is instant and
-predictable. A language model is used for one thing only: free chat.
+predictable. A language model is used only for free chat and for talking and looking on calls.
 
 - Everything happens in one chat, in Korean or English. Ask "뭐 할 수 있어?" or "what can you do" for the phrases
 - "7시에 깨워줘" or "call me at 7": Jason rings like a phone call instead of setting an alarm, says it in his own voice
@@ -18,7 +18,11 @@ predictable. A language model is used for one thing only: free chat.
 - Chat in short bubbles, with replies to a chosen message or a few words of it
 - itunda colours, icons and the Pretendard font
 
-You cannot talk to him on a call, and there are no video calls or camera. The version that had them is on the `jason-full-ai` branch.
+## Voice and video calls
+
+The buttons at the top of the chat. Speech is written down by SenseVoice on the phone (about 240 MB, downloaded on the first call).
+On a video call he reacts to a few things the camera notices, and looks with Gemma when your words point at something
+("이거 어때?"). The ears, eyes and camera are loaded only while a call is on. The older all-AI version is on `jason-full-ai`.
 
 The APK is built by `.github/workflows/jason-apk.yml` (artifact `jason-apk`).
 Local build: `cd jason && ./fetch-voice.sh && ./gradlew :app:assembleDebug`.
