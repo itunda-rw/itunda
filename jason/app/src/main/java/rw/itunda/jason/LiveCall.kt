@@ -8,12 +8,17 @@ import android.os.Build
 import android.os.SystemClock
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val HANG_UP = setOf("hang up", "bye bye", "end the call", "끊어", "끊어요", "이제 끊을게", "끊을게")
+/** Quiet on both sides, in milliseconds, before he says something himself. Once a call. */
+private const val LULL = 30_000L
+
 private val EARPHONES = setOf(
     AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
     AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
@@ -101,7 +106,51 @@ class LiveCall(
             else -> "연결 중… · Connecting"
         }
 
-    fun start(video: Boolean) {
+    private var lastSound = 0L
+    private var manners: Job? = null
+    private var leaving = false
+
+    /** He picks up like a person, and speaks up once if it goes quiet. */
+    private fun mind(greet: Boolean) {
+        manners = scope.launch {
+            val manager = Manager(app)
+            if (greet) {
+                val events = withContext(Dispatchers.IO) { manager.upcoming() }
+                if (rang == null && held.isEmpty() && !brain.busy) {
+                    val hello = greetingText(LocalDateTime.now(), events, brain.korean)
+                    say(hello)
+                    cutIn = "(You picked up saying: \"$hello\")\n"
+                }
+            }
+            lastSound = SystemClock.elapsedRealtime()
+            while (true) {
+                delay(3_000)
+                if (brain.busy || speaking || muted || held.isNotEmpty() || brain.waitingForAnswer || !hearing.listening) {
+                    lastSound = SystemClock.elapsedRealtime()
+                } else if (SystemClock.elapsedRealtime() - lastSound > LULL) {
+                    val events = withContext(Dispatchers.IO) { manager.upcoming() }
+                    val words = lullText(LocalDateTime.now(), events, Memory(app).tasks, brain.korean)
+                    say(words)
+                    cutIn = "(It was quiet, so you said: \"$words\")\n"
+                    return@launch
+                }
+            }
+        }
+    }
+
+    /** Says goodbye before the line drops. */
+    private fun leave() {
+        leaving = true
+        brain.abandon()
+        say(goodbyeText(LocalDateTime.now(), lastKorean))
+        scope.launch {
+            delay(600)
+            for (i in 1..30) if (speaking) delay(150)
+            end()
+        }
+    }
+
+    fun start(video: Boolean, greet: Boolean = true) {
         if (active) return
         if (!hearing.mayHear()) return
         ListenService.stopAsked = { scope.launch { end() } }
@@ -118,6 +167,9 @@ class LiveCall(
         route(true)
         hearing.call(true)
         brain.started(video)
+        leaving = false
+        lastKorean = brain.korean
+        mind(greet)
     }
 
     /** Set when this call is one he rang them for. */
@@ -127,7 +179,7 @@ class LiveCall(
 
     /** They picked up his call: he says why he rang, and then it is an ordinary call. */
     fun answer(ringing: Ringing) {
-        start(video = false)
+        start(video = false, greet = false)
         if (!active) return
         rang = ringing
         loudEnough()
@@ -157,6 +209,7 @@ class LiveCall(
     fun end() {
         val was = kind.value ?: return
         kind.value = null
+        manners?.cancel()
         holding?.cancel()
         held = ""
         tone = null
@@ -234,9 +287,10 @@ class LiveCall(
     }
 
     private fun overheard(text: String) {
-        if (!active) return
+        if (!active || leaving) return
+        lastSound = SystemClock.elapsedRealtime()
         val word = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
-        if (word in HANG_UP) return end()
+        if (word in HANG_UP) return leave()
         val talking = speaking
         if ((talking || SystemClock.elapsedRealtime() < echoUntil) && isEcho(text, saying)) {
             speaker?.soften(false)

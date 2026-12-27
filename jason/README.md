@@ -23,6 +23,7 @@ predictable. A language model is used only for free chat and for talking and loo
 ## Voice and video calls
 
 The buttons at the top of the chat. Speech is written down by SenseVoice on the phone (about 240 MB, downloaded on the first call).
+He picks up with a hello that mentions what is coming soon, speaks up once after a long silence, and says goodbye.
 On a video call he reacts to a few things the camera notices, and looks with Gemma when your words point at something
 ("이거 어때?"). The ears, eyes and camera are loaded only while a call is on. The older all-AI version is on `jason-full-ai`.
 
