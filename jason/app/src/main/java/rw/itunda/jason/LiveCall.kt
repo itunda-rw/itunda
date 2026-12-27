@@ -6,6 +6,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -119,6 +120,40 @@ class LiveCall(
         brain.started(video)
     }
 
+    /** Set when this call is one he rang them for. */
+    private var rang: Ringing? = null
+    private var volumeBefore: Int? = null
+    val snoozeLabel: String? get() = rang?.let { if (it.korean) "5분 뒤 다시" else "Again in 5 min" }
+
+    /** They picked up his call: he says why he rang, and then it is an ordinary call. */
+    fun answer(ringing: Ringing) {
+        start(video = false)
+        if (!active) return
+        rang = ringing
+        loudEnough()
+        Journal(app).record("(you phoned them)", ringing.words, LocalDateTime.now())
+        say(ringing.words)
+    }
+
+    fun snooze() {
+        val ringing = rang ?: return
+        Calls(app).book(LocalDateTime.now().plusMinutes(5), ringing.about, ringing.korean)
+        end()
+    }
+
+    /** A wake-up must not be lost to a call volume left low. It is put back afterwards. */
+    private fun loudEnough() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        runCatching {
+            val wanted = audio.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL) * 4 / 5
+            val now = audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+            if (now < wanted) {
+                audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, wanted, 0)
+                volumeBefore = now
+            }
+        }
+    }
+
     fun end() {
         val was = kind.value ?: return
         kind.value = null
@@ -129,6 +164,11 @@ class LiveCall(
         asking = null
         wantsPicture.value = false
         brain.abandon()
+        rang = null
+        volumeBefore?.let {
+            runCatching { app.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_VOICE_CALL, it, 0) }
+        }
+        volumeBefore = null
         hearing.call(false)
         speaker?.shutdown()
         speaker = null

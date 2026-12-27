@@ -90,6 +90,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             brain.call.kind.collect { kind ->
                 web.keepScreenOn = kind != null
+                // A call he made showed over the lock screen; the chat behind it must not.
+                if (kind == null && overLock) {
+                    showOverLock(false)
+                    moveTaskToBack(true)
+                }
                 if (kind == "video") camera.start() else camera.stop()
             }
         }
@@ -101,6 +106,34 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { brain.screen.collect { draw(it) } }
         }
+        pickUp()
+    }
+
+    private var overLock = false
+
+    private fun showOverLock(on: Boolean) {
+        overLock = on
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        }
+    }
+
+    private fun pickUp() {
+        val ringing = Ringing.take(applicationContext) ?: return
+        showOverLock(true)
+        brain.call.answer(ringing)
+        if (!brain.call.active) showOverLock(false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pickUp()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pickUp()
     }
 
     private fun draw(state: String) {

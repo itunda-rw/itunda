@@ -68,4 +68,21 @@ class LiveCallTest {
         }
         ChatLog(context).clear()
     }
+
+    /** Picking up a call he made opens a conversation that says why, and offers to ring again. */
+    @Test fun answeringHisCallStartsAConversation() {
+        ChatLog(context).clear()
+        Ringing("좋은 아침! 일어날 시간이야.", "", korean = true).keep(context)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            Thread.sleep(3000)
+            var brain: Brain? = null
+            scenario.onActivity { brain = ViewModelProvider(it)[Brain::class.java] }
+            scenario.onActivity {
+                assertTrue("no call", brain!!.call.active)
+                assertTrue(brain!!.screen.value, "5분 뒤 다시" in brain!!.screen.value)
+                brain!!.call.end()
+            }
+        }
+        ChatLog(context).clear()
+    }
 }

@@ -1,7 +1,9 @@
 package rw.itunda.jason
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
@@ -60,6 +62,15 @@ class CallActivity : Activity() {
         val words = calls.words(found)
         val ko = found.korean
         ChatLog(this).add(mine = false, text = "📞 $words")
+        // With the microphone allowed and his ears in place, they can simply talk back.
+        val store = ModelStore(applicationContext)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+            EARS.all { store.state(it) == DownloadState.Ready }
+        ) {
+            Ringing(words, found.about, ko).keep(applicationContext)
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            return finish()
+        }
         val voice = speaker ?: Speaker(applicationContext).also { speaker = it }
         draw(
             words,

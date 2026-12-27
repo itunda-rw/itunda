@@ -19,7 +19,7 @@ class JournalDeviceTest {
         journal.notice("내일 발표가 있어", now)
         assertTrue("내일 발표가 있어" in journal.recent(now.plusDays(1)))
         assertNull(journal.takeDue(now))
-        assertEquals("저번에 말한 발표, 어땠어요?", journal.takeDue(now.plusDays(2)))
+        assertEquals("저번에 말한 발표, 어땠어?", journal.takeDue(now.plusDays(2)))
         assertNull(journal.takeDue(now.plusDays(2)))
         journal.clear()
     }

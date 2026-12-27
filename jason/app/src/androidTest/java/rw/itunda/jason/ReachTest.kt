@@ -27,7 +27,7 @@ class ReachTest {
     }
 
     @Test fun messages() {
-        Reach.message(context, "저번에 말한 면접, 어땠어요?")
+        Reach.message(context, "저번에 말한 면접, 어땠어?")
         assertTrue("no message", shown(Reach.MESSAGE_ID))
         assertTrue(ChatLog(context).all().toString().contains("면접"))
         context.getSystemService(NotificationManager::class.java).cancelAll()

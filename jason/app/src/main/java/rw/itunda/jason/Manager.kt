@@ -104,6 +104,15 @@ class Manager(private val context: Context) {
                 shown += it.key
             }
         }
+        if (canNotify()) {
+            checkInDue(now, events, shown)?.let { (event, key) ->
+                val question = checkInText(event.title, jasonKorean())
+                // So that free chat knows what their answer is about.
+                Journal(context).asked(question, event.title, now)
+                Reach.message(context, question)
+                shown += key
+            }
+        }
         store.edit().putStringSet("shown", shown).apply()
 
         val at = nextWake(now, events, prefs, travel).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

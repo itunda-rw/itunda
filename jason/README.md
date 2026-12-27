@@ -11,6 +11,8 @@ predictable. A language model is used only for free chat and for talking and loo
   ([Supertonic 3](https://huggingface.co/Supertone/supertonic-3), OpenRAIL-M, via [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)), and sends a message if you don't pick up
 - "치과까지 40분 걸려" and "치과 갈 때 보험증 챙겨": he says when to leave and what to take
 - Move or cancel events in the chat, a warning when a new time is already taken, and daily calls
+- After an appointment he asks how it went, at most twice a day
+- With the microphone allowed and the ears downloaded, picking up his call starts a two-way conversation
 - Morning briefing, get-ready reminders, evening wrap-up, clash warnings, follow-ups ("how did the interview go?")
 - Plain-code phrases (`Quick.kt`, `QuickKo.kt`) for events, alarms, timers, to-dos and preferences; anything that writes to the calendar or clock waits for a yes
 - Free chat in English and Korean with Gemma 4 E2B (Apache-2.0) through [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM).

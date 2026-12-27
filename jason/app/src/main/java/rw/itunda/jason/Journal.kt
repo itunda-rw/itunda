@@ -28,7 +28,7 @@ fun followUpIn(said: String, now: LocalDateTime): FollowUp? {
 }
 
 fun howDidItGo(topic: String): String =
-    if (topic.first() in 'a'..'z') "How did the $topic go?" else "저번에 말한 $topic, 어땠어요?"
+    if (topic.first() in 'a'..'z') "How did the $topic go?" else "저번에 말한 $topic, 어땠어?"
 
 /** What was said lately and what to ask about. Stays in the app's private storage. */
 class Journal(context: Context) {
@@ -63,6 +63,16 @@ class Journal(context: Context) {
         write("later", waiting.filter { it !== due })
         return due?.let { howDidItGo(it.getString("topic")) }
     }
+
+    /** He asked about [title] on his own: remember the question, and do not ask about it twice. */
+    fun asked(question: String, title: String, now: LocalDateTime) {
+        record("(nothing yet)", question, now)
+        write("later", read("later").filterNot { it.getString("topic") in title.lowercase() })
+        prefs.edit().putBoolean("fresh", true).apply()
+    }
+
+    /** True once after he has started a subject, so that the next chat is told about it. */
+    fun takeFresh(): Boolean = prefs.getBoolean("fresh", false).also { if (it) prefs.edit().remove("fresh").apply() }
 
     fun clear() = prefs.edit().clear().apply()
 

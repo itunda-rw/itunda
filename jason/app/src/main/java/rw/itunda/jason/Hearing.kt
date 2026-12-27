@@ -46,6 +46,8 @@ class Hearing(
 
     fun onScreen(on: Boolean) {
         visible = on
+        // Answering his call, the ears can start before the screen is up.
+        if (on && listening) ListenService.start(app)
     }
 
     private var onCall = false

@@ -137,7 +137,6 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
     }
 
     fun typing() = inbox.typing()
-
     private fun tr(en: String, ko: String) = if (korean) ko else en
 
     private fun actionable(text: String): Boolean =
@@ -371,6 +370,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         }
         busy = true
         dropped = false
+        if (journal.takeFresh()) free.forget()
         free.stay()
         // Something said at once, unless he has just said he is looking.
         if (call.active && photo == null) call.filler(languageOf(text) == "ko")
@@ -427,6 +427,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         when (id) {
             "yes" -> answer(true)
             "no" -> answer(false)
+            "snooze" -> call.snooze()
             "download" -> {
                 setupChoice = null
                 downloader.start()
@@ -480,6 +481,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
             add("yes", tr("Yes", "네"))
             add("no", tr("No", "아니"))
         } else setupChoice?.let { add(it.first, it.second) }
+        call.snoozeLabel?.let { add("snooze", it) }
         screen.value = JSONObject()
             .put("chat", chat.all()).put("typing", busy || composing > 0)
             .put("status", status).put("progress", progress)
