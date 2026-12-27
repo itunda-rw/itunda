@@ -14,6 +14,7 @@ dump() {
     echo "---- what Gradle kept"
     grep -rhE -A25 "FATAL EXCEPTION|<failure|Fatal signal" app/build/outputs/androidTest-results | head -80
     echo "---- the screen test on its own"
+    ./gradlew :app:installDebug :app:installDebugAndroidTest -PjasonAbi=x86_64 --no-daemon -q
     adb logcat -c
     adb shell am instrument -w -e class 'rw.itunda.jason.ManagerTest#screenShowsWhatJasonSays' \
         rw.itunda.jason.test/androidx.test.runner.AndroidJUnitRunner
