@@ -8,12 +8,12 @@ import org.json.JSONObject
 data class Place(val name: String, val travel: Int? = null, val items: List<String> = emptyList())
 
 private val SPACES = Regex("\\s|\\b(the|my)\\b")
-private fun plain(text: String) = text.lowercase().replace(SPACES, "")
+private fun compact(text: String) = text.lowercase().replace(SPACES, "")
 
 /** The place an event is about, going by its title or location. The longest name that fits wins. */
 fun placeFor(places: List<Place>, title: String, location: String? = null): Place? {
-    val said = plain(title + " " + location.orEmpty())
-    return places.filter { plain(it.name).length > 1 && plain(it.name) in said }.maxByOrNull { plain(it.name).length }
+    val said = compact(title + " " + location.orEmpty())
+    return places.filter { compact(it.name).length > 1 && compact(it.name) in said }.maxByOrNull { compact(it.name).length }
 }
 
 private val MINUTES = Regex("(?:약 |한 |about )?(?:(\\d{1,2}) ?(?:시간|hours?))? ?(?:(\\d{1,3}) ?(?:분|minutes?|mins?))?(?: ?(?:정도|쯤))?(?: ?(?:걸려|걸려요|걸림|야|이야))?")
@@ -41,7 +41,7 @@ class Places(context: Context) {
 
     fun forEvent(event: Event): Place? = placeFor(all, event.title, event.place)
 
-    fun find(name: String): Place? = all.firstOrNull { plain(it.name) == plain(name) } ?: placeFor(all, name)
+    fun find(name: String): Place? = all.firstOrNull { compact(it.name) == compact(name) } ?: placeFor(all, name)
 
     private fun save(place: Place) {
         val saved = JSONObject(prefs.getString("places", "{}")!!)
@@ -51,7 +51,7 @@ class Places(context: Context) {
         prefs.edit().putString("places", saved.toString()).commit()
     }
 
-    private fun named(name: String) = all.firstOrNull { plain(it.name) == plain(name) } ?: Place(name.trim())
+    private fun named(name: String) = all.firstOrNull { compact(it.name) == compact(name) } ?: Place(name.trim())
 
     fun travel(name: String, minutes: Int) = save(named(name).copy(travel = minutes.coerceIn(1, 600)))
 

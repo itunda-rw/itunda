@@ -138,6 +138,7 @@ fun quick(text: String): Quick? {
         "forget our conversations", "forget our conversation", "우리 대화 잊어", "대화 잊어", "대화 지워", "대화 지워줘" -> return Quick.ForgetChats
         "forget that", "forget it", "그거 잊어", "잊어버려", "잊어줘" -> return Quick.ForgetLast
     }
+    val bare = text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\'')
     if (t.any { it in '가'..'힣' }) {
         quickKo(bare, question = text.trim().endsWith("?") || text.trim().endsWith("？"))?.let { return it }
     }
@@ -145,7 +146,6 @@ fun quick(text: String): Quick? {
     CALL_AT.matchEntire(t)?.destructured?.let { (before, h, m, half, after, about) ->
         return clock(h, m, half.replace(".", ""))?.let { Quick.Alarm(it.hour, it.minute, before.ifEmpty { after }, about) }
     }
-    val bare = text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\'')
     readyIn(bare)?.let { return Quick.Ready(it) }
     quickPlace(bare)?.let { return Quick.Places(it) }
     change(text.trim().trimEnd('.', '!', '?', '。', '？'))?.let { return it }
