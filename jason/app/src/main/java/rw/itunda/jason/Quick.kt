@@ -12,12 +12,15 @@ sealed interface Quick {
     data object Today : Quick
     data object Tomorrow : Quick
     data object Speed : Quick
-    /** [day] is "today", "tomorrow", a weekday name, or empty for the next such time. */
+    /** [day] is "today", "tomorrow", "dayafter", a weekday name, or empty for the next such time. */
     data class Event(val title: String, val day: String, val time: LocalTime) : Quick
     data class Remember(val fact: String) : Quick
     data class AddTask(val task: String) : Quick
     data class Done(val words: String) : Quick
     data object Tasks : Quick
+    data object Week : Quick
+    data object Help : Quick
+    data class Forget(val words: String) : Quick
     data class Briefing(val morning: Boolean, val time: LocalTime) : Quick
     data class Lead(val minutes: Int) : Quick
     data class Reminders(val on: Boolean) : Quick
@@ -83,12 +86,18 @@ fun quick(text: String): Quick? {
     when (t) {
         "speed", "speed check", "how fast are you" -> return Quick.Speed
         "brief me", "my schedule" -> return Quick.Today
+        "this week", "my week", "what's on this week" -> return Quick.Week
+        "help", "what can you do" -> return Quick.Help
         "to-dos", "todos", "my to-do list", "what do i need to do" -> return Quick.Tasks
         "reminders off", "turn off reminders" -> return Quick.Reminders(false)
         "reminders on", "turn on reminders" -> return Quick.Reminders(true)
         "what do you know about me", "what have you learned", "what did you learn", "나에 대해 뭐 알아", "뭘 배웠어", "뭐 배웠어" -> return Quick.Learned
         "forget our conversations", "forget our conversation", "우리 대화 잊어", "대화 잊어", "대화 지워", "대화 지워줘" -> return Quick.ForgetChats
         "forget that", "forget it", "그거 잊어", "잊어버려", "잊어줘" -> return Quick.ForgetLast
+    }
+    if (t.any { it in '가'..'힣' }) {
+        val bare = text.trim().trimEnd('.', '!', '?', '。', '？')
+        quickKo(bare, question = text.trim().endsWith("?") || text.trim().endsWith("？"))?.let { return it }
     }
     command(text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null

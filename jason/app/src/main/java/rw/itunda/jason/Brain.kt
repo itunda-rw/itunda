@@ -63,6 +63,10 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private var downloading: Job? = null
     private var unloading: Job? = null
     private var lastChat = 0L
+    /** The language of the last thing they said, for fixed replies. */
+    private var korean: Boolean
+        get() = prefs.getBoolean("korean", false)
+        set(value) = prefs.edit().putBoolean("korean", value).apply()
     private var lastSpeed = "No free chat answer yet."
     /** Only one thing at a time may touch the model. */
     private val lock = Mutex()
@@ -76,7 +80,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         }
         if (!prefs.getBoolean("introduced", false)) {
             setupChoice = "allow" to "Yes, go ahead"
-            say("Hi, I'm Jason. I'll look after your day.\nMay I see your calendar and send you reminders?")
+            say("안녕, 나 Jason이야. I'll look after your day.\n캘린더 보고 알림 보내도 돼? May I see your calendar and send you reminders?")
         }
     }
 
@@ -88,7 +92,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         manager.enabled = true
         if (first) {
             say(
-                if (getApplication<Application>().canReadCalendar()) "Thank you. Tap 📋 to see your day, or just message me."
+                if (getApplication<Application>().canReadCalendar()) "고마워! Thank you. Just tell me what you need, or ask \"뭐 할 수 있어?\""
                 else "I can't see your calendar yet. You can allow it in Android Settings.",
             )
         }
@@ -131,13 +135,11 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     fun typing() = inbox.typing()
 
-    private fun answers(text: String): String = text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')
+    private fun tr(en: String, ko: String) = if (korean) ko else en
 
-    private fun actionable(text: String): Boolean {
-        val word = answers(text)
-        return (pending.isNotEmpty() && (word in YES || word in NO)) || quick(text) != null ||
+    private fun actionable(text: String): Boolean =
+        (pending.isNotEmpty() && yesOrNo(text) != null) || quick(text) != null ||
             planIn(text, LocalDateTime.now()) != null || factIn(text) != null
-    }
 
     private fun read(notes: List<Note>) {
         val (requests, talk) = notes.partition { actionable(it.text) }
@@ -157,53 +159,70 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun hear(text: String) {
         journal.notice(text, LocalDateTime.now())
-        val word = answers(text)
-        if (pending.isNotEmpty() && word in YES) return answer(true)
-        if (pending.isNotEmpty() && word in NO) return answer(false)
+        // "ok" or a time on its own says nothing about which language they are using.
+        if (text.any { it in '가'..'힣' }) korean = languageOf(text) == "ko" else if (text.count { it.isLetter() } > 3) korean = false
+        val yes = yesOrNo(text)
+        if (pending.isNotEmpty() && yes != null) return answer(yes)
         pending.clear()
         when (val request = quick(text)) {
             is Quick.Timer -> offer(Action.Timer(request.seconds, ""))
             is Quick.Alarm -> offer(Action.Alarm(request.hour, request.minute, ""))
             Quick.Today -> showBrief(tomorrow = false)
             Quick.Tomorrow -> showBrief(tomorrow = true)
+            Quick.Week -> showWeek()
+            Quick.Help -> say(help(korean))
             Quick.Speed -> speedReport()
             is Quick.Event -> offer(Action.Event(request.title, dateFor(request.day, request.time), 60))
             is Quick.Remember -> {
                 memory.remember(request.fact)
-                changed("Okay, I'll remember that.")
+                changed(tr("Okay, I'll remember that.", "알겠어. 기억할게."))
             }
             is Quick.AddTask -> {
                 memory.addTask(request.task)
-                changed("Added to your to-do list.")
+                changed(tr("Added to your to-do list.", "할 일에 넣었어."))
             }
-            is Quick.Done -> changed(memory.completeTask(request.words)?.let { "Nice. I ticked off $it." } ?: "I couldn't find that one on your list.")
-            Quick.Tasks -> say(memory.tasks.joinToString("\n").ifEmpty { "Your to-do list is empty." })
+            // "다 했어" is often just talk, so with no such to-do it is answered as talk.
+            is Quick.Done -> memory.completeTask(request.words)?.let { changed(tr("Nice. I ticked off $it.", "좋아, $it 완료 처리했어.")) } ?: ask(text)
+            is Quick.Forget -> {
+                val fact = memory.facts.lastOrNull { it.contains(request.words, ignoreCase = true) }
+                if (fact == null) ask(text) else {
+                    memory.forget(fact)
+                    changed(tr("Okay, I forgot: $fact", "알겠어, 잊었어: $fact"))
+                }
+            }
+            Quick.Tasks -> say(memory.tasks.joinToString("\n").ifEmpty { tr("Your to-do list is empty.", "할 일이 없어.") })
             is Quick.Briefing -> {
                 manager.prefs = if (request.morning) manager.prefs.copy(morning = request.time) else manager.prefs.copy(evening = request.time)
-                say("Okay, your ${if (request.morning) "morning" else "evening"} briefing is at ${request.time.format(CLOCK_FORMAT)}.")
+                say(
+                    tr(
+                        "Okay, your ${if (request.morning) "morning" else "evening"} briefing is at ${request.time.format(CLOCK_FORMAT)}.",
+                        "알겠어, ${if (request.morning) "아침" else "저녁"} 브리핑은 ${koTime(request.time)}에 할게.",
+                    ),
+                )
             }
             is Quick.Lead -> {
                 manager.prefs = manager.prefs.copy(leadMinutes = request.minutes.coerceIn(5, 240))
-                say("Okay, I'll remind you ${manager.prefs.leadMinutes} minutes before.")
+                say(tr("Okay, I'll remind you ${manager.prefs.leadMinutes} minutes before.", "알겠어, ${manager.prefs.leadMinutes}분 전에 알려줄게."))
             }
             is Quick.Reminders -> {
                 manager.enabled = request.on
-                say(if (request.on) "Reminders are on." else "Reminders are off.")
+                say(if (request.on) tr("Reminders are on.", "알림 켰어.") else tr("Reminders are off.", "알림 껐어."))
             }
             Quick.Learned -> say(
-                memory.facts.takeLast(8).joinToString("\n").ifEmpty { "Nothing yet. Tell me what you like, and I'll remember." },
+                memory.facts.takeLast(8).joinToString("\n")
+                    .ifEmpty { tr("Nothing yet. Tell me what you like, and I'll remember.", "아직 없어. 좋아하는 거 말해주면 기억할게.") },
             )
             Quick.ForgetChats -> {
                 chat.clear()
                 journal.clear()
                 lastChat = 0
-                say("Okay, I've forgotten what we talked about.")
+                say(tr("Okay, I've forgotten what we talked about.", "알겠어, 우리 대화는 다 잊었어."))
             }
             Quick.ForgetLast -> say(
                 memory.facts.lastOrNull()?.let {
                     memory.forget(it)
-                    "Okay, I forgot: $it"
-                } ?: "There's nothing to forget.",
+                    tr("Okay, I forgot: $it", "알겠어, 잊었어: $it")
+                } ?: tr("There's nothing to forget.", "잊을 게 없어."),
             )
             null -> understand(text)
         }
@@ -217,7 +236,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
             plan != null -> offer(Action.Event(plan.title, plan.start, 60))
             fact != null -> {
                 memory.remember(fact)
-                changed(if (languageOf(fact) == "ko") "알겠어. 기억할게." else "Got it. I'll remember that.")
+                changed(tr("Got it. I'll remember that.", "알겠어. 기억할게."))
             }
             else -> ask(text)
         }
@@ -228,6 +247,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
         val date = when (day) {
             "today" -> today
             "tomorrow" -> today.plusDays(1)
+            "dayafter" -> today.plusDays(2)
             "" -> if (time.isAfter(LocalTime.now())) today else today.plusDays(1)
             else -> today.with(TemporalAdjusters.next(DayOfWeek.valueOf(day.uppercase())))
         }
@@ -236,8 +256,26 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun showBrief(tomorrow: Boolean) {
         viewModelScope.launch {
-            val text = withContext(Dispatchers.IO) { if (tomorrow) manager.evening() else manager.briefing() }
-            say("${if (tomorrow) "Tomorrow" else "Your day"}\n$text")
+            val ko = korean && getApplication<Application>().canReadCalendar()
+            val text = withContext(Dispatchers.IO) {
+                if (ko) {
+                    val day = LocalDate.now().plusDays(if (tomorrow) 1 else 0)
+                    koBrief(if (tomorrow) "내일" else "오늘", manager.events().filter { it.start.toLocalDate() == day }.sortedBy { it.start }, memory.tasks)
+                } else {
+                    "${if (tomorrow) "Tomorrow" else "Your day"}\n" + if (tomorrow) manager.evening() else manager.briefing()
+                }
+            }
+            say(text)
+        }
+    }
+
+    private fun showWeek() {
+        val app = getApplication<Application>()
+        if (!app.canReadCalendar()) return say(tr("Allow calendar access for Jason first.", "먼저 캘린더 권한을 허용해 줘."))
+        viewModelScope.launch {
+            val today = LocalDate.now()
+            val events = withContext(Dispatchers.IO) { readEvents(app, today.atStartOfDay(), today.plusDays(7).atStartOfDay()) }
+            say(weekBrief(today, events, korean))
         }
     }
 
@@ -248,51 +286,23 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private fun offer(action: Action) {
         pending += action
-        say(action.question)
+        say(action.question(korean))
     }
 
     private fun answer(yes: Boolean) {
         val action = pending.firstOrNull() ?: return
         // Android will not let an app open the clock from the background.
         if (yes && !visible && (action is Action.Timer || action is Action.Alarm)) {
-            say("Open me and tap Yes, and I'll set it.")
+            say(tr("Open me and tap Yes, and I'll set it.", "나를 열고 네를 눌러주면 맞춰줄게."))
             return
         }
         pending.removeFirst()
         if (yes) {
-            val result = tools.perform(action)
+            val result = tools.perform(action, korean)
             viewModelScope.launch(Dispatchers.IO) { manager.run() }
             changed(result)
-        } else say("Okay, I won't.")
+        } else say(tr("Okay, I won't.", "알겠어, 안 할게."))
         inbox.poke()
-    }
-
-    /** The form on the Today screen is its own confirmation. [start] is like 2026-12-27T15:00. */
-    fun addEvent(title: String, start: String) {
-        val at = parseStamp(start)
-        if (title.isBlank() || at == null) return say("I need a name and a time for that.")
-        val result = tools.perform(Action.Event(title.trim(), at, 60))
-        viewModelScope.launch(Dispatchers.IO) { manager.run() }
-        changed(result)
-    }
-
-    fun addTask(task: String) {
-        if (task.isBlank()) return
-        memory.addTask(task)
-        lastChat = 0
-        publish()
-    }
-
-    fun finishTask(task: String) {
-        memory.removeTask(task)
-        lastChat = 0
-        publish()
-    }
-
-    fun forget(fact: String) {
-        memory.forget(fact)
-        lastChat = 0
-        publish()
     }
 
     /** Free chat. Loads the model first if it is not in memory. */
@@ -473,31 +483,17 @@ class Brain(app: Application) : AndroidViewModel(app) {
         "\nAbout the user:\n" + memory.facts.takeLast(3).joinToString("\n").ifEmpty { "nothing yet" } +
         "\nEarlier talk:\n" + journal.recent(LocalDateTime.now()).ifEmpty { "none" }
 
-    /** Today and tomorrow, for the Today screen. */
-    private fun today(): JSONObject {
-        val today = LocalDate.now()
-        val events = JSONArray()
-        manager.events().filter { !it.start.toLocalDate().isAfter(today.plusDays(1)) && it.end.isAfter(LocalDateTime.now()) }
-            .sortedBy { it.start }
-            .forEach {
-                val day = if (it.start.toLocalDate().isAfter(today)) "내일" else "오늘"
-                events.put(JSONObject().put("day", day).put("line", it.line()))
-            }
-        return JSONObject().put("events", events).put("tasks", JSONArray(memory.tasks))
-            .put("facts", JSONArray(memory.facts))
-    }
-
     fun publish() {
         val choices = JSONArray()
         fun add(id: String, label: String) = choices.put(JSONObject().put("id", id).put("label", label))
         if (pending.isNotEmpty() && !busy) {
-            add("yes", "Yes")
-            add("no", "No")
+            add("yes", tr("Yes", "네"))
+            add("no", tr("No", "아니"))
         } else setupChoice?.let { add(it.first, it.second) }
         screen.value = JSONObject()
             .put("chat", chat.all()).put("typing", busy || composing > 0)
             .put("status", status).put("progress", progress)
-            .put("choices", choices).put("today", today())
+            .put("choices", choices)
             .toString()
     }
 
@@ -509,7 +505,5 @@ class Brain(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-        val YES = setOf("yes", "yes please", "네 좋아요", "네네", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "좋아")
-        val NO = setOf("no", "nope", "cancel", "don't", "아니", "아니요", "취소")
     }
 }

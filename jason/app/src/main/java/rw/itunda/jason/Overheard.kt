@@ -21,7 +21,7 @@ private val MEANT = listOf(
 
 private const val NUMBER = "\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
 private val TIME_EN = Regex("\\bat ($NUMBER)(?::(\\d\\d))?(?![\\d:])\\s*(a\\.?m\\.?|p\\.?m\\.?)?")
-private val TIME_KO = Regex("(오전|오후|아침|낮|저녁|밤)?\\s*(\\d{1,2}|열두|열한|열|한|두|세|네|다섯|여섯|일곱|여덟|아홉)\\s*시(?!간)\\s*(반|(\\d{1,2})\\s*분)?")
+internal val TIME_KO = Regex("(오전|오후|아침|낮|저녁|밤)?\\s*(\\d{1,2}|열두|열한|열|한|두|세|네|다섯|여섯|일곱|여덟|아홉)\\s*시(?!간)\\s*(반|(\\d{1,2})\\s*분)?")
 private val ENGLISH = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
 private val KOREAN = listOf("한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한", "열두")
 private val KOREAN_DAYS = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")

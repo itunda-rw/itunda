@@ -32,6 +32,13 @@ fun cannotDoThat(korean: Boolean): String =
     if (korean) "그건 내가 찾아 주거나 보내 줄 수가 없어. 아는 선에서는 얘기해 줄 수 있어."
     else "I can't look that up or send it to you. I can only tell you what I already know."
 
+/** A yes or no to a question he asked. Null if it is neither. */
+fun yesOrNo(text: String): Boolean? = when (text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')) {
+    "yes", "yes please", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "ㅇㅇ", "어", "그래", "좋아", "해줘", "네네", "네 좋아요" -> true
+    "no", "nope", "cancel", "don't", "아니", "아니야", "아니요", "ㄴㄴ", "취소", "됐어" -> false
+    else -> null
+}
+
 /** Korean if a good part of the sentence is Hangul, otherwise English. */
 fun languageOf(sentence: String): String {
     val hangul = sentence.count { it in '가'..'힣' }

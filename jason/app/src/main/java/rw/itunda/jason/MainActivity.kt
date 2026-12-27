@@ -18,7 +18,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlin.concurrent.thread
 import kotlinx.coroutines.launch
 
-/** A chat with Jason, and a page for today. */
+/** A chat with Jason. */
 class MainActivity : ComponentActivity() {
     private val brain: Brain by viewModels()
     lateinit var web: WebView
@@ -92,10 +92,6 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
         @JavascriptInterface fun reply(text: String, quote: String, mine: Boolean) = runOnUiThread { brain.text(text, quote, mine) }
         @JavascriptInterface fun typing() = runOnUiThread { brain.typing() }
-        @JavascriptInterface fun addEvent(title: String, start: String) = runOnUiThread { brain.addEvent(title, start) }
-        @JavascriptInterface fun addTask(task: String) = runOnUiThread { brain.addTask(task) }
-        @JavascriptInterface fun finishTask(task: String) = runOnUiThread { brain.finishTask(task) }
-        @JavascriptInterface fun forget(fact: String) = runOnUiThread { brain.forget(fact) }
         @JavascriptInterface fun choose(id: String) = runOnUiThread {
             when (id) {
                 "allow" -> askAll.launch(permissions())

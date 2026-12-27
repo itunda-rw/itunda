@@ -1,4 +1,4 @@
-// Draws what the app says: the chat, which is home, and the Today page.
+// Draws what the app says: the chat.
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
 let drawn='';
@@ -7,22 +7,8 @@ const portraitUrl='cat/face.webp';
 function render(s){
   $('cbar').hidden=s.progress<0;$('cbar').firstChild.style.width=s.progress+'%';
   $('picks').replaceChildren(...s.choices.map(c=>{const b=el('button','',c.label);b.onclick=()=>Android.choose(c.id);return b}));
-  drawChat(s);drawToday(s.today);
+  drawChat(s);
 }
-
-// ---------- today ----------
-function list(id,items,empty,row){$(id).replaceChildren(...(items.length?items.map(row):[el('li','none',empty)]))}
-function item(text,label,press){const li=el('li'),span=el('span','',text);li.append(span);
-  if(press){const b=el('button','',label);b.type='button';b.setAttribute('aria-label',label+' '+text);b.onclick=()=>press(text);li.append(b)}return li}
-function drawToday(t){
-  list('events',t.events,'일정 없음 · Nothing planned',e=>item(e.day+' '+e.line));
-  list('tasks',t.tasks,'할 일 없음 · All done',x=>item(x,'✓',v=>Android.finishTask(v)));
-  list('facts',t.facts,'아직 없음 · Nothing yet',x=>item(x,'✕',v=>Android.forget(v)));
-}
-$('opentoday').onclick=()=>{$('today').hidden=false};
-$('closetoday').onclick=()=>{$('today').hidden=true};
-$('newevent').onsubmit=e=>{e.preventDefault();Android.addEvent($('etitle').value,$('estart').value);$('etitle').value=$('estart').value='';$('today').hidden=true};
-$('newtask').onsubmit=e=>{e.preventDefault();Android.addTask($('ttext').value);$('ttext').value=''};
 
 // ---------- chat ----------
 const clock=at=>new Date(at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});

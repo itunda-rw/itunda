@@ -1,17 +1,9 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="style.css">
-<div id="chat"><header><div class="face" id="head"></div><div><b>Jason</b><small id="presence">online</small></div><span class="grow"></span><button type="button" id="opentoday">📋 오늘</button></header><div id="cbar" hidden><i></i></div>
+<div id="chat"><header><div class="face" id="head"></div><div><b>Jason</b><small id="presence">online</small></div></header><div id="cbar" hidden><i></i></div>
 <div id="log" aria-live="polite"></div><div id="picks"></div>
 <div id="replying" hidden><div><b id="replyto"></b><div id="words"></div></div><button type="button" id="unreply" aria-label="Cancel reply">✕</button></div>
 <form id="ask"><input id="q" placeholder="메시지 입력 · Message" aria-label="Message Jason" autocomplete="off"><button id="go" aria-label="Send"><img src="icons/send.svg" alt=""></button></form></div>
-<div id="today" hidden><header><img id="cat" src="cat/neutral.webp" alt="Jason"><b>오늘 · Today</b><span class="grow"></span><button type="button" id="closetoday" aria-label="Back to chat">✕</button></header>
-<div class="page">
-<h2>일정 · Schedule</h2><ul id="events"></ul>
-<form id="newevent"><input id="etitle" placeholder="일정 이름 · Event" aria-label="Event name" required><input id="estart" type="datetime-local" aria-label="Event date and time" required><button>추가 · Add</button></form>
-<h2>할 일 · To-do</h2><ul id="tasks"></ul>
-<form id="newtask"><input id="ttext" placeholder="할 일 · Something to do" aria-label="New to-do" required><button>추가 · Add</button></form>
-<h2>나에 대해 · About you</h2><ul id="facts"></ul>
-</div></div>
 <script src="ui.js"></script>
 <script>Android.ready();</script>

@@ -6,9 +6,9 @@ Separate from the itunda apps: its own Gradle build, nothing shared.
 A personal manager that runs on the phone. The manager work is plain code, so it is instant and
 predictable. A language model is used for one thing only: free chat.
 
-- Opens into a chat with Jason. 📋 오늘 shows today and tomorrow, to-dos and what he remembers, with forms to add events and to-dos
+- Everything happens in one chat, in Korean or English. Ask "뭐 할 수 있어?" or "what can you do" for the phrases
 - Morning briefing, get-ready reminders, evening wrap-up, clash warnings, follow-ups ("how did the interview go?")
-- Set phrases for events, alarms, timers, to-dos and preferences (`Quick.kt`, `Overheard.kt`); anything that writes to the calendar or clock waits for a yes
+- Plain-code phrases (`Quick.kt`, `QuickKo.kt`) for events, alarms, timers, to-dos and preferences; anything that writes to the calendar or clock waits for a yes
 - Free chat in English and Korean with Gemma 4 E2B (Apache-2.0) through [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM).
   Downloaded the first time you chat, loaded only when needed, and unloaded when idle
 - Chat in short bubbles, with replies to a chosen message or a few words of it
