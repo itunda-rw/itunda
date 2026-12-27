@@ -70,6 +70,7 @@ internal fun quickKo(text: String, question: Boolean): Quick? {
     // What to remember may well be something they cannot or did not do.
     REMEMBER_KO.matchEntire(text)?.let { return Quick.Remember(it.groupValues[1]) }
     FORGET.matchEntire(text)?.let { return Quick.Forget(it.groupValues[1]) }
+    if (!question) DONE_KO.matchEntire(text)?.let { return Quick.Done(it.groupValues[1]) }
     if (question || NOT_NOW.containsMatchIn(text)) return null
     if (WAKE.matches(text) && "타이머" !in text) {
         val time = timeIn(text) ?: return null
@@ -84,6 +85,5 @@ internal fun quickKo(text: String, question: Boolean): Quick? {
     ADD_EVENT.matchEntire(text)?.let { return event(text, it.groupValues[1]) }
     TELL.matchEntire(text)?.let { return event(text, it.groupValues[1].replace(TO_DO, "기")) }
     if (PLAN_NOUN.matches(text) && day(text).isNotEmpty()) return event(text, text)
-    DONE_KO.matchEntire(text)?.let { return Quick.Done(it.groupValues[1]) }
     return null
 }
