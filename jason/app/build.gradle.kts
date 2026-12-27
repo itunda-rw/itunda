@@ -25,6 +25,8 @@ android {
         // What goes on the phone: not debuggable, same signature.
         release { signingConfig = signingConfigs.getByName("debug") }
     }
+    // The voice models are read straight from the APK, which is faster uncompressed.
+    androidResources { noCompress += listOf("onnx", "bin") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -34,6 +36,8 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
+    // Speech engine for the bundled voice, fetched by ../fetch-voice.sh.
+    implementation(files("libs/sherpa-onnx.aar"))
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation("org.jetbrains.kotlin:kotlin-reflect:2.4.0")
     implementation("androidx.activity:activity-ktx:1.11.0")

@@ -166,7 +166,24 @@ class Brain(app: Application) : AndroidViewModel(app) {
         pending.clear()
         when (val request = quick(text)) {
             is Quick.Timer -> offer(Action.Timer(request.seconds, ""))
-            is Quick.Alarm -> offer(Action.Alarm(request.hour, request.minute, ""))
+            is Quick.Alarm -> offer(Action.Alarm(dateFor(request.day, LocalTime.of(request.hour, request.minute)), request.about))
+            is Quick.CallIn -> {
+                val at = LocalDateTime.now().plusMinutes(request.minutes.coerceIn(1, 1440).toLong())
+                say(tools.perform(Action.Alarm(at, ""), korean))
+            }
+            is Quick.CallBefore -> {
+                manager.callBefore = request.on
+                say(if (request.on) tr("Okay, I'll call before your events.", "알겠어, 일정 전에는 전화할게.") else tr("Okay, I'll just message.", "알겠어, 메시지만 보낼게."))
+            }
+            Quick.Calls -> say(
+                Calls(getApplication()).all.joinToString("\n") {
+                    (if (korean) koDate(it.time) else it.time.format(CALL_FORMAT)) + if (it.about.isEmpty()) "" else " · ${it.about}"
+                }.ifEmpty { tr("No calls booked.", "예약된 전화가 없어.") },
+            )
+            Quick.CancelCalls -> {
+                Calls(getApplication()).cancelAll()
+                say(tr("Okay, I cancelled all my calls.", "알겠어, 예약한 전화는 다 취소했어."))
+            }
             Quick.Today -> showBrief(tomorrow = false)
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Week -> showWeek()
@@ -292,7 +309,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     private fun answer(yes: Boolean) {
         val action = pending.firstOrNull() ?: return
         // Android will not let an app open the clock from the background.
-        if (yes && !visible && (action is Action.Timer || action is Action.Alarm)) {
+        if (yes && !visible && action is Action.Timer) {
             say(tr("Open me and tap Yes, and I'll set it.", "나를 열고 네를 눌러주면 맞춰줄게."))
             return
         }
@@ -504,6 +521,7 @@ class Brain(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        val CALL_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM h:mm a", Locale.US)
         val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
     }
 }

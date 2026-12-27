@@ -21,6 +21,11 @@ private val REMINDERS = Regex("(?:일정 )?알림(?:을)? ?(꺼|끄|켜)$PLEASE"
 private val BRIEFING_KO = Regex("(아침|저녁) ?브리핑(?:은|을)? .*시.*")
 private val LEAD_KO = Regex("(?:일정|약속|회의) ?(?:하기 )?(\\d{1,3}) ?분 ?전에 ?알려$PLEASE")
 private val WAKE = Regex(".*(?:깨워$PLEASE|알람(?: ?(?:을)?)? ?(?:맞춰|설정|켜)?$PLEASE)")
+private val CALL_IN = Regex("(\\d{1,3}) ?분 ?(?:뒤|후)에? ?(?:전화$PLEASE|깨워$PLEASE)")
+private val CALL = Regex("(.*?)\\s*전화$PLEASE")
+private val CALLS = Regex("(?:내 )?(?:알람|전화)(?: ?목록)?(?:은|이)?(?: ?(?:뭐야|뭐 ?있어|알려$PLEASE|보여$PLEASE))?")
+private val CANCEL_CALLS = Regex("(?:내 )?(?:모든 )?(?:알람|전화)(?: ?예약)?(?:을|를)? ?(?:다 )?(?:취소|꺼|지워|삭제)$PLEASE")
+private val CALL_BEFORE = Regex("(?:일정|약속|회의) ?(?:하기 )?전에(?:는)? ?전화(하지 ?마)?$PLEASE(?:라)?")
 private val ADD_EVENT = Regex("(.*?)\\s*(?:추가|등록|잡아|넣어)$PLEASE")
 private val TELL = Regex("(.+?)\\s*알려$PLEASE")
 /** "약 먹으라고" names the thing "약 먹기". */
@@ -55,6 +60,10 @@ private fun event(said: String, words: String): Quick? {
 /** [text] has no closing punctuation; [question] says whether it had a question mark. */
 internal fun quickKo(text: String, question: Boolean): Quick? {
     if (HELP.matches(text)) return Quick.Help
+    if (CALLS.matches(text)) return Quick.Calls
+    if (CANCEL_CALLS.matches(text)) return Quick.CancelCalls
+    CALL_BEFORE.matchEntire(text)?.let { return Quick.CallBefore(it.groupValues[1].isEmpty()) }
+    CALL_IN.matchEntire(text)?.let { return Quick.CallIn(it.groupValues[1].toInt()) }
     REMOVE_TASK.matchEntire(text)?.let { return Quick.Done(it.groupValues[1]) }
     if (TASKS.matches(text)) return Quick.Tasks
     ADD_TASK.firstNotNullOfOrNull { it.matchEntire(text) }?.let { return Quick.AddTask(it.groupValues[1]) }
@@ -77,10 +86,15 @@ internal fun quickKo(text: String, question: Boolean): Quick? {
         val said = Regex("오전|오후|아침|낮|저녁|밤").containsMatchIn(text)
         // "7시에 깨워줘" means the morning; a bare "7시 알람" could be either.
         return when {
-            said -> Quick.Alarm(time.hour, time.minute)
-            "깨워" in text -> Quick.Alarm(time.hour % 12, time.minute)
+            said -> Quick.Alarm(time.hour, time.minute, day(text))
+            "깨워" in text -> Quick.Alarm(time.hour % 12, time.minute, day(text))
             else -> null
         }
+    }
+    CALL.matchEntire(text)?.let {
+        val words = it.groupValues[1]
+        val time = timeIn(words) ?: return null
+        return Quick.Alarm(time.hour, time.minute, day(text), title(words.replace(Regex("(?:으)?라고\\s*$"), "기")))
     }
     ADD_EVENT.matchEntire(text)?.let { return event(text, it.groupValues[1]) }
     TELL.matchEntire(text)?.let { return event(text, it.groupValues[1].replace(TO_DO, "기")) }

@@ -30,6 +30,11 @@ class Manager(private val context: Context) {
             run()
         }
 
+    /** Whether an event's get-ready reminder rings like a call. */
+    var callBefore: Boolean
+        get() = store.getBoolean("callBefore", false)
+        set(value) = store.edit().putBoolean("callBefore", value).apply()
+
     var prefs: Prefs
         get() = Prefs(
             LocalTime.ofSecondOfDay(store.getInt("morning", 7 * 3600).toLong()),
@@ -83,7 +88,10 @@ class Manager(private val context: Context) {
         val shown = store.getStringSet("shown", emptySet())!!.filter { it >= cutoff }.toMutableSet()
         if (canNotify()) {
             dueNudges(now, events, prefs, shown).forEach {
-                show(it, events, now)
+                if (it is Nudge.Before && callBefore) {
+                    val calls = Calls(context)
+                    calls.ring(calls.book(now, it.event.title, jasonKorean()).id)
+                } else show(it, events, now)
                 shown += it.key
             }
         }
@@ -100,6 +108,8 @@ class Manager(private val context: Context) {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake)
         }
     }
+
+    private fun jasonKorean() = context.getSharedPreferences("jason", Context.MODE_PRIVATE).getBoolean("korean", false)
 
     fun canNotify() = Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -142,6 +152,8 @@ class ManagerReceiver : BroadcastReceiver() {
         thread {
             try {
                 Manager(context.applicationContext).run()
+                // A restart or an update drops alarms, so calls are booked again.
+                if (intent.action != null) Calls(context.applicationContext).rebook()
             } finally {
                 pending.finish()
             }

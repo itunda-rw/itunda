@@ -44,7 +44,8 @@ fun help(korean: Boolean): String = if (korean) {
     내일 3시 치과 일정 추가해줘
     오늘 일정 · 내일 일정 · 이번 주 일정
     우유 사기 할 일에 추가해줘 · 할 일 뭐야 · 우유 사기 다 했어
-    7시에 깨워줘 · 3분 타이머
+    7시에 깨워줘 · 9시에 약 먹으라고 전화해 줘 · 1분 뒤에 전화해 줘
+    알람 뭐 있어 · 알람 취소해 줘 · 일정 전에 전화해 줘 · 3분 타이머
     나 매운 거 못 먹어 기억해줘 · 나에 대해 뭐 알아
     아침 브리핑 7시 · 알림 꺼
     """.trimIndent()
@@ -54,7 +55,8 @@ fun help(korean: Boolean): String = if (korean) {
     add dentist tomorrow at 3
     today · tomorrow · this week
     add to my list: buy milk · my to-do list · I finished buy milk
-    wake me at 7 · 3 minute timer
+    wake me at 7 · call me at 9 about medicine · call me in 1 minute
+    my alarms · cancel my alarms · call me before meetings · 3 minute timer
     remember I can't eat spicy food · what do you know about me
     morning briefing at 7 · reminders off
     """.trimIndent()

@@ -21,6 +21,12 @@ class QuickTest {
         assertNull(quick("set an alarm for 7"))
     }
 
+    @Test fun calls() {
+        assertEquals(Quick.CallIn(1), quick("Call me in 1 minute"))
+        assertEquals(Quick.Alarm(9, 0, "tomorrow", "medicine"), quick("call me tomorrow at 9 am about medicine"))
+        assertEquals(Quick.CancelCalls, quick("cancel my alarms"))
+    }
+
     @Test fun days() {
         assertEquals(Quick.Today, quick("What's on today?"))
         assertEquals(Quick.Tomorrow, quick("tomorrow"))

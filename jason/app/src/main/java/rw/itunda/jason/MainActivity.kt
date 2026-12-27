@@ -32,7 +32,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Alarms are lost if the app is force-stopped, so book again on every open.
-        thread { Manager(applicationContext).run() }
+        thread {
+            Manager(applicationContext).run()
+            Calls(applicationContext).rebook()
+        }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             // Only the bundled page is ever shown, so only it can reach the bridge.

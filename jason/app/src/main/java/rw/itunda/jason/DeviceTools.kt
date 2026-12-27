@@ -6,7 +6,6 @@ import android.content.Intent
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -14,13 +13,17 @@ import java.util.Locale
 /** Something Jason wants to change. Nothing happens until the person says yes. */
 sealed class Action {
     class Event(val title: String, val start: LocalDateTime, val minutes: Int) : Action()
-    class Alarm(val hour: Int, val minute: Int, val label: String) : Action()
+    /** Jason calls, instead of an alarm in the Clock app. */
+    class Alarm(val at: LocalDateTime, val about: String) : Action()
     class Timer(val seconds: Int, val label: String) : Action()
 
     fun question(korean: Boolean): String = when (this) {
         is Event -> if (korean) "${koDate(start)}에 \"$title\" 추가할까?" else "Should I add \"$title\" on ${start.format(PRETTY)}?"
-        is Alarm -> if (korean) "${koTime(LocalTime.of(hour, minute))} 알람 맞출까?"
-        else "Should I set an alarm for %d:%02d %s?".format((hour + 11) % 12 + 1, minute, if (hour < 12) "AM" else "PM")
+        is Alarm -> {
+            val why = about.takeIf { it.isNotEmpty() }
+            if (korean) "${koDate(at)}에 " + (why?.let { "\"$it\" 알려주려고 " } ?: "") + "전화할까?"
+            else "Should I call you on ${at.format(PRETTY)}" + (why?.let { " about \"$it\"" } ?: "") + "?"
+        }
         is Timer -> if (korean) "${duration(seconds, true)} 타이머 시작할까?" else "Should I start a timer for ${duration(seconds, false)}?"
     }
 }
@@ -38,13 +41,7 @@ class DeviceTools(private val context: Context) {
     fun perform(action: Action, korean: Boolean = false): String = runCatching {
         when (action) {
             is Action.Event -> insert(action, korean)
-            is Action.Alarm -> clock(
-                korean,
-                Intent(AlarmClock.ACTION_SET_ALARM)
-                    .putExtra(AlarmClock.EXTRA_HOUR, action.hour)
-                    .putExtra(AlarmClock.EXTRA_MINUTES, action.minute)
-                    .putExtra(AlarmClock.EXTRA_MESSAGE, action.label),
-            )
+            is Action.Alarm -> call(action, korean)
             is Action.Timer -> clock(
                 korean,
                 Intent(AlarmClock.ACTION_SET_TIMER)
@@ -53,6 +50,17 @@ class DeviceTools(private val context: Context) {
             )
         }
     }.getOrElse { if (korean) "안 됐어: ${it.message}" else "That didn't work: ${it.message}" }
+
+    private fun call(a: Action.Alarm, korean: Boolean): String {
+        val calls = Calls(context)
+        if (!Manager(context).canNotify()) {
+            return if (korean) "알림 권한이 없어서 전화를 못 해. 설정에서 알림을 허용해 줘." else "I can't ring without notification permission. Allow it in Settings."
+        }
+        calls.book(a.at, a.about, korean)
+        val warning = if (calls.canFillScreen()) "" else
+            if (korean) "\n전체 화면 알림을 허용해야 잠금 화면에 떠." else "\nAllow full screen notifications so the call shows on your lock screen."
+        return (if (korean) "알겠어, 전화할게." else "Okay, I'll call you.") + warning
+    }
 
     private fun clock(korean: Boolean, intent: Intent): String {
         context.startActivity(intent.putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

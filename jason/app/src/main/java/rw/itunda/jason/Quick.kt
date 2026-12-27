@@ -8,7 +8,12 @@ import java.time.LocalTime
  */
 sealed interface Quick {
     data class Timer(val seconds: Int) : Quick
-    data class Alarm(val hour: Int, val minute: Int) : Quick
+    /** Jason calls at this time. [day] is as for [Event]; [about] is what to remind them of. */
+    data class Alarm(val hour: Int, val minute: Int, val day: String = "", val about: String = "") : Quick
+    data class CallIn(val minutes: Int) : Quick
+    data class CallBefore(val on: Boolean) : Quick
+    data object Calls : Quick
+    data object CancelCalls : Quick
     data object Today : Quick
     data object Tomorrow : Quick
     data object Speed : Quick
@@ -34,6 +39,8 @@ private val AMOUNT = "(\\d{1,4})\\s*-?\\s*(hours?|hrs?|minutes?|mins?|seconds?|s
 private val TIMER_EN = Regex("(?:please )?(?:(?:set|start) (?:a |an )?)?(?:timer (?:for )?((?:$AMOUNT(?: and )?\\s*)+)|((?:$AMOUNT\\s*)+) timer)(?: please)?")
 private val TIMER_KO = Regex("((?:$AMOUNT\\s*)+)\\s*타이머.{0,8}")
 private val ALARM = Regex("(?:please )?(?:(?:set )?(?:an |the )?alarm (?:for|at)|(wake me(?: up)?) at) (\\d{1,2})(?::(\\d\\d))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?: please)?")
+private val CALL_IN = Regex("(?:please )?(?:call me|wake me(?: up)?) in (\\d{1,3}) ?(?:minutes?|mins?)(?: please)?")
+private val CALL_AT = Regex("(?:please )?call me (?:(today|tomorrow) )?at (\\d{1,2})(?::(\\d\\d))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?: (today|tomorrow))?(?: (?:to|about) (.+))?")
 private val DAY = Regex("(?:what(?:'s| is) (?:on )?|brief me(?: on| for)? ?|(?:show (?:me )?)?my schedule(?: for)? ?)?(today|tomorrow)?(?:'s schedule)?")
 private val DAY_KO = Regex("(오늘|내일)\\s*(일정|스케줄).{0,8}")
 
@@ -88,6 +95,10 @@ fun quick(text: String): Quick? {
         "brief me", "my schedule" -> return Quick.Today
         "this week", "my week", "what's on this week" -> return Quick.Week
         "help", "what can you do" -> return Quick.Help
+        "my alarms", "my calls", "what alarms do i have" -> return Quick.Calls
+        "cancel my alarm", "cancel my alarms", "cancel the alarm", "cancel alarms", "cancel my calls", "cancel the call" -> return Quick.CancelCalls
+        "call me before meetings", "call me before events" -> return Quick.CallBefore(true)
+        "don't call me before meetings", "stop calling me before meetings" -> return Quick.CallBefore(false)
         "to-dos", "todos", "my to-do list", "what do i need to do" -> return Quick.Tasks
         "reminders off", "turn off reminders" -> return Quick.Reminders(false)
         "reminders on", "turn on reminders" -> return Quick.Reminders(true)
@@ -98,6 +109,10 @@ fun quick(text: String): Quick? {
     if (t.any { it in '가'..'힣' }) {
         val bare = text.trim().trimEnd('.', '!', '?', '。', '？')
         quickKo(bare, question = text.trim().endsWith("?") || text.trim().endsWith("？"))?.let { return it }
+    }
+    CALL_IN.matchEntire(t)?.let { return Quick.CallIn(it.groupValues[1].toInt()) }
+    CALL_AT.matchEntire(t)?.destructured?.let { (before, h, m, half, after, about) ->
+        return clock(h, m, half.replace(".", ""))?.let { Quick.Alarm(it.hour, it.minute, before.ifEmpty { after }, about) }
     }
     command(text.trim().trimEnd('.', '!', '?', '。', '？').replace('’', '\''))?.let { return it }
     if (NOT_A_REQUEST.containsMatchIn(t)) return null

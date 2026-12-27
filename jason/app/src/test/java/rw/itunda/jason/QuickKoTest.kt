@@ -38,6 +38,17 @@ class QuickKoTest {
         assertEquals(Quick.Help, quick("뭐 할 수 있어?"))
     }
 
+    @Test fun calls() {
+        assertEquals(Quick.Alarm(7, 0, "tomorrow"), quick("내일 7시에 깨워줘"))
+        assertEquals(Quick.Alarm(21, 0, "", "약 먹기"), quick("밤 9시에 약 먹으라고 전화해 줘"))
+        assertEquals(Quick.CallIn(1), quick("1분 뒤에 전화해 줘"))
+        assertEquals(Quick.Calls, quick("알람 뭐 있어?"))
+        assertEquals(Quick.CancelCalls, quick("알람 취소해 줘"))
+        assertEquals(Quick.CallBefore(true), quick("일정 전에 전화해 줘"))
+        assertEquals(Quick.CallBefore(false), quick("일정 전에 전화하지 마"))
+        assertNull(quick("친구한테 전화해야 하는데 귀찮아"))
+    }
+
     @Test fun smallTalkStaysSmallTalk() {
         assertNull(quick("오늘 너무 피곤해"))
         assertNull(quick("내일 면접이 있어서 떨려"))
