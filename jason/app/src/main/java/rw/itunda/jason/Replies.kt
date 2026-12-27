@@ -125,3 +125,19 @@ fun settingReply(manager: Manager, request: Quick, korean: Boolean): String {
         else -> ""
     }
 }
+
+private val CALL_FORMAT = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM h:mm a", java.util.Locale.US)
+
+/** The calls booked, in their language. */
+fun callList(calls: List<Call>, korean: Boolean): String = calls.joinToString("\n") {
+    (if (it.daily) {
+        if (korean) "매일 ${koTime(it.time.toLocalTime())}" else "Daily ${it.time.toLocalTime()}"
+    } else if (korean) koDate(it.time) else it.time.format(CALL_FORMAT)) + if (it.about.isEmpty()) "" else " · ${it.about}"
+}.ifEmpty { if (korean) "예약된 전화가 없어." else "No calls booked." }
+
+/** What the model is told at the start of a chat. */
+fun chatNotes(manager: Manager, memory: Memory, journal: Journal, call: String?): String = "Upcoming events:\n" +
+    manager.upcoming().take(3).joinToString("\n") { "${it.start.toLocalDate()} ${it.line()}" }.ifEmpty { "none" } +
+    "\nOpen to-dos:\n" + memory.tasks.take(3).joinToString("\n").ifEmpty { "none" } +
+    "\nAbout the user:\n" + memory.facts.takeLast(3).joinToString("\n").ifEmpty { "nothing yet" } +
+    "\nEarlier talk:\n" + journal.recent(java.time.LocalDateTime.now()).ifEmpty { "none" } + "\n" + scene(call)

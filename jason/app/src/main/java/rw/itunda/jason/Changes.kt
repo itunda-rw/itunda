@@ -1,5 +1,6 @@
 package rw.itunda.jason
 
+import java.time.LocalTime
 import android.content.Context
 import java.time.DayOfWeek
 import java.time.Duration
@@ -86,4 +87,17 @@ fun clashWarning(context: Context, action: Action, korean: Boolean): String {
     val day = start.toLocalDate().atStartOfDay()
     val other = clashes(readEvents(context, day, day.plusDays(1)), start, minutes, except).firstOrNull() ?: return ""
     return if (korean) "\n근데 그 시간에 \"${other.title}\" 있어." else "\nCareful, \"${other.title}\" is at that time."
+}
+
+/** The next time meant by a day word and a time. */
+fun dateFor(day: String, time: LocalTime): LocalDateTime {
+    val today = LocalDate.now()
+    val date = when (day) {
+        "today" -> today
+        "tomorrow" -> today.plusDays(1)
+        "dayafter" -> today.plusDays(2)
+        "" -> if (time.isAfter(LocalTime.now())) today else today.plusDays(1)
+        else -> today.with(TemporalAdjusters.next(DayOfWeek.valueOf(day.uppercase())))
+    }
+    return date.atTime(time)
 }

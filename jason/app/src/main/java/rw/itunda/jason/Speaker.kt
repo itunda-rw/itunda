@@ -13,6 +13,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val DEFAULT_VOICE = 1
 private const val DEFAULT_PITCH = 1.12f
@@ -52,7 +53,7 @@ fun sentences(text: String): List<String> =
  * Jason speaking on a call, in English or Korean. It plays at alarm volume, so a wake-up is heard
  * with the media volume down. A phone where the bundled voice fails uses Android's own.
  */
-class Speaker(private val context: Context) {
+class Speaker(private val context: Context, forCall: Boolean = false) {
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("jason", Context.MODE_PRIVATE)
     @Volatile private var turn = 0
@@ -60,8 +61,15 @@ class Speaker(private val context: Context) {
     private var systemReady = false
     private var unsaid: String? = null
     private val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        // On a call the phone has to know it is one, so that the microphone can cancel him out.
+        .setUsage(if (forCall) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private lateinit var system: TextToSpeech
+    private val queued = AtomicInteger()
+    @Volatile private var track: AudioTrack? = null
+    @Volatile private var volume = 1f
+    /** Called, off the main thread, when he has nothing left to say. */
+    var quiet: () -> Unit = {}
+    val speaking: Boolean get() = queued.get() > 0 || system.isSpeaking
 
     init {
         system = TextToSpeech(context) { result ->
@@ -72,14 +80,17 @@ class Speaker(private val context: Context) {
         system.setAudioAttributes(attributes)
     }
 
-    fun speak(text: String) {
-        stop()
+    /** [after] adds to what he is saying, instead of replacing it. */
+    fun speak(text: String, after: Boolean = false) {
+        if (!after) stop()
         val mine = turn
+        queued.incrementAndGet()
         worker.execute {
             // Left behind if the app dies inside the speech engine; then it is not used again for a while.
             val crashes = prefs.getInt("voiceCrashes", 0) + if (prefs.getBoolean("voicing", false)) 1 else 0
             prefs.edit().putInt("voiceCrashes", crashes).putBoolean("voicing", true).commit()
             try {
+                if (mine != turn) return@execute
                 if (crashes >= 3) return@execute context.mainExecutor.execute { speakSystem(text) }
                 val voice = neural ?: loadVoice(context).also { neural = it }
                 for (sentence in sentences(text)) {
@@ -91,6 +102,7 @@ class Speaker(private val context: Context) {
                 context.mainExecutor.execute { speakSystem(text) }
             } finally {
                 prefs.edit().putBoolean("voicing", false).commit()
+                if (queued.decrementAndGet() == 0) quiet()
             }
         }
     }
@@ -103,6 +115,8 @@ class Speaker(private val context: Context) {
         val track = AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(format)
             .setBufferSizeInBytes(smallest * 2).build()
         try {
+            this.track = track
+            track.setVolume(volume)
             track.playbackParams = PlaybackParams().setPitch(prefs.getFloat("pitch", DEFAULT_PITCH)).setSpeed(1f)
             track.play()
             var at = 0
@@ -116,6 +130,7 @@ class Speaker(private val context: Context) {
                 Thread.sleep(250) // lets the last of it be heard
             }
         } finally {
+            this.track = null
             track.release()
         }
     }
@@ -129,7 +144,13 @@ class Speaker(private val context: Context) {
         system.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jason")
     }
 
+    fun soften(on: Boolean) {
+        volume = if (on) 0.25f else 1f
+        runCatching { track?.setVolume(volume) }
+    }
+
     fun stop() {
+        soften(false)
         turn++
         unsaid = null
         system.stop()

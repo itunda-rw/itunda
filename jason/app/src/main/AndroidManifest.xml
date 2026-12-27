@@ -9,6 +9,12 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -39,6 +45,7 @@
             android:taskAffinity="rw.itunda.jason.call"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <receiver android:name=".CallReceiver" android:exported="false" />
+        <service android:name=".ListenService" android:exported="false" android:foregroundServiceType="microphone" />
         <receiver android:name=".ReplyReceiver" android:exported="false" />
         <receiver android:name=".ManagerReceiver" android:exported="false">
             <intent-filter>

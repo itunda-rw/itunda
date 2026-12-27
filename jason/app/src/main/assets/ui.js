@@ -1,4 +1,4 @@
-// Draws what the app says: the chat.
+// Draws what the app says: the chat, which is home, and calls.
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
 let drawn='';
@@ -7,7 +7,7 @@ const portraitUrl='cat/face.webp';
 function render(s){
   $('cbar').hidden=s.progress<0;$('cbar').firstChild.style.width=s.progress+'%';
   $('picks').replaceChildren(...s.choices.map(c=>{const b=el('button','',c.label);b.onclick=()=>Android.choose(c.id);return b}));
-  drawChat(s);
+  drawCall(s);drawChat(s);
 }
 
 // ---------- chat ----------
@@ -66,3 +66,20 @@ $('q').oninput=()=>Android.typing();
 $('unreply').onclick=()=>{answering=null;drawReply()};
 // Keeps the keyboard up between messages.
 $('go').onpointerdown=e=>e.preventDefault();
+
+// ---------- calls ----------
+let callSince=0,calling=false;
+function drawCall(s){
+  calling=!!s.call;callSince=s.since;
+  $('chat').hidden=calling;$('call').hidden=!calling;$('choices').replaceChildren(...s.choices.map(c=>{const b=el('button','',c.label);b.onclick=()=>Android.choose(c.id);return b}));
+  document.body.classList.toggle('calling',calling);document.body.classList.toggle('video',s.call==='video');
+  $('mute').classList.toggle('off',!!s.muted);$('line').textContent=s.line;
+  // The drawing moves its mouth while he talks, and looks thoughtful while he thinks.
+  talk=!!s.talk;window.thinking=false;window.busyNow=calling&&s.typing;window.pose=calling&&s.typing&&!s.talk?'think':null;
+  tickCall();
+}
+function tickCall(){if(!calling)return;const t=Math.max(0,Math.floor((Date.now()-callSince)/1000));
+  $('calltime').textContent=(document.body.classList.contains('video')?'영상통화 ':'음성통화 ')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+setInterval(tickCall,1000);
+for(const[id,video]of[['hcall',false],['hvideo',true]])$(id).onclick=()=>Android.call(video);
+$('mute').onclick=()=>Android.mute();$('flip').onclick=()=>Android.flip();$('look').onclick=()=>Android.look();$('hang').onclick=()=>Android.hangUp();
