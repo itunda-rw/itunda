@@ -2,6 +2,8 @@
 # Emulator test run for CI. Runs every test once, then opens the app fresh several more times to
 # catch start-up crashes that only happen now and then. On a failure, prints the app's own log.
 adb logcat -G 16M
+# Everything the emulator says, written as it happens, so nothing is lost if something clears the log.
+adb logcat -v threadtime > full-logcat.txt 2>&1 &
 dump() {
     adb logcat -d > logcat.txt
     pid=$(grep 'TestRunner: run started' logcat.txt | tail -1 | awk '{print $3}')

@@ -71,3 +71,10 @@ jobs:
           script: ./ci-test.sh
       - if: always()
         run: find jason/app/build/outputs/androidTest-results -name '*.txt' -print0 | xargs -0 -r grep -h JasonSmoke || true
+      - name: Keep the whole log of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jason-emulator-log
+          path: jason/full-logcat.txt
+          retention-days: 5
