@@ -1,0 +1,128 @@
+package rw.itunda.jason
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.CancellationSignal
+import kotlin.coroutines.resume
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+private fun allowed(context: Context) =
+    context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+/** Where the phone is, as fresh as it can tell within a few seconds. */
+@SuppressLint("MissingPermission")
+private suspend fun whereAmI(context: Context): Location? {
+    if (!allowed(context)) return null
+    val manager = context.getSystemService(LocationManager::class.java)
+    val last = manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+    if (last != null && System.currentTimeMillis() - last.time < 5 * 60_000) return last
+    if (Build.VERSION.SDK_INT < 30) return last
+    val provider = listOf(LocationManager.FUSED_PROVIDER.takeIf { Build.VERSION.SDK_INT >= 31 }, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        .firstOrNull { it != null && it in manager.getProviders(true) } ?: return last
+    val now = withTimeoutOrNull(8_000) {
+        suspendCancellableCoroutine<Location?> { waiting ->
+            val stop = CancellationSignal()
+            waiting.invokeOnCancellation { stop.cancel() }
+            runCatching { manager.getCurrentLocation(provider, stop, context.mainExecutor) { waiting.resume(it) } }
+                .onFailure { waiting.resume(null) }
+        }
+    }
+    return now ?: last
+}
+
+private fun spot(context: Context, name: String): Spot? =
+    name.removeSuffix("역").takeIf { it != name }?.let { short -> PlaceSearch.find(context, short).firstOrNull { it.kind == "station" && it.name == short } }
+        ?: PlaceSearch.find(context, name).firstOrNull()
+        ?: name.removeSuffix("역").takeIf { it != name }?.let { PlaceSearch.find(context, it).firstOrNull() }
+
+fun duration(seconds: Double, korean: Boolean): String {
+    val minutes = (seconds / 60).roundToInt().coerceAtLeast(1)
+    val h = minutes / 60
+    val m = minutes % 60
+    return if (korean) listOfNotNull("${h}시간".takeIf { h > 0 }, "${m}분".takeIf { m > 0 }).joinToString(" ")
+    else listOfNotNull("$h h".takeIf { h > 0 }, "$m min".takeIf { m > 0 }).joinToString(" ")
+}
+
+/** The walk and the drive in words. */
+fun routeText(name: String, walk: Way?, drive: Way?, korean: Boolean): String {
+    val parts = listOfNotNull(
+        walk?.let { (if (korean) "걸어서 " else "walking ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
+        drive?.let { (if (korean) "차로 " else "driving ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
+    )
+    return if (korean) "${name}까지 ${parts.joinToString(", ")} 정도야. 교통 상황이랑 대중교통은 빼고 계산한 거야."
+    else "To $name it's about ${parts.joinToString(", ")}. That leaves out traffic and public transport."
+}
+
+/** Walking and driving directions, worked out on the phone. */
+object Directions {
+    @Volatile private var loaded: Router? = null
+
+    /** Null when this build carries no roads. Call off the main thread. */
+    fun router(context: Context): Router? = loaded ?: synchronized(this) {
+        loaded ?: runCatching { Router(context.assets.open("map/roads.bin").use { it.readBytes() }) }.getOrNull()?.also { loaded = it }
+    }
+
+    fun answer(context: Context, scope: CoroutineScope, ask: RouteAsk, savedMinutes: Int?, korean: Boolean, say: (String) -> Unit) {
+        fun tr(en: String, ko: String) = if (korean) ko else en
+        scope.launch {
+            val target = withContext(Dispatchers.IO) { spot(context, ask.to) }
+            val told = savedMinutes?.let { tr("You told me it takes $it minutes to ${ask.to}. ", "${ask.to}까지 ${it}분 걸린다고 했잖아. ") }.orEmpty()
+            if (target == null) {
+                return@launch say(told.ifEmpty { tr("I can't find ${ask.to} on my map. Try its exact name.", "지도에서 '${ask.to}' 못 찾았어. 정확한 이름으로 말해줄래?") }.trim())
+            }
+            val start: Pair<Double, Double>? = if (ask.from.isNotEmpty()) {
+                withContext(Dispatchers.IO) { spot(context, ask.from) }?.let { it.lat to it.lon }
+            } else {
+                whereAmI(context)?.let { it.latitude to it.longitude }
+            }
+            if (start == null) {
+                if (ask.from.isNotEmpty()) return@launch say(told + tr("I can't find ${ask.from} on my map.", "지도에서 '${ask.from}' 못 찾았어."))
+                if (!allowed(context)) MapActivity.open(context)
+                return@launch say(
+                    told + tr("I don't know where you are. Allow location on the map, or say where from.", "지금 위치를 몰라. 지도에서 위치를 허용하거나 '서울역에서 ${ask.to}까지 얼마나 걸려'처럼 말해줘."),
+                )
+            }
+            val (walk, drive) = withContext(Dispatchers.Default) {
+                val router = router(context)
+                fun go(how: Travel) = router?.route(start.first, start.second, target.lat, target.lon, how)
+                (if (ask.mode != Travel.Drive) go(Travel.Walk) else null) to (if (ask.mode != Travel.Walk) go(Travel.Drive) else null)
+            }
+            if (walk == null && drive == null) {
+                return@launch say(told + tr("I couldn't work out a way there. It may be outside my Seoul map.", "가는 길을 못 찾았어. 서울 지도 밖일 수도 있어."))
+            }
+            if (ask.show) {
+                // The quicker sensible one: walk when it is short.
+                val drawn = if (walk != null && (drive == null || walk.seconds <= 20 * 60)) walk else drive!!
+                MapActivity.open(context, target, drawn.line)
+            }
+            say(told + routeText(target.name, walk, drive, korean))
+        }
+    }
+
+    /** A rough time to somewhere named in an event, or null. Only an exact name counts. */
+    suspend fun estimate(context: Context, title: String, korean: Boolean): String? {
+        val target = withContext(Dispatchers.IO) {
+            (listOf(title) + title.split(' ').filter { it.length >= 2 }).firstNotNullOfOrNull { word ->
+                PlaceSearch.find(context, word).firstOrNull { it.name == word }
+            }
+        } ?: return null
+        val here = whereAmI(context) ?: return null
+        return withContext(Dispatchers.Default) {
+            val router = router(context) ?: return@withContext null
+            val walk = router.route(here.latitude, here.longitude, target.lat, target.lon, Travel.Walk)
+            val drive = router.route(here.latitude, here.longitude, target.lat, target.lon, Travel.Drive)
+            if (walk == null && drive == null) null else routeText(target.name, walk, drive, korean)
+        }
+    }
+}

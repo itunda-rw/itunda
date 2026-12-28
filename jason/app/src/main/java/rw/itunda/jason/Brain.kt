@@ -159,15 +159,14 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         inbox.poke()
     }
 
-    override fun hear(words: String) {
-        val text = words
+    override fun hear(words: String) = understand(words)
+
+    private fun understand(text: String) {
         journal.notice(text, LocalDateTime.now())
-        // "ok" or a time on its own says nothing about which language they are using.
         if (text.any { it in '가'..'힣' }) korean = languageOf(text) == "ko" else if (text.count { it.isLetter() } > 3) korean = false
         val yes = yesOrNo(text)
         if (pending.isNotEmpty() && yes != null) return answer(yes)
         pending.clear()
-        // "40분" right after he asked how long it takes to get somewhere.
         val going = askedPlace.also { askedPlace = null }
         val minutes = minutesIn(text)
         if (going != null && minutes != null) {
@@ -196,6 +195,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Week -> showWeek()
             is Quick.Map -> showOnMap(getApplication(), viewModelScope, request.query, korean, ::say) { ask(text) }
+            is Quick.Route -> Directions.answer(getApplication(), viewModelScope, request.ask, placeFor(manager.places.all, request.ask.to)?.travel.takeIf { request.ask.from.isEmpty() }, korean, ::say)
             Quick.Next -> say(nextText(LocalDateTime.now(), manager.upcoming(), korean) { manager.places.forEvent(it)?.travel })
             Quick.Help -> say(help(korean))
             Quick.Speed -> say(speedText(getApplication(), free.loaded, call.timing + lastSpeed))
@@ -351,11 +351,11 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         inbox.poke()
     }
 
-    /** A manager needs to know how far it is to say when to leave. Asked once per place. */
     private fun askTravel(title: String) {
         if (placeFor(manager.places.all, title)?.travel != null || Regex("통화|\\bcall\\b", RegexOption.IGNORE_CASE).containsMatchIn(title)) return
         askedPlace = title
-        say(tr("How long does it take to get there? Say like \"40 minutes\".", "거기까지 얼마나 걸려? \"40분\"처럼 말해주면 출발 시간 챙길게."))
+        val ask = tr("How long should I allow to get there? Say like \"40 minutes\".", "거기까지 얼마나 잡을까? \"40분\"처럼 말해주면 출발 시간 챙길게.")
+        viewModelScope.launch { say(Directions.estimate(getApplication(), title, korean)?.let { "$it $ask" } ?: ask) }
     }
 
     /** Free chat. Loads the model first if it is not in memory. On a call it is spoken as it is written. */

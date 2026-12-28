@@ -28,6 +28,19 @@ class MapDeviceTest {
         }
     }
 
+    @Test fun findsTheWayAcrossSeoul() {
+        var started = System.currentTimeMillis()
+        val router = Directions.router(context)!!
+        Log.i("JasonSmoke", "roads loaded in ${System.currentTimeMillis() - started} ms")
+        for (how in Travel.entries) {
+            started = System.currentTimeMillis()
+            // Seoul Station to Gangnam Station: about 8 km in a straight line, across the river.
+            val way = router.route(37.5547, 126.9707, 37.4979, 127.0276, how)!!
+            Log.i("JasonSmoke", "$how: ${way.meters.toInt()} m, ${(way.seconds / 60).toInt()} min in ${System.currentTimeMillis() - started} ms")
+            assertTrue("$how ${way.meters}", way.meters in 8_000.0..18_000.0)
+        }
+    }
+
     @Test fun theMapDraws() {
         ActivityScenario.launch(MapActivity::class.java).use { scenario ->
             var ready = false

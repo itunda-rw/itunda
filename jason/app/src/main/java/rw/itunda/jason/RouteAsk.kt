@@ -1,0 +1,31 @@
+package rw.itunda.jason
+
+/** "How long to X" or "show me the way to X". [from] is empty for where they are now. */
+data class RouteAsk(val to: String, val from: String = "", val show: Boolean = false, val mode: Travel? = null)
+
+private const val FROM_KO = "(?:(.+?)에서 )?"
+private const val BY_KO = "((?:걸어서|걸어가면|도보로|차로|차 타고|운전해서|택시로|택시 타면) )?"
+private val LONG_KO = Regex("$FROM_KO(.+?)까지(?:는)? ?$BY_KO(?:(?:시간이 )?얼마나 ?(?:걸려|걸려요|걸릴까|걸리지|걸리니|멀어)|몇 ?분 ?(?:걸려|걸릴까|거리야))")
+private val SHOW_KO = Regex("$FROM_KO(.+?)(?:까지|으?로)? ?$BY_KO(?:(?:가는 )?(?:길|경로) ?(?:을 )?(?:좀 )?(?:알려|보여|찾아|안내해) ?(?:줘|줄래|주세요)?|길찾기|어떻게 (?:가|가야 ?(?:해|돼))|가는 (?:길|법))")
+
+private fun words(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
+private val LONG_EN = words("how (?:long|far)(?: is it| does it take| will it take)?(?: (?:for me )?to (walk|drive|get))? to (?:the )?(.+?)(?: from (.+?))?(?: (on foot|by car|by taxi))?")
+private val SHOW_EN = words("(?:(?:show me )?(?:the )?(?:directions|route|way) to|how (?:do|can) i get to|take me to|navigate to) (?:the )?(.+?)(?: from (.+?))?")
+
+private fun mode(said: String) = when {
+    said.isBlank() -> null
+    Regex("걸|도보|walk|foot").containsMatchIn(said.lowercase()) -> Travel.Walk
+    Regex("차|운전|택시|drive|car|taxi").containsMatchIn(said.lowercase()) -> Travel.Drive
+    else -> null
+}
+
+private fun here(name: String) = name.trim().takeUnless { it.lowercase() in setOf("여기", "지금", "현재 위치", "내 위치", "here", "my location") }.orEmpty()
+
+fun routeAsk(said: String): RouteAsk? {
+    val text = said.trim().trimEnd('.', '!', '?', '？', '~', ' ')
+    LONG_KO.matchEntire(text)?.destructured?.let { (from, to, by) -> return RouteAsk(to.trim(), here(from), mode = mode(by)) }
+    SHOW_KO.matchEntire(text)?.destructured?.let { (from, to, by) -> return RouteAsk(to.trim(), here(from), true, mode(by)) }
+    LONG_EN.matchEntire(text)?.destructured?.let { (verb, to, from, by) -> return RouteAsk(to.trim(), here(from), mode = mode(by.ifEmpty { verb })) }
+    SHOW_EN.matchEntire(text)?.destructured?.let { (to, from) -> return RouteAsk(to.trim(), here(from), show = true) }
+    return null
+}

@@ -22,9 +22,11 @@ import java.io.File
 import kotlin.concurrent.thread
 import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.annotations.PolylineOptions
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
@@ -193,6 +195,18 @@ class MapActivity : Activity() {
     private fun show(intent: Intent) {
         val name = intent.getStringExtra(NAME) ?: return
         go(name, intent.getDoubleExtra(LAT, 0.0), intent.getDoubleExtra(LON, 0.0))
+        intent.getDoubleArrayExtra(LINE)?.let(::draw)
+    }
+
+    /** The way there, with all of it in view. */
+    @Suppress("DEPRECATION")
+    private fun draw(line: DoubleArray) {
+        val points = (0 until line.size / 2).map { LatLng(line[it * 2], line[it * 2 + 1]) }
+        if (points.size < 2) return
+        map?.run {
+            addPolyline(PolylineOptions().addAll(points).color(0xFF8B7CF6.toInt()).width(6f))
+            moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), dp(48), dp(120), dp(48), dp(48)))
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -213,11 +227,13 @@ class MapActivity : Activity() {
         private const val NAME = "name"
         private const val LAT = "lat"
         private const val LON = "lon"
+        private const val LINE = "line"
 
-        fun open(context: Context, spot: Spot? = null) {
+        fun open(context: Context, spot: Spot? = null, line: DoubleArray? = null) {
             val intent = Intent(context, MapActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             spot?.let { intent.putExtra(NAME, it.name).putExtra(LAT, it.lat).putExtra(LON, it.lon) }
+            line?.let { intent.putExtra(LINE, it) }
             context.startActivity(intent)
         }
 

@@ -24,7 +24,11 @@ predictable. A language model is used only for free chat and for talking and loo
 
 The map button, or "강남역 어디야" / "지도 보여줘". `fetch-maps.sh` builds it from raw OpenStreetMap data (ODbL) for the
 Seoul area with [Planetiler](https://github.com/onthegomap/planetiler); [MapLibre Native](https://github.com/maplibre/maplibre-native)
-draws it. It is all inside the APK and works offline. No routing or public transport yet.
+draws it. It is all inside the APK and works offline.
+
+Walking and driving directions ("강남역까지 얼마나 걸려", "directions to City Hall") come from our own road graph
+(`maps/roads.py`) and A* search (`Router.kt`). Times assume typical city speeds: no traffic, turn restrictions,
+turn-by-turn voice or public transport.
 
 ## Voice and video calls
 

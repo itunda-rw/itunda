@@ -17,6 +17,8 @@ cp "$WORK/data/seoul.pmtiles" "$OUT/seoul.pmtiles"
 pip install --quiet osmium
 python3 maps/index.py "$WORK/data/korea.osm.pbf" $SOUTH $WEST $NORTH $EAST
 mv "$WORK/data/korea.osm.pbf.places.tsv" "$OUT/places.tsv"
+# The roads, for walking and driving directions.
+python3 maps/roads.py "$WORK/data/korea.osm.pbf" "$OUT/roads.bin" $SOUTH $WEST $NORTH $EAST
 # Letters and numbers for the labels. Korean is drawn with the phone's own font.
 for range in 0-255 256-511 8192-8447; do
     curl -fsSL --retry 3 -o "$OUT/fonts/Noto Sans Regular/$range.pbf" \
