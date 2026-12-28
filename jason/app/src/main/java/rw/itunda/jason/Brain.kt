@@ -245,7 +245,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
     }
 
     /** Plans and facts are picked up by plain code; everything else is free chat. */
-    private fun interpret(text: String) {
+    private fun understand(text: String) {
         val plan = planIn(text, LocalDateTime.now())
         val fact = if (plan == null) factIn(text) else null
         when {
