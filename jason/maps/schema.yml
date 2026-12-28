@@ -6,6 +6,7 @@ sources:
   osm:
     type: osm
     url: geofabrik:south-korea
+    local_path: /data/korea.osm.pbf
 layers:
 - id: water
   features:

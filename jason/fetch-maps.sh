@@ -11,8 +11,8 @@ mkdir -p "$OUT/fonts/Noto Sans Regular" "$WORK/data"
 cp maps/schema.yml "$WORK/data/schema.yml"
 curl -fsSL --retry 3 -o "$WORK/data/korea.osm.pbf" https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
-    generate-custom --schema=/data/schema.yml --osm_path=/data/korea.osm.pbf --osm_local_path=/data/korea.osm.pbf \
-    --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/seoul.pmtiles --download_dir=/data --tmpdir=/data/tmp
+    generate-custom --schema=/data/schema.yml \
+    --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/seoul.pmtiles --tmpdir=/data/tmp
 cp "$WORK/data/seoul.pmtiles" "$OUT/seoul.pmtiles"
 pip install --quiet osmium
 python3 maps/index.py "$WORK/data/korea.osm.pbf" $SOUTH $WEST $NORTH $EAST
