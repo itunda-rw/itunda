@@ -9,7 +9,7 @@ OUT=app/src/main/assets/map
 WORK=$(mktemp -d)
 mkdir -p "$OUT/fonts/Noto Sans Regular" "$WORK/data"
 cp maps/schema.yml "$WORK/data/schema.yml"
-curl -fsSL --retry 3 -o "$WORK/data/korea.osm.pbf" https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
+curl -fsSL --retry 6 --retry-all-errors --retry-delay 20 -o "$WORK/data/korea.osm.pbf" https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/seoul.pmtiles --tmpdir=/data/tmp

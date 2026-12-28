@@ -159,9 +159,9 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         inbox.poke()
     }
 
-    override fun hear(words: String) = interpret(words)
+    override fun hear(words: String) = onWords(words)
 
-    private fun interpret(text: String) {
+    private fun onWords(text: String) {
         journal.notice(text, LocalDateTime.now())
         if (text.any { it in '가'..'힣' }) korean = languageOf(text) == "ko" else if (text.count { it.isLetter() } > 3) korean = false
         val yes = yesOrNo(text)
