@@ -27,8 +27,11 @@ Seoul area with [Planetiler](https://github.com/onthegomap/planetiler); [MapLibr
 draws it. It is all inside the APK and works offline.
 
 Walking and driving directions ("강남역까지 얼마나 걸려", "directions to City Hall") come from our own road graph
-(`maps/roads.py`) and A* search (`Router.kt`). Times assume typical city speeds: no traffic, turn restrictions,
-turn-by-turn voice or public transport.
+(`maps/roads.py`) and A* search (`Router.kt`). Times assume typical city speeds: no traffic or public
+transport. Cars obey OpenStreetMap's one-way streets and simple banned turns.
+
+Choosing a place on the map offers spoken turn-by-turn guidance, on foot or by car (`Guide.kt`). It works while the
+map is open. "근처 카페" or "pharmacies near me" lists the closest places of a kind.
 
 ## Voice and video calls
 

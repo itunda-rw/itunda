@@ -9,14 +9,18 @@ import org.junit.Test
 class RouteTest {
     private class Edge(val a: Int, val b: Int, val meters: Float, val kmh: Int, val flags: Int)
 
-    private fun router(nodes: List<Pair<Int, Int>>, edges: List<Edge>): Router {
+    private fun router(nodes: List<Pair<Int, Int>>, edges: List<Edge>, bans: List<Pair<Int, Int>> = emptyList()): Router {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).run {
-            writeBytes("JRD1")
+            writeBytes("JRD2")
             writeInt(nodes.size)
             writeInt(edges.size)
+            writeInt(1)
+            writeInt(bans.size)
+            "테헤란로".toByteArray().let { writeShort(it.size); write(it) }
             nodes.forEach { writeInt(it.first); writeInt(it.second); writeByte(3) }
-            edges.forEach { writeInt(it.a); writeInt(it.b); writeFloat(it.meters); writeByte(it.kmh); writeByte(it.flags); writeShort(0) }
+            edges.forEach { writeInt(it.a); writeInt(it.b); writeFloat(it.meters); writeByte(it.kmh); writeByte(it.flags); writeInt(0); writeShort(0) }
+            bans.forEach { writeInt(it.first); writeInt(1); writeInt(it.second) }
         }
         return Router(bytes.toByteArray())
     }
@@ -40,6 +44,48 @@ class RouteTest {
     @Test fun carsKeepToOneWayStreets() {
         assertEquals(180.0, go(127.0, 127.002, By.Drive)!!.meters, 0.1)
         assertEquals(350.0, go(127.002, 127.0, By.Drive)!!.meters, 0.1)
+    }
+
+    // A crossroads in the middle: west 0, centre 1, east 2, north 3, and a way from north back to the west.
+    private val corners = listOf(37_500000 to 127_000000, 37_500000 to 127_001000, 37_500000 to 127_002000, 37_501000 to 127_001000)
+    private val streets = listOf(Edge(0, 1, 90f, 20, 7), Edge(1, 2, 90f, 20, 7), Edge(1, 3, 110f, 20, 7), Edge(2, 3, 150f, 20, 7))
+
+    @Test fun saysWhereToTurn() {
+        val way = router(corners, streets).route(37.5, 127.0, 37.501, 127.001, By.Walk)!!
+        assertEquals(listOf(Turn(Turning.Left, 90.0, "테헤란로")), way.turns)
+    }
+
+    @Test fun carsDoNotMakeABannedTurn() {
+        val town = router(corners, streets, bans = listOf(0 to 2))
+        assertEquals(330.0, town.route(37.5, 127.0, 37.501, 127.001, By.Drive)!!.meters, 0.1)
+        assertEquals(200.0, town.route(37.5, 127.0, 37.501, 127.001, By.Walk)!!.meters, 0.1)
+    }
+
+    @Test fun guidesAlongTheWay() {
+        val guide = Guide(router(corners, streets).route(37.5, 127.0, 37.501, 127.001, By.Walk)!!, By.Walk, true)
+        assertEquals("90미터 앞에서 좌회전, 테헤란로.", guide.update(37.5, 127.0).say)
+        assertNull(guide.update(37.5, 127.0001).say)
+        assertEquals("좌회전, 테헤란로", guide.update(37.5, 127.00085).say)
+        assertNull(guide.update(37.5, 127.00095).say)
+        assertEquals(true, guide.update(37.50095, 127.001).arrived)
+    }
+
+    @Test fun noticesWhenTheyLeaveTheWay() {
+        val guide = Guide(router(corners, streets).route(37.5, 127.0, 37.501, 127.001, By.Walk)!!, By.Walk, false)
+        repeat(2) { assertEquals(false, guide.update(37.498, 127.0).lost) }
+        assertEquals(true, guide.update(37.498, 127.0).lost)
+    }
+
+    @Test fun findsKindsOfPlaceNearby() {
+        assertEquals("카페", nearbyAsk("근처 카페 알려줘")?.label)
+        assertEquals("약국", nearbyAsk("pharmacies near me")?.label)
+        assertEquals("지하철역", nearbyAsk("가까운 지하철역 어디야?")?.label)
+        assertNull(nearbyAsk("어제 카페 갔었어"))
+        val spots = listOf(
+            Spot("멀다", "", "cafe", 37.6, 127.0), Spot("가깝다", "", "cafe", 37.501, 127.0),
+            Spot("약", "", "pharmacy", 37.5, 127.0), Spot("중간", "", "cafe", 37.505, 127.0),
+        )
+        assertEquals(listOf("가깝다", "중간"), PlaceSearch.closest(spots, setOf("cafe"), 37.5, 127.0).map { it.name })
     }
 
     @Test fun offTheMapIsNoRoute() {

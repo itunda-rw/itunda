@@ -110,6 +110,30 @@ object Directions {
         }
     }
 
+    /** Where the phone is now, or null without permission or a fix. */
+    suspend fun here(context: Context): Location? = whereAmI(context)
+
+    /** The closest of a kind of place, listed in the chat and marked on the map. */
+    fun nearby(context: Context, scope: CoroutineScope, what: Around, korean: Boolean, say: (String) -> Unit) {
+        fun tr(en: String, ko: String) = if (korean) ko else en
+        scope.launch {
+            val here = whereAmI(context)
+            if (here == null) {
+                if (!allowed(context)) MapActivity.open(context)
+                return@launch say(tr("I don't know where you are. Allow location on the map and ask again.", "지금 위치를 몰라. 지도에서 위치를 허용하고 다시 물어봐."))
+            }
+            val found = withContext(Dispatchers.IO) { PlaceSearch.around(context, what.kinds, here.latitude, here.longitude) }
+            if (found.isEmpty()) {
+                return@launch say(tr("I don't see any within 3 km on my map.", "내 지도에는 3km 안에 ${what.label}이(가) 안 보여."))
+            }
+            val list = found.joinToString("\n") {
+                "${it.name} · ${MapActivity.distance(PlaceSearch.meters(here.latitude, here.longitude, it.lat, it.lon))}"
+            }
+            MapActivity.open(context, found.first(), others = found.drop(1))
+            say(tr("Closest ones, in a straight line:", "가까운 ${what.label}, 직선거리야:") + "\n" + list)
+        }
+    }
+
     /** A rough time to somewhere named in an event, or null. Only an exact name counts. */
     suspend fun estimate(context: Context, title: String, korean: Boolean): String? {
         val target = withContext(Dispatchers.IO) {

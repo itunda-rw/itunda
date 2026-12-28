@@ -39,6 +39,7 @@ class MapActivity : Activity() {
     private lateinit var results: LinearLayout
     private lateinit var search: EditText
     @Volatile private var asked = ""
+    private lateinit var navigator: Navigator
     /** Set once the map has drawn, for the tests. */
     @Volatile var ready = false
         private set
@@ -83,6 +84,7 @@ class MapActivity : Activity() {
             addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(12), dp(12), 0) })
             addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
         }
+        navigator = Navigator(this, root, { map }, ::draw)
         setContentView(root)
         view.getMapAsync { loaded ->
             map = loaded
@@ -147,6 +149,11 @@ class MapActivity : Activity() {
         }
     }
 
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (!navigator.stop()) super.onBackPressed()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         map?.style?.let { if (allowed()) showMe(it) }
     }
@@ -185,6 +192,7 @@ class MapActivity : Activity() {
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
         val target = LatLng(lat, lon)
         @Suppress("DEPRECATION")
+        navigator.offer(Spot(name, "", "", lat, lon))
         map?.run {
             clear()
             addMarker(MarkerOptions().position(target).title(name))
@@ -196,11 +204,16 @@ class MapActivity : Activity() {
         val name = intent.getStringExtra(NAME) ?: return
         go(name, intent.getDoubleExtra(LAT, 0.0), intent.getDoubleExtra(LON, 0.0))
         intent.getDoubleArrayExtra(LINE)?.let(::draw)
+        val names = intent.getStringArrayExtra(MORE_NAMES) ?: return
+        val at = intent.getDoubleArrayExtra(MORE_AT) ?: return
+        @Suppress("DEPRECATION")
+        names.forEachIndexed { i, other -> map?.addMarker(MarkerOptions().position(LatLng(at[i * 2], at[i * 2 + 1])).title(other)) }
     }
 
     /** The way there, with all of it in view. */
     @Suppress("DEPRECATION")
     private fun draw(line: DoubleArray) {
+        map?.polylines?.forEach { map?.removePolyline(it) }
         val points = (0 until line.size / 2).map { LatLng(line[it * 2], line[it * 2 + 1]) }
         if (points.size < 2) return
         map?.run {
@@ -219,7 +232,7 @@ class MapActivity : Activity() {
     override fun onResume() { super.onResume(); view.onResume() }
     override fun onPause() { view.onPause(); super.onPause() }
     override fun onStop() { view.onStop(); super.onStop() }
-    override fun onDestroy() { view.onDestroy(); super.onDestroy() }
+    override fun onDestroy() { navigator.close(); view.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); view.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); view.onSaveInstanceState(outState) }
 
@@ -228,12 +241,18 @@ class MapActivity : Activity() {
         private const val LAT = "lat"
         private const val LON = "lon"
         private const val LINE = "line"
+        private const val MORE_NAMES = "moreNames"
+        private const val MORE_AT = "moreAt"
 
-        fun open(context: Context, spot: Spot? = null, line: DoubleArray? = null) {
+        fun open(context: Context, spot: Spot? = null, line: DoubleArray? = null, others: List<Spot> = emptyList()) {
             val intent = Intent(context, MapActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             spot?.let { intent.putExtra(NAME, it.name).putExtra(LAT, it.lat).putExtra(LON, it.lon) }
             line?.let { intent.putExtra(LINE, it) }
+            if (others.isNotEmpty()) {
+                intent.putExtra(MORE_NAMES, others.map { it.name }.toTypedArray())
+                intent.putExtra(MORE_AT, others.flatMap { listOf(it.lat, it.lon) }.toDoubleArray())
+            }
             context.startActivity(intent)
         }
 

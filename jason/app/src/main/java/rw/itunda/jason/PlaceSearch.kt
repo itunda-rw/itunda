@@ -25,14 +25,23 @@ object PlaceSearch {
     fun available(context: Context) = runCatching { context.assets.open("map/places.tsv").close() }.isSuccess
 
     /** Reads the list once. Call off the main thread. */
-    fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> {
-        val all = spots ?: synchronized(this) {
+    private fun all(context: Context): List<Pair<Spot, Pair<String, String>>> =
+        spots ?: synchronized(this) {
             spots ?: context.assets.open("map/places.tsv").bufferedReader().useLines { lines ->
                 lines.mapNotNull(::parse).map { it to (plain(it.name) to plain(it.english)) }.toList()
             }.also { spots = it }
         }
-        return rank(all, query, near)
-    }
+
+    fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> = rank(all(context), query, near)
+
+    /** The closest places of these kinds, within a few kilometres. Call off the main thread. */
+    fun around(context: Context, kinds: Set<String>, lat: Double, lon: Double): List<Spot> =
+        closest(all(context).map { it.first }, kinds, lat, lon)
+
+    fun closest(list: List<Spot>, kinds: Set<String>, lat: Double, lon: Double): List<Spot> =
+        list.asSequence().filter { it.kind in kinds }.map { it to meters(lat, lon, it.lat, it.lon) }
+            .filter { it.second <= 3_000 }.sortedBy { it.second }.map { it.first }
+            .distinctBy { it.name }.take(5).toList()
 
     fun search(list: List<Spot>, query: String, near: Pair<Double, Double>? = null): List<Spot> =
         rank(list.map { it to (plain(it.name) to plain(it.english)) }, query, near)

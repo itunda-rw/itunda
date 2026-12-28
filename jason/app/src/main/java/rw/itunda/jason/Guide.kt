@@ -1,0 +1,110 @@
+package rw.itunda.jason
+
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+enum class Turning { Left, Right, BackLeft, BackRight, Around }
+
+/** Turn [at] so many metres along the way, onto [onto] (empty when the road has no name). */
+data class Turn(val kind: Turning, val at: Double, val onto: String)
+
+/** Compass bearing in degrees from one point to the next, both as lat, lon millionths. */
+internal fun bearing(a: Pair<Int, Int>, b: Pair<Int, Int>): Double =
+    Math.toDegrees(atan2((b.second - a.second) * cos(Math.toRadians(a.first / 1e6)), (b.first - a.first).toDouble()))
+
+/** What to call a change of heading; null when it is as good as straight on. */
+internal fun turnKind(before: Double, after: Double): Turning? {
+    val change = ((after - before + 540) % 360) - 180
+    return when {
+        abs(change) < 40 -> null
+        abs(change) > 165 -> Turning.Around
+        abs(change) > 130 -> if (change < 0) Turning.BackLeft else Turning.BackRight
+        else -> if (change < 0) Turning.Left else Turning.Right
+    }
+}
+
+fun turnWords(turn: Turn, korean: Boolean): String {
+    val what = when (turn.kind) {
+        Turning.Left -> if (korean) "좌회전" else "turn left"
+        Turning.Right -> if (korean) "우회전" else "turn right"
+        Turning.BackLeft -> if (korean) "왼쪽 뒤로 꺾기" else "turn sharp left"
+        Turning.BackRight -> if (korean) "오른쪽 뒤로 꺾기" else "turn sharp right"
+        Turning.Around -> if (korean) "유턴" else "turn around"
+    }
+    return if (turn.onto.isEmpty()) what else if (korean) "$what, ${turn.onto}" else "$what onto ${turn.onto}"
+}
+
+/** Metres rounded the way a person says them. */
+private fun round(meters: Double) = if (meters < 100) (meters / 10).roundToInt() * 10 else (meters / 50).roundToInt() * 50
+
+private const val OFF = 50.0
+
+/** Follows someone along a way: what to show, what to say once, and when they have left it. */
+class Guide(private val way: Way, how: By, private val korean: Boolean) {
+    private val count = way.line.size / 2
+    private val along = DoubleArray(count).also {
+        for (i in 1 until count) it[i] = it[i - 1] + PlaceSearch.meters(way.line[i * 2 - 2], way.line[i * 2 - 1], way.line[i * 2], way.line[i * 2 + 1])
+    }
+    private val total = along.lastOrNull() ?: 0.0
+    private val early = if (how == By.Walk) 100.0 else 300.0
+    private val now = if (how == By.Walk) 20.0 else 50.0
+    private val told = HashSet<Pair<Int, Boolean>>()
+    private var astray = 0
+
+    data class Step(val banner: String, val say: String? = null, val arrived: Boolean = false, val lost: Boolean = false)
+
+    /** How far along the way the nearest point of it is, and how far from it they are. */
+    private fun place(lat: Double, lon: Double): Pair<Double, Double> {
+        val squeeze = cos(Math.toRadians(lat))
+        var best = Double.MAX_VALUE
+        var at = 0.0
+        for (i in 0 until maxOf(count - 1, 1)) {
+            val j = minOf(i + 1, count - 1)
+            val ax = (way.line[i * 2 + 1] - lon) * 111_320 * squeeze
+            val ay = (way.line[i * 2] - lat) * 111_320
+            val dx = (way.line[j * 2 + 1] - lon) * 111_320 * squeeze - ax
+            val dy = (way.line[j * 2] - lat) * 111_320 - ay
+            val size = dx * dx + dy * dy
+            val t = if (size == 0.0) 0.0 else (-(ax * dx + ay * dy) / size).coerceIn(0.0, 1.0)
+            val away = hypot(ax + dx * t, ay + dy * t)
+            if (away < best) {
+                best = away
+                at = along[i] + (along[j] - along[i]) * t
+            }
+        }
+        return at to best
+    }
+
+    /** One position. Three in a row away from the line and they have gone another way. */
+    fun update(lat: Double, lon: Double): Step {
+        val (at, away) = place(lat, lon)
+        astray = if (away > OFF) astray + 1 else 0
+        if (astray >= 3) {
+            val words = if (korean) "길을 벗어났어. 다시 찾을게." else "You're off the route. Finding another way."
+            return Step(words, words, lost = true)
+        }
+        val left = total - at
+        if (left < 25 && away <= OFF) {
+            val words = if (korean) "도착했어." else "You've arrived."
+            return Step(words, words, arrived = true)
+        }
+        val index = way.turns.indexOfFirst { it.at > at + 8 }
+        val turn = way.turns.getOrNull(index)
+        val gap = (turn?.at ?: total) - at
+        val words = turn?.let { turnWords(it, korean) } ?: if (korean) "도착" else "arrive"
+        val banner = MapActivity.distance(round(gap).toDouble()) + " · " + words
+        var say: String? = null
+        if (turn != null) {
+            if (gap <= now) {
+                if (told.add(index to true)) say = words
+                told.add(index to false)
+            } else if (gap <= early && told.add(index to false)) {
+                say = if (korean) "${round(gap)}미터 앞에서 $words." else "In ${round(gap)} metres, $words."
+            }
+        }
+        return Step(banner, say)
+    }
+}

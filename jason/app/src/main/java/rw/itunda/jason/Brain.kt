@@ -132,7 +132,6 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         val note = Note(words, quote.ifBlank { null }, quoteMine)
         chat.add(mine = true, text = note.text, quote = note.quote, quoteMine = note.quoteMine)
         publish()
-        // Requests are done at once. Small talk waits a moment for the rest of it.
         if (note.quote == null && !busy && actionable(words)) hear(words) else inbox.add(note)
     }
 
@@ -196,6 +195,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
             Quick.Week -> showWeek()
             is Quick.Map -> showOnMap(getApplication(), viewModelScope, request.query, korean, ::say) { ask(text) }
             is Quick.Route -> Directions.answer(getApplication(), viewModelScope, request.ask, placeFor(manager.places.all, request.ask.to)?.travel.takeIf { request.ask.from.isEmpty() }, korean, ::say)
+            is Quick.Nearby -> Directions.nearby(getApplication(), viewModelScope, request.what, korean, ::say)
             Quick.Next -> say(nextText(LocalDateTime.now(), manager.upcoming(), korean) { manager.places.forEvent(it)?.travel })
             Quick.Help -> say(help(korean))
             Quick.Speed -> say(speedText(getApplication(), free.loaded, call.timing + lastSpeed))
@@ -208,7 +208,6 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
                 memory.addTask(request.task)
                 changed(tr("Added to your to-do list.", "할 일에 넣었어."))
             }
-            // "다 했어" is often just talk, so with no such to-do it is answered as talk.
             is Quick.Done -> memory.completeTask(request.words)?.let { changed(tr("Nice. I ticked off $it.", "좋아, $it 완료 처리했어.")) } ?: ask(text)
             is Quick.Forget -> {
                 val fact = memory.facts.lastOrNull { it.contains(request.words, ignoreCase = true) }

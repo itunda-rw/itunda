@@ -53,7 +53,7 @@ fun sentences(text: String): List<String> =
  * Jason speaking on a call, in English or Korean. It plays at alarm volume, so a wake-up is heard
  * with the media volume down. A phone where the bundled voice fails uses Android's own.
  */
-class Speaker(private val context: Context, forCall: Boolean = false) {
+class Speaker(private val context: Context, forCall: Boolean = false, guiding: Boolean = false) {
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("jason", Context.MODE_PRIVATE)
     @Volatile private var turn = 0
@@ -62,7 +62,13 @@ class Speaker(private val context: Context, forCall: Boolean = false) {
     private var unsaid: String? = null
     private val attributes = AudioAttributes.Builder()
         // On a call the phone has to know it is one, so that the microphone can cancel him out.
-        .setUsage(if (forCall) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        .setUsage(
+            when {
+                forCall -> AudioAttributes.USAGE_VOICE_COMMUNICATION
+                guiding -> AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE
+                else -> AudioAttributes.USAGE_ALARM
+            },
+        ).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private lateinit var system: TextToSpeech
     private val queued = AtomicInteger()
     @Volatile private var track: AudioTrack? = null

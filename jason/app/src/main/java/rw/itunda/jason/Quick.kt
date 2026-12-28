@@ -25,6 +25,7 @@ sealed interface Quick {
     /** Empty [query] just opens the map. */
     data class Map(val query: String) : Quick
     data class Route(val ask: RouteAsk) : Quick
+    data class Nearby(val what: Around) : Quick
     data object Tomorrow : Quick
     data object Speed : Quick
     /** [day] is "today", "tomorrow", "dayafter", a weekday name, or empty for the next such time. */
@@ -121,6 +122,7 @@ private fun command(text: String): Quick? {
 
 fun quick(text: String): Quick? {
     routeAsk(text)?.let { return Quick.Route(it) }
+    nearbyAsk(text)?.let { return Quick.Nearby(it) }
     mapAsk(text)?.let { return Quick.Map(it) }
     // "Every day" only makes sense for a call; said about anything else it is talk for the model.
     if (EVERY_DAY.containsMatchIn(text)) {

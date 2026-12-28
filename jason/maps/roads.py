@@ -1,9 +1,11 @@
 """Builds the road graph Jason finds his way on, from raw OpenStreetMap data.
 
-Format, big-endian: "JRD1", node count, edge count; per node lat, lon (millionths of a degree) and flags
+Format, big-endian: "JRD2", node count, edge count, name count, banned turn count; the street names, each a
+short length and UTF-8; per node lat, lon (millionths of a degree) and flags
 (1 on the main walking network, 2 on the main driving network); per edge from, to (int), metres (float),
-driving km/h (byte, 0 for no cars), flags (1 walk, 2 drive forward, 4 drive backward), shape point count
-(short) and the points between the two ends.
+driving km/h (byte, 0 for no cars), flags (1 walk, 2 drive forward, 4 drive backward), street name (int,
+-1 for none), shape point count (short) and the points between the two ends; per banned turn the edge
+driven in on, the junction and the edge it may not leave by.
 """
 import math
 import struct
@@ -52,9 +54,9 @@ def metres(a, b):
 
 
 def build(ways):
-    """ways: (kmh, flags, [(node id, (lat, lon)), ...]). Returns nodes and edges."""
+    """ways: (kmh, flags, [(node id, (lat, lon)), ...], way id, name). Returns nodes, edges and each node's id."""
     uses = {}
-    for _, _, points in ways:
+    for _, _, points, *_ in ways:
         for i, (ref, _) in enumerate(points):
             uses[ref] = uses.get(ref, 0) + (2 if i in (0, len(points) - 1) else 1)
     nodes, ids, edges = [], {}, []
@@ -65,17 +67,39 @@ def build(ways):
             nodes.append(at)
         return ids[ref]
 
-    for kmh, flags, points in ways:
+    for kmh, flags, points, way, name in ways:
         start, shape, length = 0, [], 0.0
         for i in range(1, len(points)):
             ref, at = points[i]
             length += metres(points[i - 1][1], at)
             if uses[ref] > 1 or length >= LONGEST or i == len(points) - 1:
-                edges.append((node(*points[start]), node(ref, at), length, kmh, flags, shape))
+                edges.append((node(*points[start]), node(ref, at), length, kmh, flags, shape, way, name))
                 start, shape, length = i, [], 0.0
             else:
                 shape.append(at)
-    return nodes, edges
+    return nodes, edges, ids
+
+
+def banned(rules, edges, ids):
+    """rules: (only, from way, via node id, to way). Returns (edge in, junction, edge out) not to be driven."""
+    at = {}
+    for i, edge in enumerate(edges):
+        for end in (edge[0], edge[1]):
+            at.setdefault(end, []).append(i)
+    bans = set()
+    for only, from_way, via, to_way in rules:
+        node = ids.get(via)
+        if node is None:
+            continue
+        around = at.get(node, [])
+        for a in [i for i in around if edges[i][6] == from_way]:
+            to = {i for i in around if edges[i][6] == to_way and i != a}
+            if not to:
+                continue
+            for b in around:
+                if b != a and ((b not in to) if only else (b in to)):
+                    bans.add((a, node, b))
+    return sorted(bans)
 
 
 def largest_strong(count, arcs):
@@ -119,11 +143,11 @@ def largest_strong(count, arcs):
     return set(best)
 
 
-def pack(nodes, edges):
+def pack(nodes, edges, bans=()):
     walk = [[] for _ in nodes]
     drive = [[] for _ in nodes]
     quick = set()  # ends of expressways: never a place to start or stop
-    for a, b, _, kmh, flags, _ in edges:
+    for a, b, _, kmh, flags, *_ in edges:
         if flags & 1:
             walk[a].append(b)
             walk[b].append(a)
@@ -134,26 +158,36 @@ def pack(nodes, edges):
         if kmh >= 45:
             quick.update((a, b))
     on_foot, by_car = largest_strong(len(nodes), walk), largest_strong(len(nodes), drive) - quick
-    out = bytearray(b"JRD1" + struct.pack(">ii", len(nodes), len(edges)))
+    names = {}
+    for edge in edges:
+        if edge[7]:
+            names.setdefault(edge[7], len(names))
+    out = bytearray(b"JRD2" + struct.pack(">iiii", len(nodes), len(edges), len(names), len(bans)))
+    for name in names:
+        text = name.encode("utf-8")[:200]
+        out += struct.pack(">H", len(text)) + text
     for i, (lat, lon) in enumerate(nodes):
         out += struct.pack(">iib", lat, lon, (i in on_foot) | (i in by_car) << 1)
-    for a, b, length, kmh, flags, shape in edges:
-        out += struct.pack(">iifbbh", a, b, length, kmh, flags, len(shape))
+    for a, b, length, kmh, flags, shape, _, name in edges:
+        out += struct.pack(">iifbbih", a, b, length, kmh, flags, names.get(name, -1), len(shape))
         for lat, lon in shape:
             out += struct.pack(">ii", lat, lon)
+    for ban in bans:
+        out += struct.pack(">iii", *ban)
     return bytes(out)
 
 
 def main(path, target, south, west, north, east):
     import osmium
 
-    ways = []
+    ways, rules = [], []
 
     class Roads(osmium.SimpleHandler):
         def way(self, w):
             use = modes(w.tags)
             if not use:
                 return
+            name = w.tags.get("name:ko") or w.tags.get("name") or ""
             run = []
             for n in w.nodes:
                 at = n.location
@@ -161,18 +195,31 @@ def main(path, target, south, west, north, east):
                     run.append((n.ref, (round(at.lat * 1e6), round(at.lon * 1e6))))
                     continue
                 if len(run) > 1:
-                    ways.append((*use, run))
+                    ways.append((*use, run, w.id, name))
                 run = []
             if len(run) > 1:
-                ways.append((*use, run))
+                ways.append((*use, run, w.id, name))
+
+        def relation(self, r):
+            kind = r.tags.get("restriction") or r.tags.get("restriction:motorcar") or ""
+            if r.tags.get("type") != "restriction" or not kind.startswith(("no_", "only_")):
+                return
+            if "motorcar" in (r.tags.get("except") or ""):
+                return
+            ends = {m.role: (m.type, m.ref) for m in r.members}
+            src, via, dst = ends.get("from"), ends.get("via"), ends.get("to")
+            # Turns that go through a whole road rather than a junction are left out.
+            if src and via and dst and (src[0], via[0], dst[0]) == ("w", "n", "w"):
+                rules.append((kind.startswith("only_"), src[1], via[1], dst[1]))
 
     Roads().apply_file(path, locations=True)
-    nodes, edges = build(ways)
-    print(len(ways), "roads,", len(nodes), "junctions,", len(edges), "stretches")
+    nodes, edges, ids = build(ways)
+    bans = banned(rules, edges, ids)
+    print(len(ways), "roads,", len(nodes), "junctions,", len(edges), "stretches,", len(bans), "banned turns")
     if len(edges) < 50000:
         sys.exit("far too few roads: the data or the box is wrong")
     with open(target, "wb") as out:
-        out.write(pack(nodes, edges))
+        out.write(pack(nodes, edges, bans))
 
 
 if __name__ == "__main__":

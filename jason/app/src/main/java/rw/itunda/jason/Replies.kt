@@ -54,7 +54,7 @@ fun help(korean: Boolean): String = if (korean) {
     알람 뭐 있어 · 알람 취소해 줘 · 일정 전에 전화해 줘 · 3분 타이머
     나 매운 거 못 먹어 기억해줘 · 나에 대해 뭐 알아
     아침 브리핑 7시 · 알림 꺼
-    강남역 어디야 · 강남역까지 얼마나 걸려 · 서울역에서 강남역 가는 길 알려줘
+    강남역 어디야 · 근처 카페 · 강남역까지 얼마나 걸려 · 서울역에서 강남역 가는 길 알려줘
     """.trimIndent()
 } else {
     """
@@ -68,7 +68,7 @@ fun help(korean: Boolean): String = if (korean) {
     my alarms · cancel my alarms · call me before meetings · 3 minute timer
     remember I can't eat spicy food · what do you know about me
     morning briefing at 7 · reminders off
-    Where is Gangnam Station · How long to Gangnam Station · Directions to City Hall from Seoul Station
+    Where is Gangnam Station · Cafes near me · How long to Gangnam Station · Directions to City Hall from Seoul Station
     """.trimIndent()
 }
 
