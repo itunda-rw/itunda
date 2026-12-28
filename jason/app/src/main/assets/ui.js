@@ -83,3 +83,4 @@ function tickCall(){if(!calling)return;const t=Math.max(0,Math.floor((Date.now()
 setInterval(tickCall,1000);
 for(const[id,video]of[['hcall',false],['hvideo',true]])$(id).onclick=()=>Android.call(video);
 $('mute').onclick=()=>Android.mute();$('flip').onclick=()=>Android.flip();$('look').onclick=()=>Android.look();$('hang').onclick=()=>Android.hangUp();
+$('hmap').onclick=()=>Android.map();

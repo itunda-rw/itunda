@@ -26,7 +26,7 @@ android {
         release { signingConfig = signingConfigs.getByName("debug") }
     }
     // The voice models are read straight from the APK, which is faster uncompressed.
-    androidResources { noCompress += listOf("onnx", "bin") }
+    androidResources { noCompress += listOf("onnx", "bin", "pmtiles") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -48,6 +48,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.mlkit:face-detection:16.1.7")
+    // Draws Jason's own map (BSD). The map itself is built by ../fetch-maps.sh.
+    implementation("org.maplibre.gl:android-sdk:13.3.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

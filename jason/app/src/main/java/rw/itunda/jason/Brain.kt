@@ -195,6 +195,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
             Quick.Today -> showBrief(tomorrow = false)
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Week -> showWeek()
+            is Quick.Map -> showOnMap(getApplication(), viewModelScope, request.query, korean, ::say) { ask(text) }
             Quick.Next -> say(nextText(LocalDateTime.now(), manager.upcoming(), korean) { manager.places.forEvent(it)?.travel })
             Quick.Help -> say(help(korean))
             Quick.Speed -> say(speedText(getApplication(), free.loaded, call.timing + lastSpeed))
@@ -307,7 +308,6 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
     override fun look(photo: String, words: String) = ask(words, photo)
 
     override fun changed() = publish()
-
     override fun started(video: Boolean) {
         free.forget() // so the next chat knows it is a call
         free.stay()

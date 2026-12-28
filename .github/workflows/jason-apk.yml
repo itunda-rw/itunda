@@ -33,6 +33,13 @@ jobs:
           echo "JASON_KEYSTORE=$HOME/jason-debug.keystore" >> "$GITHUB_ENV"
       - name: Fetch the voice
         run: jason/fetch-voice.sh
+      - name: Keep the built map
+        uses: actions/cache@v4
+        with:
+          path: jason/app/src/main/assets/map
+          key: jason-map-${{ hashFiles('jason/fetch-maps.sh', 'jason/maps/**') }}
+      - name: Build Jason's map
+        run: test -f jason/app/src/main/assets/map/places.tsv || jason/fetch-maps.sh
       - name: Check the model download links
         run: |
           for url in $(grep -o 'https://huggingface.co[^"]*' jason/app/src/main/java/rw/itunda/jason/Models.kt); do
@@ -59,6 +66,13 @@ jobs:
         with: { distribution: temurin, java-version: "17", cache: gradle }
       - name: Fetch the voice
         run: jason/fetch-voice.sh
+      - name: Keep the built map
+        uses: actions/cache@v4
+        with:
+          path: jason/app/src/main/assets/map
+          key: jason-map-${{ hashFiles('jason/fetch-maps.sh', 'jason/maps/**') }}
+      - name: Build Jason's map
+        run: test -f jason/app/src/main/assets/map/places.tsv || jason/fetch-maps.sh
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

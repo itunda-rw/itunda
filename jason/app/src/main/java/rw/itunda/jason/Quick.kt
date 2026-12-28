@@ -22,6 +22,8 @@ sealed interface Quick {
     data object CancelCalls : Quick
     data object Today : Quick
     data object Next : Quick
+    /** Empty [query] just opens the map. */
+    data class Map(val query: String) : Quick
     data object Tomorrow : Quick
     data object Speed : Quick
     /** [day] is "today", "tomorrow", "dayafter", a weekday name, or empty for the next such time. */
@@ -117,6 +119,7 @@ private fun command(text: String): Quick? {
 }
 
 fun quick(text: String): Quick? {
+    mapAsk(text)?.let { return Quick.Map(it) }
     // "Every day" only makes sense for a call; said about anything else it is talk for the model.
     if (EVERY_DAY.containsMatchIn(text)) {
         val once = quick(text.replace(EVERY_DAY, " ").trim().replace(Regex(" {2,}"), " "))

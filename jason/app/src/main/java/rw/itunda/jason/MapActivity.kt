@@ -1,0 +1,202 @@
+package rw.itunda.jason
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationManager
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import kotlin.concurrent.thread
+import org.maplibre.android.MapLibre
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+
+/** Jason's own map. Tiles, places and drawing are all inside the app: nothing is sent anywhere. */
+class MapActivity : Activity() {
+    private lateinit var view: MapView
+    private var map: MapLibreMap? = null
+    private lateinit var results: LinearLayout
+    private lateinit var search: EditText
+    @Volatile private var asked = ""
+    /** Set once the map has drawn, for the tests. */
+    @Volatile var ready = false
+        private set
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        MapLibre.getInstance(this)
+        view = MapView(this)
+        view.onCreate(savedInstanceState)
+        search = EditText(this).apply {
+            hint = "장소 검색 · Search"
+            isSingleLine = true
+            textSize = 17f
+            setTextColor(0xFFF9F8FF.toInt())
+            setHintTextColor(0xFFA5A1BD.toInt())
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = panel()
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) = look(s.toString())
+            })
+        }
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(search, LinearLayout.LayoutParams(-1, -2))
+            addView(results, LinearLayout.LayoutParams(-1, -2))
+        }
+        val credit = TextView(this).apply {
+            text = "© OpenStreetMap contributors"
+            textSize = 11f
+            setTextColor(0xFFA5A1BD.toInt())
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        val root = FrameLayout(this).apply {
+            fitsSystemWindows = true
+            setBackgroundColor(0xFF100F17.toInt())
+            addView(view)
+            addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(12), dp(12), 0) })
+            addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
+        }
+        setContentView(root)
+        view.getMapAsync { loaded ->
+            map = loaded
+            loaded.uiSettings.isAttributionEnabled = false
+            loaded.uiSettings.isLogoEnabled = false
+            loaded.cameraPosition = CameraPosition.Builder().target(LatLng(37.5665, 126.9780)).zoom(11.0).build()
+            val style = assets.open("map-style.json").bufferedReader().use { it.readText() }
+            loaded.setStyle(Style.Builder().fromJson(style)) {
+                ready = true
+                showMe(it)
+                show(intent)
+            }
+        }
+    }
+
+    private fun panel() = GradientDrawable().apply {
+        cornerRadius = dp(18).toFloat()
+        setColor(0xFF201E2E.toInt())
+    }
+
+    private fun allowed() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun here(): Location? {
+        if (!allowed()) return null
+        val manager = getSystemService(LocationManager::class.java)
+        return manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+    }
+
+    private fun showMe(style: Style) {
+        if (!allowed()) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+            return
+        }
+        runCatching {
+            map?.locationComponent?.run {
+                activateLocationComponent(LocationComponentActivationOptions.builder(this@MapActivity, style).build())
+                isLocationComponentEnabled = true
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        map?.style?.let { if (allowed()) showMe(it) }
+    }
+
+    private fun look(query: String) {
+        asked = query
+        if (query.isBlank()) return results.removeAllViews()
+        val from = here()?.let { it.latitude to it.longitude }
+        thread {
+            val found = runCatching { PlaceSearch.find(applicationContext, query, from) }.getOrDefault(emptyList())
+            runOnUiThread {
+                if (query != asked) return@runOnUiThread
+                results.removeAllViews()
+                found.take(6).forEach { spot ->
+                    val far = from?.let { " · " + distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) }.orEmpty()
+                    results.addView(
+                        TextView(this).apply {
+                            text = "${spot.name}$far"
+                            textSize = 16f
+                            setTextColor(0xFFF9F8FF.toInt())
+                            setPadding(dp(18), dp(12), dp(18), dp(12))
+                            background = panel()
+                            setOnClickListener { go(spot.name, spot.lat, spot.lon) }
+                        },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun go(name: String, lat: Double, lon: Double) {
+        asked = ""
+        results.removeAllViews()
+        search.clearFocus()
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
+        val target = LatLng(lat, lon)
+        @Suppress("DEPRECATION")
+        map?.run {
+            clear()
+            addMarker(MarkerOptions().position(target).title(name))
+            animateCamera(CameraUpdateFactory.newLatLngZoom(target, 16.0))
+        }
+    }
+
+    private fun show(intent: Intent) {
+        val name = intent.getStringExtra(NAME) ?: return
+        go(name, intent.getDoubleExtra(LAT, 0.0), intent.getDoubleExtra(LON, 0.0))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        show(intent)
+    }
+
+    override fun onStart() { super.onStart(); view.onStart() }
+    override fun onResume() { super.onResume(); view.onResume() }
+    override fun onPause() { view.onPause(); super.onPause() }
+    override fun onStop() { view.onStop(); super.onStop() }
+    override fun onDestroy() { view.onDestroy(); super.onDestroy() }
+    override fun onLowMemory() { super.onLowMemory(); view.onLowMemory() }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); view.onSaveInstanceState(outState) }
+
+    companion object {
+        private const val NAME = "name"
+        private const val LAT = "lat"
+        private const val LON = "lon"
+
+        fun open(context: Context, spot: Spot? = null) {
+            val intent = Intent(context, MapActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            spot?.let { intent.putExtra(NAME, it.name).putExtra(LAT, it.lat).putExtra(LON, it.lon) }
+            context.startActivity(intent)
+        }
+
+        fun distance(meters: Double): String = if (meters < 1000) "${meters.toInt()} m" else "%.1f km".format(meters / 1000)
+    }
+}

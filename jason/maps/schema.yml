@@ -1,0 +1,106 @@
+# Jason's own map tiles, built from raw OpenStreetMap data with Planetiler.
+schema_name: Jason
+schema_description: A small schema with only what Jason draws
+attribution: "© OpenStreetMap contributors"
+sources:
+  osm:
+    type: osm
+    url: geofabrik:south-korea
+layers:
+- id: water
+  features:
+  - source: osm
+    geometry: polygon
+    include_when:
+      natural: water
+      waterway: riverbank
+- id: green
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 10
+    include_when:
+      leisure: [park, garden, golf_course, pitch]
+      landuse: [forest, grass, recreation_ground, cemetery, farmland]
+      natural: [wood, grassland]
+- id: building
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 14
+    include_when:
+      building: __any__
+- id: road
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 13
+    include_when:
+      highway: __any__
+    exclude_when:
+      highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link, proposed, construction]
+    attributes:
+    - key: class
+      tag_value: highway
+    - key: name
+      tag_value: name
+  - source: osm
+    geometry: line
+    min_zoom: 8
+    include_when:
+      highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link]
+    attributes:
+    - key: class
+      tag_value: highway
+    - key: name
+      tag_value: name
+- id: rail
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 10
+    include_when:
+      railway: [rail, subway, light_rail]
+    attributes:
+    - key: class
+      tag_value: railway
+- id: place
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 9
+    include_when:
+      place: [city, town, suburb, quarter]
+    attributes:
+    - key: name
+      tag_value: name
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      place: [neighbourhood, village]
+    attributes:
+    - key: name
+      tag_value: name
+- id: station
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 11
+    include_when:
+      railway: station
+    attributes:
+    - key: name
+      tag_value: name
+- id: poi
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      amenity: [restaurant, cafe, fast_food, bank, pharmacy, hospital, clinic, dentist, school, university, library, cinema, theatre, police, post_office]
+      shop: [convenience, supermarket, mall, department_store, bakery]
+      tourism: [attraction, museum, hotel]
+    attributes:
+    - key: name
+      tag_value: name

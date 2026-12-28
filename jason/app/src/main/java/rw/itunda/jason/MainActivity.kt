@@ -170,6 +170,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun say(text: String) = runOnUiThread { brain.text(text) }
         @JavascriptInterface fun reply(text: String, quote: String, mine: Boolean) = runOnUiThread { brain.text(text, quote, mine) }
         @JavascriptInterface fun typing() = runOnUiThread { brain.typing() }
+        @JavascriptInterface fun map() = runOnUiThread { MapActivity.open(this@MainActivity) }
         @JavascriptInterface fun call(video: Boolean) = runOnUiThread { this@MainActivity.call(video) }
         @JavascriptInterface fun hangUp() = runOnUiThread { brain.call.end() }
         @JavascriptInterface fun mute() = runOnUiThread { brain.call.mute() }

@@ -1,0 +1,367 @@
+{
+ "version": 8,
+ "glyphs": "asset://map/fonts/{fontstack}/{range}.pbf",
+ "sources": {
+  "jason": {
+   "type": "vector",
+   "url": "pmtiles://asset://map/seoul.pmtiles"
+  }
+ },
+ "layers": [
+  {
+   "id": "land",
+   "type": "background",
+   "paint": {
+    "background-color": "#191724"
+   }
+  },
+  {
+   "id": "green",
+   "type": "fill",
+   "source": "jason",
+   "source-layer": "green",
+   "paint": {
+    "fill-color": "#1c2a24"
+   }
+  },
+  {
+   "id": "water",
+   "type": "fill",
+   "source": "jason",
+   "source-layer": "water",
+   "paint": {
+    "fill-color": "#213454"
+   }
+  },
+  {
+   "id": "building",
+   "type": "fill",
+   "source": "jason",
+   "source-layer": "building",
+   "paint": {
+    "fill-color": "#262337"
+   }
+  },
+  {
+   "id": "foot",
+   "type": "line",
+   "source": "jason",
+   "source-layer": "road",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#4a465f",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.3,
+     18,
+     3
+    ]
+   },
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "footway",
+     "path",
+     "steps",
+     "cycleway",
+     "pedestrian",
+     "track",
+     "corridor"
+    ],
+    true,
+    false
+   ],
+   "minzoom": 15
+  },
+  {
+   "id": "minor",
+   "type": "line",
+   "source": "jason",
+   "source-layer": "road",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#3a3652",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.4,
+     18,
+     12
+    ]
+   },
+   "filter": [
+    "!",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "motorway",
+      "motorway_link",
+      "trunk",
+      "trunk_link",
+      "primary",
+      "primary_link",
+      "secondary",
+      "secondary_link",
+      "tertiary",
+      "tertiary_link",
+      "footway",
+      "path",
+      "steps",
+      "cycleway",
+      "pedestrian",
+      "track",
+      "corridor"
+     ],
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "id": "mid",
+   "type": "line",
+   "source": "jason",
+   "source-layer": "road",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#55507a",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.8,
+     18,
+     18
+    ]
+   },
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "secondary",
+     "secondary_link",
+     "tertiary",
+     "tertiary_link"
+    ],
+    true,
+    false
+   ]
+  },
+  {
+   "id": "big",
+   "type": "line",
+   "source": "jason",
+   "source-layer": "road",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#7a73b8",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.4,
+     18,
+     24
+    ]
+   },
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "motorway",
+     "motorway_link",
+     "trunk",
+     "trunk_link",
+     "primary",
+     "primary_link"
+    ],
+    true,
+    false
+   ]
+  },
+  {
+   "id": "rail",
+   "type": "line",
+   "source": "jason",
+   "source-layer": "rail",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#8a7f5c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.6,
+     18,
+     4
+    ]
+   }
+  },
+  {
+   "id": "road-name",
+   "type": "symbol",
+   "source": "jason",
+   "source-layer": "road",
+   "minzoom": 14,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 12,
+    "symbol-placement": "line"
+   },
+   "paint": {
+    "text-color": "#cfcbe8",
+    "text-halo-color": "#100f17",
+    "text-halo-width": 1.4
+   }
+  },
+  {
+   "id": "poi-name",
+   "type": "symbol",
+   "source": "jason",
+   "source-layer": "poi",
+   "minzoom": 15,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
+    "text-halo-color": "#100f17",
+    "text-halo-width": 1.4
+   }
+  },
+  {
+   "id": "station-dot",
+   "type": "circle",
+   "source": "jason",
+   "source-layer": "station",
+   "paint": {
+    "circle-radius": 4,
+    "circle-color": "#ffd66b"
+   }
+  },
+  {
+   "id": "station-name",
+   "type": "symbol",
+   "source": "jason",
+   "source-layer": "station",
+   "minzoom": 12,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 13,
+    "text-offset": [
+     0,
+     1
+    ],
+    "text-anchor": "top"
+   },
+   "paint": {
+    "text-color": "#ffd66b",
+    "text-halo-color": "#100f17",
+    "text-halo-width": 1.4
+   }
+  },
+  {
+   "id": "place-name",
+   "type": "symbol",
+   "source": "jason",
+   "source-layer": "place",
+   "minzoom": 9,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 15
+   },
+   "paint": {
+    "text-color": "#f9f8ff",
+    "text-halo-color": "#100f17",
+    "text-halo-width": 1.4
+   }
+  }
+ ]
+}

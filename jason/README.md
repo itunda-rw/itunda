@@ -20,6 +20,12 @@ predictable. A language model is used only for free chat and for talking and loo
 - Chat in short bubbles, with replies to a chosen message or a few words of it
 - itunda colours, icons and the Pretendard font
 
+## His own map
+
+The map button, or "강남역 어디야" / "지도 보여줘". `fetch-maps.sh` builds it from raw OpenStreetMap data (ODbL) for the
+Seoul area with [Planetiler](https://github.com/onthegomap/planetiler); [MapLibre Native](https://github.com/maplibre/maplibre-native)
+draws it. It is all inside the APK and works offline. No routing or public transport yet.
+
 ## Voice and video calls
 
 The buttons at the top of the chat. Speech is written down by SenseVoice on the phone (about 240 MB, downloaded on the first call).
@@ -28,4 +34,4 @@ On a video call he reacts to a few things the camera notices, and looks with Gem
 ("이거 어때?"). The ears, eyes and camera are loaded only while a call is on. The older all-AI version is on `jason-full-ai`.
 
 The APK is built by `.github/workflows/jason-apk.yml` (artifact `jason-apk`).
-Local build: `cd jason && ./fetch-voice.sh && ./gradlew :app:assembleDebug`.
+Local build: `cd jason && ./fetch-voice.sh && ./fetch-maps.sh && ./gradlew :app:assembleDebug`.
