@@ -32,7 +32,7 @@ class MapDeviceTest {
         var started = System.currentTimeMillis()
         val router = Directions.router(context)!!
         Log.i("JasonSmoke", "roads loaded in ${System.currentTimeMillis() - started} ms")
-        for (how in Travel.entries) {
+        for (how in By.entries) {
             started = System.currentTimeMillis()
             // Seoul Station to Gangnam Station: about 8 km in a straight line, across the river.
             val way = router.route(37.5547, 126.9707, 37.4979, 127.0276, how)!!

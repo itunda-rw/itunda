@@ -27,10 +27,10 @@ class RouteTest {
         listOf(Edge(0, 1, 90f, 20, 3), Edge(1, 2, 90f, 20, 7), Edge(1, 3, 130f, 20, 7), Edge(3, 0, 130f, 20, 3)),
     )
 
-    private fun go(from: Double, to: Double, how: Travel) = town.route(37.5, from, 37.5, to, how)
+    private fun go(from: Double, to: Double, how: By) = town.route(37.5, from, 37.5, to, how)
 
     @Test fun walkingGoesStraight() {
-        val way = go(127.002, 127.0, Travel.Walk)!!
+        val way = go(127.002, 127.0, By.Walk)!!
         assertEquals(180.0, way.meters, 0.1)
         assertEquals(144.0, way.seconds, 0.1)
         assertEquals(127.002, way.line[1], 1e-6)
@@ -38,20 +38,20 @@ class RouteTest {
     }
 
     @Test fun carsKeepToOneWayStreets() {
-        assertEquals(180.0, go(127.0, 127.002, Travel.Drive)!!.meters, 0.1)
-        assertEquals(350.0, go(127.002, 127.0, Travel.Drive)!!.meters, 0.1)
+        assertEquals(180.0, go(127.0, 127.002, By.Drive)!!.meters, 0.1)
+        assertEquals(350.0, go(127.002, 127.0, By.Drive)!!.meters, 0.1)
     }
 
     @Test fun offTheMapIsNoRoute() {
-        assertNull(go(127.0, 127.1, Travel.Walk))
+        assertNull(go(127.0, 127.1, By.Walk))
     }
 
     @Test fun understandsHowLongAndTheWay() {
         assertEquals(RouteAsk("강남역"), routeAsk("강남역까지 얼마나 걸려?"))
-        assertEquals(RouteAsk("강남역", "서울역", mode = Travel.Walk), routeAsk("서울역에서 강남역까지 걸어서 몇 분 걸려"))
+        assertEquals(RouteAsk("강남역", "서울역", mode = By.Walk), routeAsk("서울역에서 강남역까지 걸어서 몇 분 걸려"))
         assertEquals(RouteAsk("시청", show = true), routeAsk("시청 가는 길 알려줘"))
         assertEquals(RouteAsk("City Hall", "Seoul Station", show = true), routeAsk("Directions to City Hall from Seoul Station"))
-        assertEquals(RouteAsk("Gangnam Station", mode = Travel.Walk), routeAsk("How long does it take to walk to Gangnam Station?"))
+        assertEquals(RouteAsk("Gangnam Station", mode = By.Walk), routeAsk("How long does it take to walk to Gangnam Station?"))
         assertNull(routeAsk("치과까지 40분 걸려"))
         assertNull(routeAsk("오늘 뭐 있어?"))
         assertNull(routeAsk("how long is the movie"))

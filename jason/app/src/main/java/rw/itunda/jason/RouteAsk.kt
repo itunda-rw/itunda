@@ -1,7 +1,7 @@
 package rw.itunda.jason
 
 /** "How long to X" or "show me the way to X". [from] is empty for where they are now. */
-data class RouteAsk(val to: String, val from: String = "", val show: Boolean = false, val mode: Travel? = null)
+data class RouteAsk(val to: String, val from: String = "", val show: Boolean = false, val mode: By? = null)
 
 private const val FROM_KO = "(?:(.+?)에서 )?"
 private const val BY_KO = "((?:걸어서|걸어가면|도보로|차로|차 타고|운전해서|택시로|택시 타면) )?"
@@ -14,8 +14,8 @@ private val SHOW_EN = words("(?:(?:show me )?(?:the )?(?:directions|route|way) t
 
 private fun mode(said: String) = when {
     said.isBlank() -> null
-    Regex("걸|도보|walk|foot").containsMatchIn(said.lowercase()) -> Travel.Walk
-    Regex("차|운전|택시|drive|car|taxi").containsMatchIn(said.lowercase()) -> Travel.Drive
+    Regex("걸|도보|walk|foot").containsMatchIn(said.lowercase()) -> By.Walk
+    Regex("차|운전|택시|drive|car|taxi").containsMatchIn(said.lowercase()) -> By.Drive
     else -> null
 }
 

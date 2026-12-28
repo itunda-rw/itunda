@@ -159,9 +159,9 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         inbox.poke()
     }
 
-    override fun hear(words: String) = understand(words)
+    override fun hear(words: String) = interpret(words)
 
-    private fun understand(text: String) {
+    private fun interpret(text: String) {
         journal.notice(text, LocalDateTime.now())
         if (text.any { it in '가'..'힣' }) korean = languageOf(text) == "ko" else if (text.count { it.isLetter() } > 3) korean = false
         val yes = yesOrNo(text)
@@ -245,7 +245,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
     }
 
     /** Plans and facts are picked up by plain code; everything else is free chat. */
-    private fun understand(text: String) {
+    private fun interpret(text: String) {
         val plan = planIn(text, LocalDateTime.now())
         val fact = if (plan == null) factIn(text) else null
         when {

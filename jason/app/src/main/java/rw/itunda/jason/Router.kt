@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 import java.util.PriorityQueue
 import kotlin.math.cos
 
-enum class Travel { Walk, Drive }
+enum class By { Walk, Drive }
 
 /** A way there: how far, how long, and the line to draw as lat, lon pairs. */
 class Way(val meters: Double, val seconds: Double, val line: DoubleArray)
@@ -80,8 +80,8 @@ class Router(data: ByteArray) {
     private fun meters(a: Int, lat: Double, lon: Double) = PlaceSearch.meters(lats[a] / 1e6, lons[a] / 1e6, lat, lon)
 
     /** The closest junction a walker or driver can really get out from. */
-    private fun nearest(lat: Double, lon: Double, how: Travel): Int? {
-        val bit = if (how == Travel.Walk) 1 else 2
+    private fun nearest(lat: Double, lon: Double, how: By): Int? {
+        val bit = if (how == By.Walk) 1 else 2
         val y = (lat * 1e6).toInt()
         val x = (lon * 1e6).toInt()
         val squeeze = cos(Math.toRadians(lat))
@@ -101,13 +101,13 @@ class Router(data: ByteArray) {
     }
 
     /** The quickest way (A*), or null when either end is off the map or there is no way through. */
-    fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, how: Travel): Way? {
+    fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, how: By): Way? {
         val start = nearest(fromLat, fromLon, how) ?: return null
         val end = nearest(toLat, toLon, how) ?: return null
         val cost = DoubleArray(lats.size) { Double.MAX_VALUE }
         val came = IntArray(lats.size) { -1 }
         val done = BooleanArray(lats.size)
-        val top = if (how == Travel.Walk) WALK_SPEED else FASTEST
+        val top = if (how == By.Walk) WALK_SPEED else FASTEST
         val endLat = lats[end] / 1e6
         val endLon = lons[end] / 1e6
         val open = PriorityQueue<Pair<Double, Int>>(64) { a, b -> a.first.compareTo(b.first) }
@@ -122,9 +122,9 @@ class Router(data: ByteArray) {
                 val e = links[i]
                 val forward = from[e] == at
                 val next = if (forward) to[e] else from[e]
-                val allowed = if (how == Travel.Walk) 1 else if (forward) 2 else 4
+                val allowed = if (how == By.Walk) 1 else if (forward) 2 else 4
                 if (flags[e].toInt() and allowed == 0) continue
-                val speed = if (how == Travel.Walk) WALK_SPEED else kmh[e] / 3.6
+                val speed = if (how == By.Walk) WALK_SPEED else kmh[e] / 3.6
                 val total = cost[at] + length[e] / speed
                 if (total < cost[next]) {
                     cost[next] = total

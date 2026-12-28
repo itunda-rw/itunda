@@ -95,8 +95,8 @@ object Directions {
             }
             val (walk, drive) = withContext(Dispatchers.Default) {
                 val router = router(context)
-                fun go(how: Travel) = router?.route(start.first, start.second, target.lat, target.lon, how)
-                (if (ask.mode != Travel.Drive) go(Travel.Walk) else null) to (if (ask.mode != Travel.Walk) go(Travel.Drive) else null)
+                fun go(how: By) = router?.route(start.first, start.second, target.lat, target.lon, how)
+                (if (ask.mode != By.Drive) go(By.Walk) else null) to (if (ask.mode != By.Walk) go(By.Drive) else null)
             }
             if (walk == null && drive == null) {
                 return@launch say(told + tr("I couldn't work out a way there. It may be outside my Seoul map.", "가는 길을 못 찾았어. 서울 지도 밖일 수도 있어."))
@@ -120,8 +120,8 @@ object Directions {
         val here = whereAmI(context) ?: return null
         return withContext(Dispatchers.Default) {
             val router = router(context) ?: return@withContext null
-            val walk = router.route(here.latitude, here.longitude, target.lat, target.lon, Travel.Walk)
-            val drive = router.route(here.latitude, here.longitude, target.lat, target.lon, Travel.Drive)
+            val walk = router.route(here.latitude, here.longitude, target.lat, target.lon, By.Walk)
+            val drive = router.route(here.latitude, here.longitude, target.lat, target.lon, By.Drive)
             if (walk == null && drive == null) null else routeText(target.name, walk, drive, korean)
         }
     }
