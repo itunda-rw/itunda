@@ -29,7 +29,21 @@ class ManagerTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /** A just-booted emulator can lose the first insert, so it is made again until it can be seen. */
     private fun createCalendar() {
+        repeat(10) {
+            val seen = context.contentResolver.query(
+                Calendars.CONTENT_URI, arrayOf(Calendars._ID),
+                "${Calendars.CALENDAR_ACCESS_LEVEL} >= ${Calendars.CAL_ACCESS_CONTRIBUTOR} AND ${Calendars.VISIBLE} = 1", null, null,
+            )?.use { it.count > 0 } ?: false
+            if (seen) return
+            insertCalendar()
+            Thread.sleep(1000)
+        }
+        throw AssertionError("the emulator would not keep a test calendar")
+    }
+
+    private fun insertCalendar() {
         val account = "jason-test"
         val uri = Calendars.CONTENT_URI.buildUpon()
             .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
