@@ -18,6 +18,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.io.File
 import kotlin.concurrent.thread
 import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.MarkerOptions
@@ -86,13 +87,36 @@ class MapActivity : Activity() {
             loaded.uiSettings.isAttributionEnabled = false
             loaded.uiSettings.isLogoEnabled = false
             loaded.cameraPosition = CameraPosition.Builder().target(LatLng(37.5665, 126.9780)).zoom(11.0).build()
-            val style = assets.open("map-style.json").bufferedReader().use { it.readText() }
-            loaded.setStyle(Style.Builder().fromJson(style)) {
-                ready = true
-                showMe(it)
-                show(intent)
+            thread {
+                val style = runCatching { style() }.getOrNull()
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    if (style == null) {
+                        search.hint = "지도를 못 열었어 · The map couldn't open"
+                        return@runOnUiThread
+                    }
+                    loaded.setStyle(Style.Builder().fromJson(style)) {
+                        ready = true
+                        showMe(it)
+                        show(intent)
+                    }
+                }
             }
         }
+    }
+
+    /** The drawing rules, pointed at a copy of the tiles: MapLibre cannot read them inside the APK. */
+    private fun style(): String {
+        val updated = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+        val tiles = File(filesDir, "seoul-$updated.pmtiles")
+        if (!tiles.exists()) {
+            filesDir.listFiles()?.filter { it.name.endsWith(".pmtiles") }?.forEach { it.delete() }
+            val part = File(filesDir, "seoul.part")
+            assets.open("map/seoul.pmtiles").use { from -> part.outputStream().use { from.copyTo(it) } }
+            check(part.renameTo(tiles))
+        }
+        return assets.open("map-style.json").bufferedReader().use { it.readText() }
+            .replace("asset://map/seoul.pmtiles", "file://${tiles.absolutePath}")
     }
 
     private fun panel() = GradientDrawable().apply {
