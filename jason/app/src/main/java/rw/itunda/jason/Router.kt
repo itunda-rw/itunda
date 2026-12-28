@@ -15,6 +15,7 @@ private const val FASTEST = 100 / 3.6
 private const val EDGE = 22
 /** Nobody is walked farther than this, in a straight line. */
 private const val LONGEST_WALK = 30_000.0
+private const val LONG_TRIP = 40_000.0
 /** Farther than this from any road and the point is off the map. */
 private const val REACH = 600.0
 
@@ -113,7 +114,10 @@ class Router(private val file: ByteBuffer) {
         val cost = FloatArray(edges * 2) { Float.MAX_VALUE }
         val came = IntArray(edges * 2) { -1 }
         val done = BooleanArray(edges * 2)
-        val top = if (how == By.Walk) WALK_SPEED else FASTEST
+        // A long trip searched exactly takes far too long on a phone, so it leans harder towards the goal and may
+        // settle for a way slightly slower than the best.
+        val long = PlaceSearch.meters(fromLat, fromLon, toLat, toLon) > LONG_TRIP
+        val top = if (how == By.Walk) WALK_SPEED else if (long) FASTEST / 1.6 else FASTEST
         val endLat = lat(end) / 1e6
         val endLon = lon(end) / 1e6
         val open = PriorityQueue<Pair<Double, Int>>(64) { a, b -> a.first.compareTo(b.first) }
