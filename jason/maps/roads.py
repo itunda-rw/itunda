@@ -1,11 +1,16 @@
 """Builds the road graph Jason finds his way on, from raw OpenStreetMap data.
 
-Format, big-endian: "JRD2", node count, edge count, name count, banned turn count; the street names, each a
-short length and UTF-8; per node lat, lon (millionths of a degree) and flags
-(1 on the main walking network, 2 on the main driving network); per edge from, to (int), metres (float),
-driving km/h (byte, 0 for no cars), flags (1 walk, 2 drive forward, 4 drive backward), street name (int,
--1 for none), shape point count (short) and the points between the two ends; per banned turn the edge
-driven in on, the junction and the edge it may not leave by.
+Format "JRD3", big-endian and laid out so the app can read it straight from the file without loading it:
+header: magic, junctions N, stretches E, names K, banned turns B, shape points P
+N junctions: lat, lon (millionths of a degree)
+N flags: 1 on the main walking network, 2 on the main driving network
+E stretches: from, to (int), metres (float), name (int, -1 for none), first shape point (int),
+    driving km/h (byte, 0 for no cars), flags (byte: 1 walk, 2 drive forward, 4 drive backward)
+N+1 ints: where each junction's stretches start in the next list
+2E ints: stretches by junction
+P shape points: lat, lon
+B banned turns: stretch driven in on, stretch it may not leave by
+K+1 ints: where each name starts in the text that follows, then the names in UTF-8
 """
 import math
 import struct
@@ -21,6 +26,13 @@ FOOT_ONLY = {"footway", "path", "pedestrian", "steps", "track", "cycleway"}
 NO_FOOT = {"motorway", "motorway_link", "trunk", "trunk_link"}
 CLOSED = {"no", "private"}
 LONGEST = 150  # metres; long roads are cut so a start or end is never far from a junction
+
+
+def speed(kind, limit):
+    """Open road where the posted limit says so: an expressway between cities is not a Seoul street."""
+    if kind in ("motorway", "trunk") and limit and limit.isdigit() and int(limit) >= 80:
+        return round(int(limit) * (0.85 if int(limit) >= 100 else 0.75))
+    return DRIVE[kind]
 
 
 def modes(tags):
@@ -44,7 +56,7 @@ def modes(tags):
             flags |= 2
         else:
             flags |= 6
-    return (DRIVE[kind] if drive else 0, flags) if flags else None
+    return (speed(kind, tags.get("maxspeed")) if drive else 0, flags) if flags else None
 
 
 def metres(a, b):
@@ -147,7 +159,10 @@ def pack(nodes, edges, bans=()):
     walk = [[] for _ in nodes]
     drive = [[] for _ in nodes]
     quick = set()  # ends of expressways: never a place to start or stop
-    for a, b, _, kmh, flags, *_ in edges:
+    around = [[] for _ in nodes]
+    for i, (a, b, _, kmh, flags, *_) in enumerate(edges):
+        around[a].append(i)
+        around[b].append(i)
         if flags & 1:
             walk[a].append(b)
             walk[b].append(a)
@@ -162,19 +177,35 @@ def pack(nodes, edges, bans=()):
     for edge in edges:
         if edge[7]:
             names.setdefault(edge[7], len(names))
-    out = bytearray(b"JRD2" + struct.pack(">iiii", len(nodes), len(edges), len(names), len(bans)))
-    for name in names:
-        text = name.encode("utf-8")[:200]
-        out += struct.pack(">H", len(text)) + text
-    for i, (lat, lon) in enumerate(nodes):
-        out += struct.pack(">iib", lat, lon, (i in on_foot) | (i in by_car) << 1)
+    points = sum(len(edge[5]) for edge in edges)
+    out = bytearray(b"JRD3" + struct.pack(">iiiii", len(nodes), len(edges), len(names), len(bans), points))
+    for lat, lon in nodes:
+        out += struct.pack(">ii", lat, lon)
+    out += bytes((i in on_foot) | (i in by_car) << 1 for i in range(len(nodes)))
+    start = 0
     for a, b, length, kmh, flags, shape, _, name in edges:
-        out += struct.pack(">iifbbih", a, b, length, kmh, flags, names.get(name, -1), len(shape))
-        for lat, lon in shape:
+        out += struct.pack(">iifiibb", a, b, length, names.get(name, -1), start, kmh, flags)
+        start += len(shape)
+    start = 0
+    for stretches in around:
+        out += struct.pack(">i", start)
+        start += len(stretches)
+    out += struct.pack(">i", start)
+    for stretches in around:
+        out += struct.pack(f">{len(stretches)}i", *stretches)
+    for edge in edges:
+        for lat, lon in edge[5]:
             out += struct.pack(">ii", lat, lon)
-    for ban in bans:
-        out += struct.pack(">iii", *ban)
-    return bytes(out)
+    for a, _, b in bans:
+        out += struct.pack(">ii", a, b)
+    texts = [name.encode("utf-8")[:200] for name in names]
+    start = 0
+    for text in texts:
+        out += struct.pack(">i", start)
+        start += len(text)
+    out += struct.pack(">i", start)
+    out += b"".join(texts)
+    return out
 
 
 def main(path, target, south, west, north, east):
@@ -216,7 +247,7 @@ def main(path, target, south, west, north, east):
     nodes, edges, ids = build(ways)
     bans = banned(rules, edges, ids)
     print(len(ways), "roads,", len(nodes), "junctions,", len(edges), "stretches,", len(bans), "banned turns")
-    if len(edges) < 50000:
+    if len(edges) < 1000000:
         sys.exit("far too few roads: the data or the box is wrong")
     with open(target, "wb") as out:
         out.write(pack(nodes, edges, bans))

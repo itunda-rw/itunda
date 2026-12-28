@@ -1,0 +1,30 @@
+name: Jason map
+
+# Builds the map of South Korea that the app downloads, and publishes it as a release of this repository.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feat/jason-android"]
+    paths: ["jason/maps/**", "jason/fetch-maps.sh", ".github/workflows/jason-map.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  map:
+    name: Build and publish the map
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: jason/fetch-maps.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: jason/maps/out
+        run: |
+          gh release view jason-map >/dev/null 2>&1 || gh release create jason-map --prerelease --target "$GITHUB_SHA" \
+            --title "Jason's map of South Korea" \
+            --notes "Downloaded by the Jason app. Map data © OpenStreetMap contributors, available under the Open Database License (ODbL)."
+          gh release upload jason-map korea.pmtiles places.db roads.bin --clobber

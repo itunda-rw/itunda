@@ -1,17 +1,23 @@
-"""Builds Jason's place search list from raw OpenStreetMap data: name, english name, kind, lat, lon."""
+"""Builds Jason's place search database from raw OpenStreetMap data."""
+import sqlite3
 import sys
 
 import osmium
 
-SOUTH, WEST, NORTH, EAST = (float(x) for x in sys.argv[2:6])
+SOUTH, WEST, NORTH, EAST = (float(x) for x in sys.argv[3:7])
 KINDS = ("railway", "place", "amenity", "shop", "tourism", "leisure", "office", "building", "aeroway", "historic")
 SKIP = {"bench", "waste_basket", "parking_space", "bicycle_parking", "toilets", "vending_machine"}
 
 
+def plain(text):
+    """The same folding the app applies to what is typed."""
+    return "".join(c for c in text.lower() if c.isalnum())
+
+
 class Places(osmium.SimpleHandler):
-    def __init__(self, out):
+    def __init__(self, db):
         super().__init__()
-        self.out = out
+        self.db = db
         self.seen = set()
         self.count = 0
 
@@ -31,8 +37,9 @@ class Places(osmium.SimpleHandler):
         if key in self.seen:
             return
         self.seen.add(key)
-        fields = [name, tags.get("name:en") or "", kind, f"{location.lat:.5f}", f"{location.lon:.5f}"]
-        self.out.write("\t".join(f.replace("\t", " ").replace("\n", " ") for f in fields) + "\n")
+        english = tags.get("name:en") or ""
+        row = (name, english, kind, round(location.lat, 5), round(location.lon, 5), plain(name), plain(english))
+        self.db.execute("INSERT INTO places VALUES (?, ?, ?, ?, ?, ?, ?)", row)
         self.count += 1
 
     def node(self, n):
@@ -44,9 +51,14 @@ class Places(osmium.SimpleHandler):
             self.add(w.tags, points[len(points) // 2])
 
 
-with open(sys.argv[1] + ".places.tsv", "w", encoding="utf-8") as out:
-    handler = Places(out)
-    handler.apply_file(sys.argv[1], locations=True)
-    print(handler.count, "places")
-    if handler.count < 5000:
-        sys.exit("far too few places: the data or the box is wrong")
+db = sqlite3.connect(sys.argv[2])
+db.execute("DROP TABLE IF EXISTS places")
+db.execute("CREATE TABLE places (name TEXT, english TEXT, kind TEXT, lat REAL, lon REAL, key TEXT, english_key TEXT)")
+handler = Places(db)
+handler.apply_file(sys.argv[1], locations=True)
+db.execute("CREATE INDEX around ON places (kind, lat)")
+db.commit()
+db.close()
+print(handler.count, "places")
+if handler.count < 100000:
+    sys.exit("far too few places: the data or the box is wrong")
