@@ -4,7 +4,7 @@
  "sources": {
   "jason": {
    "type": "vector",
-   "url": "pmtiles://asset://map/seoul.pmtiles"
+   "url": "pmtiles://asset://map/korea.pmtiles"
   }
  },
  "layers": [

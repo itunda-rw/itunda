@@ -18,7 +18,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.io.File
 import kotlin.concurrent.thread
 import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.MarkerOptions
@@ -91,37 +90,60 @@ class MapActivity : Activity() {
             loaded.uiSettings.isAttributionEnabled = false
             loaded.uiSettings.isLogoEnabled = false
             loaded.cameraPosition = CameraPosition.Builder().target(LatLng(37.5665, 126.9780)).zoom(11.0).build()
-            thread {
-                val style = runCatching { style() }.getOrNull()
-                runOnUiThread {
-                    if (isDestroyed) return@runOnUiThread
-                    if (style == null) {
-                        search.hint = "지도를 못 열었어 · The map couldn't open"
-                        return@runOnUiThread
-                    }
-                    loaded.setStyle(Style.Builder().fromJson(style)) {
-                        ready = true
-                        showMe(it)
-                        show(intent)
-                    }
-                }
-            }
+            if (MapStore.ready(this)) drawMap() else offerDownload(root)
         }
     }
 
-    /** The drawing rules, pointed at a copy of the tiles: MapLibre cannot read them inside the APK. */
-    private fun style(): String {
-        val updated = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
-        val tiles = File(filesDir, "seoul-$updated.pmtiles")
-        if (!tiles.exists()) {
-            filesDir.listFiles()?.filter { it.name.endsWith(".pmtiles") }?.forEach { it.delete() }
-            val part = File(filesDir, "seoul.part")
-            assets.open("map/seoul.pmtiles").use { from -> part.outputStream().use { from.copyTo(it) } }
-            check(part.renameTo(tiles))
+    private fun drawMap() {
+        val style = runCatching { style() }.getOrNull()
+        if (style == null) {
+            search.hint = "지도를 못 열었어 · The map couldn't open"
+            return
         }
-        return assets.open("map-style.json").bufferedReader().use { it.readText() }
-            .replace("asset://map/seoul.pmtiles", "file://${tiles.absolutePath}")
+        map?.setStyle(Style.Builder().fromJson(style)) {
+            ready = true
+            showMe(it)
+            show(intent)
+        }
     }
+
+    /** One button until the map is on the phone, showing how far the download has got. */
+    private fun offerDownload(root: FrameLayout) {
+        val button = TextView(this).apply {
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF1B1730.toInt())
+            setPadding(dp(24), dp(16), dp(24), dp(16))
+            background = panel().apply { setColor(0xFF8B7CF6.toInt()) }
+        }
+        root.addView(button, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        val tick = object : Runnable {
+            override fun run() {
+                if (isDestroyed) return
+                when (val state = MapStore.state(this@MapActivity)) {
+                    MapStore.State.Missing -> button.text = "전국 지도 받기 · Download Korea"
+                    MapStore.State.Failed -> button.text = "다시 받기 · Try again"
+                    is MapStore.State.Running -> button.text = if (state.waiting) "인터넷 기다리는 중 · Waiting for internet"
+                    else "받는 중 ${state.done / 1_000_000} / ${state.total / 1_000_000} MB"
+                    MapStore.State.Ready -> {
+                        root.removeView(button)
+                        drawMap()
+                        return
+                    }
+                }
+                button.postDelayed(this, 1_000)
+            }
+        }
+        button.setOnClickListener {
+            if (MapStore.state(this) is MapStore.State.Running) return@setOnClickListener
+            if (!MapStore.download(this)) button.text = "저장 공간이 2 GB 필요해 · Free 2 GB first"
+        }
+        tick.run()
+    }
+
+    /** The drawing rules, pointed at the downloaded tiles. */
+    private fun style(): String = assets.open("map-style.json").bufferedReader().use { it.readText() }
+        .replace("asset://map/korea.pmtiles", "file://${MapStore.tiles(this).absolutePath}")
 
     private fun panel() = GradientDrawable().apply {
         cornerRadius = dp(18).toFloat()

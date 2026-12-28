@@ -25,6 +25,7 @@
 
     <application
         android:allowBackup="false"
+        android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Jason"
         android:theme="@style/Theme.Jason">

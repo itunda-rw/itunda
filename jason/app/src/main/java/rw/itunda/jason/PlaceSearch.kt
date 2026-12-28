@@ -1,6 +1,7 @@
 package rw.itunda.jason
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
@@ -11,32 +12,44 @@ data class Spot(val name: String, val english: String, val kind: String, val lat
 
 /** The places of Jason's own map, searched on the phone. */
 object PlaceSearch {
-    @Volatile private var spots: List<Pair<Spot, Pair<String, String>>>? = null
+    private var db: SQLiteDatabase? = null
 
     private fun plain(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
 
-    fun parse(line: String): Spot? {
-        val f = line.split('\t')
-        if (f.size != 5) return null
-        return Spot(f[0], f[1], f[2], f[3].toDoubleOrNull() ?: return null, f[4].toDoubleOrNull() ?: return null)
+    private fun names(spot: Spot) = spot to (plain(spot.name) to plain(spot.english))
+
+    /** False until the map has been downloaded. */
+    fun available(context: Context) = MapStore.ready(context)
+
+    @Synchronized
+    private fun query(context: Context, where: String, args: Array<String>): List<Spot> {
+        if (!available(context)) return emptyList()
+        val open = db ?: SQLiteDatabase.openDatabase(MapStore.places(context).path, null, SQLiteDatabase.OPEN_READONLY).also { db = it }
+        return open.rawQuery("SELECT name, english, kind, lat, lon FROM places WHERE $where", args).use { c ->
+            generateSequence { if (c.moveToNext()) Spot(c.getString(0), c.getString(1), c.getString(2), c.getDouble(3), c.getDouble(4)) else null }.toList()
+        }
     }
 
-    /** False when this build carries no map. */
-    fun available(context: Context) = runCatching { context.assets.open("map/places.tsv").close() }.isSuccess
-
-    /** Reads the list once. Call off the main thread. */
-    private fun all(context: Context): List<Pair<Spot, Pair<String, String>>> =
-        spots ?: synchronized(this) {
-            spots ?: context.assets.open("map/places.tsv").bufferedReader().useLines { lines ->
-                lines.mapNotNull(::parse).map { it to (plain(it.name) to plain(it.english)) }.toList()
-            }.also { spots = it }
-        }
-
-    fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> = rank(all(context), query, near)
+    /** Call off the main thread. Exact names are fetched first, so a common word cannot crowd them out. */
+    fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> {
+        val wanted = plain(query)
+        if (wanted.length < 2) return emptyList()
+        val exact = query(context, "key = ?1 OR english_key = ?1 LIMIT 300", arrayOf(wanted))
+        val more = query(context, "instr(key, ?1) > 0 OR instr(english_key, ?1) > 0 LIMIT 600", arrayOf(wanted))
+        return rank((exact + more).distinct().map(::names), query, near)
+    }
 
     /** The closest places of these kinds, within a few kilometres. Call off the main thread. */
-    fun around(context: Context, kinds: Set<String>, lat: Double, lon: Double): List<Spot> =
-        closest(all(context).map { it.first }, kinds, lat, lon)
+    fun around(context: Context, kinds: Set<String>, lat: Double, lon: Double): List<Spot> {
+        val marks = kinds.joinToString(",") { "?" }
+        val box = arrayOf(lat - 0.03, lat + 0.03, lon - 0.04, lon + 0.04).map { it.toString() }
+        val found = query(
+            context,
+            "kind IN ($marks) AND lat BETWEEN CAST(? AS REAL) AND CAST(? AS REAL) AND lon BETWEEN CAST(? AS REAL) AND CAST(? AS REAL)",
+            (kinds.toList() + box).toTypedArray(),
+        )
+        return closest(found, kinds, lat, lon)
+    }
 
     fun closest(list: List<Spot>, kinds: Set<String>, lat: Double, lon: Double): List<Spot> =
         list.asSequence().filter { it.kind in kinds }.map { it to meters(lat, lon, it.lat, it.lon) }

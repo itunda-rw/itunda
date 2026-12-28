@@ -16,10 +16,10 @@ class MapTest {
 
     @Test fun ranksTheStationAndTheExactNameFirst() {
         val places = listOf(
-            "강남역 국밥\t\trestaurant\t37.49\t127.02",
-            "강남\tGangnam\tstation\t37.4979\t127.0276",
-            "강남구청\t\ttownhall\t37.51\t127.04",
-        ).mapNotNull(PlaceSearch::parse)
+            Spot("강남역 국밥", "", "restaurant", 37.49, 127.02),
+            Spot("강남", "Gangnam", "station", 37.4979, 127.0276),
+            Spot("강남구청", "", "townhall", 37.51, 127.04),
+        )
         assertEquals("강남", PlaceSearch.search(places, "강남").first().name)
         assertEquals("강남", PlaceSearch.search(places, "gangnam").first().name)
     }

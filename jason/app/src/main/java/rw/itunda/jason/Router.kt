@@ -10,94 +10,74 @@ enum class By { Walk, Drive }
 class Way(val meters: Double, val seconds: Double, val line: DoubleArray, val turns: List<Turn> = emptyList())
 
 private const val WALK_SPEED = 1.25 // metres a second
-private const val FASTEST = 60 / 3.6
+private const val FASTEST = 100 / 3.6
+/** Bytes for one stretch in the file. */
+private const val EDGE = 22
+/** Nobody is walked farther than this, in a straight line. */
+private const val LONGEST_WALK = 30_000.0
 /** Farther than this from any road and the point is off the map. */
 private const val REACH = 600.0
 
 /** Finds the way over our own road graph, built by maps/roads.py. No traffic. */
-class Router(data: ByteArray) {
-    private val lats: IntArray
-    private val lons: IntArray
-    private val main: ByteArray
-    private val from: IntArray
-    private val to: IntArray
-    private val length: FloatArray
-    private val kmh: ByteArray
-    private val flags: ByteArray
-    private val shapeAt: IntArray
-    private val shape: IntArray
-    private val street: IntArray
-    private val names: Array<String>
-    /** Turns cars may not make, as edge driven in on and edge it may not leave by. */
+class Router(private val file: ByteBuffer) {
+    // Everything stays in the file, mapped into memory: the roads of a country would not fit in the app's heap.
+    private val nodes: Int
+    private val edges: Int
+    private val namesCount: Int
+    private val nodesAt: Int
+    private val mainAt: Int
+    private val edgesAt: Int
+    private val firstAt: Int
+    private val linksAt: Int
+    private val shapeAt: Int
+    private val pointsCount: Int
+    private val namesAt: Int
+    /** Turns cars may not make, as stretch driven in on and stretch it may not leave by. */
     private val banned = HashSet<Long>()
-    /** The edges at node n are links[first[n] until first[n + 1]]. */
-    private val first: IntArray
-    private val links: IntArray
 
     init {
-        val file = ByteBuffer.wrap(data)
-        require(file.int == 0x4A524432) { "not a road file" }
-        val nodes = file.int
-        val edges = file.int
-        val named = file.int
-        val bans = file.int
-        names = Array(named) {
-            val text = ByteArray(file.short.toInt() and 0xFFFF)
-            file.get(text)
-            String(text, Charsets.UTF_8)
-        }
-        street = IntArray(edges)
-        lats = IntArray(nodes)
-        lons = IntArray(nodes)
-        main = ByteArray(nodes)
-        for (n in 0 until nodes) {
-            lats[n] = file.int
-            lons[n] = file.int
-            main[n] = file.get()
-        }
-        from = IntArray(edges)
-        to = IntArray(edges)
-        length = FloatArray(edges)
-        kmh = ByteArray(edges)
-        flags = ByteArray(edges)
-        shapeAt = IntArray(edges + 1)
-        var points = IntArray(1024)
-        var used = 0
-        for (e in 0 until edges) {
-            from[e] = file.int
-            to[e] = file.int
-            length[e] = file.float
-            kmh[e] = file.get()
-            flags[e] = file.get()
-            street[e] = file.int
-            val count = file.short.toInt()
-            if (used + count * 2 > points.size) points = points.copyOf(maxOf(points.size * 2, used + count * 2))
-            repeat(count * 2) { points[used++] = file.int }
-            shapeAt[e + 1] = used
-        }
-        shape = points
-        repeat(bans) {
-            val a = file.int
-            file.int // the junction: two stretches only meet at one
-            banned.add(pair(a, file.int))
-        }
-        first = IntArray(nodes + 1)
-        for (e in 0 until edges) {
-            first[from[e] + 1]++
-            first[to[e] + 1]++
-        }
-        for (n in 0 until nodes) first[n + 1] += first[n]
-        links = IntArray(edges * 2)
-        val next = first.copyOf()
-        for (e in 0 until edges) {
-            links[next[from[e]]++] = e
-            links[next[to[e]]++] = e
-        }
+        require(file.getInt(0) == 0x4A524433) { "not a road file" }
+        nodes = file.getInt(4)
+        edges = file.getInt(8)
+        namesCount = file.getInt(12)
+        val bans = file.getInt(16)
+        pointsCount = file.getInt(20)
+        nodesAt = 24
+        mainAt = nodesAt + nodes * 8
+        edgesAt = mainAt + nodes
+        firstAt = edgesAt + edges * EDGE
+        linksAt = firstAt + (nodes + 1) * 4
+        shapeAt = linksAt + edges * 8
+        val bansAt = shapeAt + pointsCount * 8
+        namesAt = bansAt + bans * 8
+        for (i in 0 until bans) banned.add(pair(file.getInt(bansAt + i * 8), file.getInt(bansAt + i * 8 + 4)))
+    }
+
+    private fun lat(n: Int) = file.getInt(nodesAt + n * 8)
+    private fun lon(n: Int) = file.getInt(nodesAt + n * 8 + 4)
+    private fun from(e: Int) = file.getInt(edgesAt + e * EDGE)
+    private fun to(e: Int) = file.getInt(edgesAt + e * EDGE + 4)
+    private fun length(e: Int) = file.getFloat(edgesAt + e * EDGE + 8)
+    private fun street(e: Int) = file.getInt(edgesAt + e * EDGE + 12)
+    private fun shapeStart(e: Int) = if (e == edges) pointsCount else file.getInt(edgesAt + e * EDGE + 16)
+    private fun kmh(e: Int) = file.get(edgesAt + e * EDGE + 20).toInt()
+    private fun flags(e: Int) = file.get(edgesAt + e * EDGE + 21).toInt()
+    /** The stretches at junction n are links first(n) until first(n + 1). */
+    private fun first(n: Int) = file.getInt(firstAt + n * 4)
+    private fun link(i: Int) = file.getInt(linksAt + i * 4)
+
+    private fun name(i: Int): String {
+        if (i < 0) return ""
+        val start = file.getInt(namesAt + i * 4)
+        val text = ByteArray(file.getInt(namesAt + i * 4 + 4) - start)
+        val at = namesAt + (namesCount + 1) * 4 + start
+        for (j in text.indices) text[j] = file.get(at + j)
+        return String(text, Charsets.UTF_8)
     }
 
     private fun pair(a: Int, b: Int) = a.toLong() shl 32 or b.toLong()
 
-    private fun meters(a: Int, lat: Double, lon: Double) = PlaceSearch.meters(lats[a] / 1e6, lons[a] / 1e6, lat, lon)
+    private fun meters(a: Int, lat: Double, lon: Double) = PlaceSearch.meters(lat(a) / 1e6, lon(a) / 1e6, lat, lon)
 
     /** The closest junction a walker or driver can really get out from. */
     private fun nearest(lat: Double, lon: Double, how: By): Int? {
@@ -107,10 +87,10 @@ class Router(data: ByteArray) {
         val squeeze = cos(Math.toRadians(lat))
         var best = -1
         var closest = Double.MAX_VALUE
-        for (n in lats.indices) {
-            if (main[n].toInt() and bit == 0) continue
-            val dy = (lats[n] - y).toDouble()
-            val dx = (lons[n] - x) * squeeze
+        for (n in 0 until nodes) {
+            if (file.get(mainAt + n).toInt() and bit == 0) continue
+            val dy = (lat(n) - y).toDouble()
+            val dx = (lon(n) - x) * squeeze
             val d = dx * dx + dy * dy
             if (d < closest) {
                 closest = d
@@ -124,31 +104,33 @@ class Router(data: ByteArray) {
      * The quickest way (A*), or null when either end is off the map or there is no way through. It searches
      * stretches in a direction (edge * 2, plus 1 when driven backwards), so that a banned turn can be refused.
      */
+    @Synchronized
     fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, how: By): Way? {
+        if (how == By.Walk && PlaceSearch.meters(fromLat, fromLon, toLat, toLon) > LONGEST_WALK) return null
         val start = nearest(fromLat, fromLon, how) ?: return null
         val end = nearest(toLat, toLon, how) ?: return null
-        if (start == end) return Way(0.0, 0.0, doubleArrayOf(lats[start] / 1e6, lons[start] / 1e6))
-        val cost = DoubleArray(length.size * 2) { Double.MAX_VALUE }
-        val came = IntArray(length.size * 2) { -1 }
-        val done = BooleanArray(length.size * 2)
+        if (start == end) return Way(0.0, 0.0, doubleArrayOf(lat(start) / 1e6, lon(start) / 1e6))
+        val cost = FloatArray(edges * 2) { Float.MAX_VALUE }
+        val came = IntArray(edges * 2) { -1 }
+        val done = BooleanArray(edges * 2)
         val top = if (how == By.Walk) WALK_SPEED else FASTEST
-        val endLat = lats[end] / 1e6
-        val endLon = lons[end] / 1e6
+        val endLat = lat(end) / 1e6
+        val endLon = lon(end) / 1e6
         val open = PriorityQueue<Pair<Double, Int>>(64) { a, b -> a.first.compareTo(b.first) }
         fun leave(node: Int, arrivedBy: Int, sofar: Double) {
-            for (i in first[node] until first[node + 1]) {
-                val e = links[i]
-                val forward = from[e] == node
+            for (i in first(node) until first(node + 1)) {
+                val e = link(i)
+                val forward = from(e) == node
                 val allowed = if (how == By.Walk) 1 else if (forward) 2 else 4
-                if (flags[e].toInt() and allowed == 0) continue
+                if (flags(e) and allowed == 0) continue
                 if (how == By.Drive && arrivedBy >= 0 && (e == arrivedBy shr 1 || pair(arrivedBy shr 1, e) in banned)) continue
-                val speed = if (how == By.Walk) WALK_SPEED else kmh[e] / 3.6
-                val total = sofar + length[e] / speed
+                val speed = if (how == By.Walk) WALK_SPEED else kmh(e) / 3.6
+                val total = (sofar + length(e) / speed).toFloat()
                 val state = e * 2 + if (forward) 0 else 1
                 if (total < cost[state]) {
                     cost[state] = total
                     came[state] = arrivedBy
-                    open.add(total + meters(if (forward) to[e] else from[e], endLat, endLon) / top to state)
+                    open.add(total + meters(if (forward) to(e) else from(e), endLat, endLon) / top to state)
                 }
             }
         }
@@ -157,9 +139,9 @@ class Router(data: ByteArray) {
             val state = open.poll()!!.second
             if (done[state]) continue
             done[state] = true
-            val head = if (state and 1 == 0) to[state shr 1] else from[state shr 1]
-            if (head == end) return way(state, came, cost[state])
-            leave(head, state, cost[state])
+            val head = if (state and 1 == 0) to(state shr 1) else from(state shr 1)
+            if (head == end) return way(state, came, cost[state].toDouble())
+            leave(head, state, cost[state].toDouble())
         }
         return null
     }
@@ -168,9 +150,9 @@ class Router(data: ByteArray) {
     private fun points(state: Int): List<Pair<Int, Int>> {
         val e = state shr 1
         val list = ArrayList<Pair<Int, Int>>()
-        list.add(lats[from[e]] to lons[from[e]])
-        for (p in shapeAt[e] until shapeAt[e + 1] step 2) list.add(shape[p] to shape[p + 1])
-        list.add(lats[to[e]] to lons[to[e]])
+        list.add(lat(from(e)) to lon(from(e)))
+        for (p in shapeStart(e) until shapeStart(e + 1)) list.add(file.getInt(shapeAt + p * 8) to file.getInt(shapeAt + p * 8 + 4))
+        list.add(lat(to(e)) to lon(to(e)))
         if (state and 1 == 1) list.reverse()
         return list
     }
@@ -184,12 +166,12 @@ class Router(data: ByteArray) {
         for (state in path) {
             val points = points(state)
             val e = state shr 1
-            val junction = if (state and 1 == 0) from[e] else to[e]
+            val junction = if (state and 1 == 0) from(e) else to(e)
             // Only a real junction needs saying; a bend in the road does not.
             before?.let { earlier ->
-                if (first[junction + 1] - first[junction] > 2) {
+                if (first(junction + 1) - first(junction) > 2) {
                     turnKind(bearing(earlier[earlier.size - 2], earlier.last()), bearing(points[0], points[1]))?.let {
-                        turns.add(Turn(it, meters, names.getOrElse(street[e]) { "" }))
+                        turns.add(Turn(it, meters, name(street(e))))
                     }
                 }
             }
@@ -197,7 +179,7 @@ class Router(data: ByteArray) {
                 line.add(points[i].first / 1e6)
                 line.add(points[i].second / 1e6)
             }
-            meters += length[e]
+            meters += length(e)
             before = points
         }
         return Way(meters, seconds, line.toDoubleArray(), turns)

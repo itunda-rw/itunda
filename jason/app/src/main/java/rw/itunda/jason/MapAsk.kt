@@ -25,7 +25,10 @@ fun mapAsk(said: String): String? {
 
 /** Opens the map for [query], or calls [unknown] when there is no such place on it. */
 fun showOnMap(context: Context, scope: CoroutineScope, query: String, korean: Boolean, say: (String) -> Unit, unknown: () -> Unit) {
-    if (!PlaceSearch.available(context)) return unknown()
+    if (!MapStore.ready(context)) {
+        MapActivity.open(context)
+        return say(if (korean) "먼저 지도를 받아야 해. 지도 화면에서 '받기'를 눌러줘." else "I need the map first. Tap Download on the map screen.")
+    }
     if (query.isEmpty()) {
         MapActivity.open(context)
         return say(if (korean) "지도 열었어." else "Here's the map.")

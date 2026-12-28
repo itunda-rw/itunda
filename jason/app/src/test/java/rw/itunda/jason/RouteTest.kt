@@ -2,6 +2,7 @@ package rw.itunda.jason
 
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -11,18 +12,22 @@ class RouteTest {
 
     private fun router(nodes: List<Pair<Int, Int>>, edges: List<Edge>, bans: List<Pair<Int, Int>> = emptyList()): Router {
         val bytes = ByteArrayOutputStream()
+        val name = "테헤란로".toByteArray()
         DataOutputStream(bytes).run {
-            writeBytes("JRD2")
-            writeInt(nodes.size)
-            writeInt(edges.size)
-            writeInt(1)
-            writeInt(bans.size)
-            "테헤란로".toByteArray().let { writeShort(it.size); write(it) }
-            nodes.forEach { writeInt(it.first); writeInt(it.second); writeByte(3) }
-            edges.forEach { writeInt(it.a); writeInt(it.b); writeFloat(it.meters); writeByte(it.kmh); writeByte(it.flags); writeInt(0); writeShort(0) }
-            bans.forEach { writeInt(it.first); writeInt(1); writeInt(it.second) }
+            writeBytes("JRD3")
+            listOf(nodes.size, edges.size, 1, bans.size, 0).forEach(::writeInt)
+            nodes.forEach { writeInt(it.first); writeInt(it.second) }
+            nodes.forEach { writeByte(3) }
+            edges.forEach { writeInt(it.a); writeInt(it.b); writeFloat(it.meters); writeInt(0); writeInt(0); writeByte(it.kmh); writeByte(it.flags) }
+            val around = nodes.indices.map { n -> edges.indices.filter { edges[it].a == n || edges[it].b == n } }
+            around.runningFold(0) { sum, at -> sum + at.size }.forEach(::writeInt)
+            around.flatten().forEach(::writeInt)
+            bans.forEach { writeInt(it.first); writeInt(it.second) }
+            writeInt(0)
+            writeInt(name.size)
+            write(name)
         }
-        return Router(bytes.toByteArray())
+        return Router(ByteBuffer.wrap(bytes.toByteArray()))
     }
 
     // Three junctions in a row, about 88 m apart. The first stretch is one way for cars, with a long way back round.

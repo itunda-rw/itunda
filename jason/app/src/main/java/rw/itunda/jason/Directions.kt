@@ -8,6 +8,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
+import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -68,13 +70,24 @@ fun routeText(name: String, walk: Way?, drive: Way?, korean: Boolean): String {
 object Directions {
     @Volatile private var loaded: Router? = null
 
-    /** Null when this build carries no roads. Call off the main thread. */
+    /** Null until the map has been downloaded. Call off the main thread. */
     fun router(context: Context): Router? = loaded ?: synchronized(this) {
-        loaded ?: runCatching { Router(context.assets.open("map/roads.bin").use { it.readBytes() }) }.getOrNull()?.also { loaded = it }
+        loaded ?: runCatching {
+            RandomAccessFile(MapStore.roads(context), "r").use { Router(it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length())) }
+        }.getOrNull()?.also { loaded = it }
+    }
+
+    /** Opens the map, where the download is offered, when there is none yet. */
+    private fun missing(context: Context, korean: Boolean, say: (String) -> Unit): Boolean {
+        if (MapStore.ready(context)) return false
+        MapActivity.open(context)
+        say(if (korean) "먼저 지도를 받아야 해. 지도 화면에서 '받기'를 눌러줘." else "I need the map first. Tap Download on the map screen.")
+        return true
     }
 
     fun answer(context: Context, scope: CoroutineScope, ask: RouteAsk, savedMinutes: Int?, korean: Boolean, say: (String) -> Unit) {
         fun tr(en: String, ko: String) = if (korean) ko else en
+        if (savedMinutes == null && missing(context, korean, say)) return
         scope.launch {
             val target = withContext(Dispatchers.IO) { spot(context, ask.to) }
             val told = savedMinutes?.let { tr("You told me it takes $it minutes to ${ask.to}. ", "${ask.to}까지 ${it}분 걸린다고 했잖아. ") }.orEmpty()
@@ -99,7 +112,7 @@ object Directions {
                 (if (ask.mode != By.Drive) go(By.Walk) else null) to (if (ask.mode != By.Walk) go(By.Drive) else null)
             }
             if (walk == null && drive == null) {
-                return@launch say(told + tr("I couldn't work out a way there. It may be outside my Seoul map.", "가는 길을 못 찾았어. 서울 지도 밖일 수도 있어."))
+                return@launch say(told + tr("I couldn't work out a way there. I only find walks up to 30 km.", "가는 길을 못 찾았어. 걷기는 30km까지만 찾아."))
             }
             if (ask.show) {
                 // The quicker sensible one: walk when it is short.
@@ -116,6 +129,7 @@ object Directions {
     /** The closest of a kind of place, listed in the chat and marked on the map. */
     fun nearby(context: Context, scope: CoroutineScope, what: Around, korean: Boolean, say: (String) -> Unit) {
         fun tr(en: String, ko: String) = if (korean) ko else en
+        if (missing(context, korean, say)) return
         scope.launch {
             val here = whereAmI(context)
             if (here == null) {
