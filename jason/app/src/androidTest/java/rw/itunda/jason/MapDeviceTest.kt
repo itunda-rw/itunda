@@ -100,6 +100,13 @@ class MapDeviceTest {
                 Thread.sleep(8_000)
                 var drawn = ""
                 scenario.onActivity { drawn = it.drawn() }
+                // The badged stations arrive after the line data has been read.
+                for (i in 1..100) {
+                    if ("stops=0" !in drawn) break
+                    Thread.sleep(200)
+                    scenario.onActivity { drawn = it.drawn() }
+                }
+                assertTrue("no badged stations: $drawn", "stops=0" !in drawn)
                 Log.i("JasonShot", "drawn: $drawn")
                 // Buildings and shops only exist in the closest tiles: none drawn means those failed to draw.
                 assertTrue(drawn, "building=0," !in drawn && "poi-dot=0," !in drawn && "side=0," !in drawn)
@@ -131,6 +138,9 @@ class MapDeviceTest {
                 scenario.onActivity { details = it.card.openTrip?.invoke() }
                 shot("$look-trip")
                 scenario.onActivity { details?.dismiss() }
+                scenario.onActivity { it.card.pickTrain?.invoke() }
+                Thread.sleep(1500)
+                shot("$look-ride")
                 var route: RouteScreen? = null
                 scenario.onActivity { route = it.card.directions(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), 37.4340 to 127.1300) }
                 var worked = false

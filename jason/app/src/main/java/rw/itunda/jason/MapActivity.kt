@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.graphics.RectF
 import android.location.LocationManager
 import android.os.Bundle
@@ -155,6 +154,7 @@ class MapActivity : Activity() {
         }
         map?.setStyle(Style.Builder().fromJson(style)) {
             PoiIcons.add(this, it, looks.dark)
+            Stops.stations(this, it, looks) { add -> runOnUiThread { if (!isDestroyed) add() } }
             ready = true
             showMe(it)
             then()
@@ -239,7 +239,7 @@ class MapActivity : Activity() {
     internal fun drawn(): String {
         val loaded = map ?: return "no map"
         val all = RectF(0f, 0f, view.width.toFloat(), view.height.toFloat())
-        val counts = listOf("building", "side", "third", "main", "poi-dot", "station-dot").joinToString { "$it=${loaded.queryRenderedFeatures(all, it).size}" }
+        val counts = listOf("building", "side", "third", "main", "poi-dot", "stops").joinToString { "$it=${loaded.queryRenderedFeatures(all, it).size}" }
         return "zoom ${"%.2f".format(loaded.cameraPosition.zoom)} $counts"
     }
 
@@ -296,7 +296,7 @@ class MapActivity : Activity() {
         val point = loaded.projection.toScreenLocation(at)
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
-        val hit = loaded.queryRenderedFeatures(box, "station-dot", "station-name", "poi-dot")
+        val hit = loaded.queryRenderedFeatures(box, "stops", "station-dot", "station-name", "poi-dot")
             .firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             nearby.hide()
@@ -359,11 +359,7 @@ class MapActivity : Activity() {
             loaded.addPolyline(PolylineOptions().addAll(points).color(looks.onAccent).width(10f))
             loaded.addPolyline(PolylineOptions().addAll(points).color(looks.accent).width(7f))
         }
-        trains.forEach { ride ->
-            val points = ride.stops.map { LatLng(it.lat, it.lon) }
-            loaded.addPolyline(PolylineOptions().addAll(points).color(looks.onAccent).width(10f))
-            loaded.addPolyline(PolylineOptions().addAll(points).color(Color.parseColor(ride.colour)).width(7f))
-        }
+        loaded.style?.takeIf { it.isFullyLoaded }?.let { Stops.ride(this, it, looks, trains) }
         // Many places get small dots, one place a pin.
         val pin = IconFactory.getInstance(this).fromBitmap(if (marked.size > 1) looks.dot() else looks.pin())
         marked.forEach { loaded.addMarker(MarkerOptions().position(LatLng(it.lat, it.lon)).title(it.name).icon(pin)) }

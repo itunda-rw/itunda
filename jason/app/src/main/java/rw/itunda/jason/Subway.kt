@@ -110,6 +110,10 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
         return search(a, 0.0, listOf(a))
     }
 
+    /** Every station with the lines that call there, for the map. */
+    fun served(): List<Pair<Stop, List<Pair<String, String>>>> =
+        at.map { (station, lines) -> stations[station] to lines.sorted().map { it to colours.getValue(it) } }
+
     private fun near(point: Stop) = stations.indices.filter { it in at }
         .map { it to apart(stations[it], point) }.filter { it.second <= NEAR }.sortedBy { it.second }.take(6)
 
