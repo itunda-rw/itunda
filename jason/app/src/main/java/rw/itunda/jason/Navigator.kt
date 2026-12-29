@@ -19,6 +19,8 @@ import kotlin.concurrent.thread
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.location.engine.LocationEngineDefault
+import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -85,11 +87,24 @@ class Navigator(
     /** Tilts the map, stands the buildings up and turns it so that ahead is up; or puts it all back. */
     private fun perspective(on: Boolean) {
         val loaded = map() ?: return
+        marker(loaded)?.let {
+            // An arrow that shows only the positions guidance has accepted; afterwards the plain dot again.
+            it.renderMode = if (on) RenderMode.GPS else RenderMode.NORMAL
+            it.locationEngine = if (on) null else LocationEngineDefault.getDefaultLocationEngine(activity)
+        }
         loaded.style?.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
         if (!on) {
             val flat = CameraPosition.Builder(loaded.cameraPosition).tilt(0.0).bearing(0.0).padding(0.0, 0.0, 0.0, 0.0)
             loaded.animateCamera(CameraUpdateFactory.newCameraPosition(flat.build()), 400)
         }
+    }
+
+    /** The "you are here" mark, when the map screen has been allowed to show one. */
+    private fun marker(loaded: MapLibreMap) = loaded.locationComponent.takeIf { it.isLocationComponentActivated }
+
+    private fun mark(location: Location, heading: Double) {
+        val loaded = map() ?: return
+        marker(loaded)?.forceLocationUpdate(Location(location).apply { bearing = heading.toFloat() })
     }
 
     private fun follow(location: Location, heading: Double) {
@@ -173,6 +188,7 @@ class Navigator(
         val step = current.update(location.latitude, location.longitude)
         if (step.arrived || step.lost) show(step.banner) else {
             show(step)
+            mark(location, step.heading)
             follow(location, step.heading)
         }
         step.say?.let(::say)

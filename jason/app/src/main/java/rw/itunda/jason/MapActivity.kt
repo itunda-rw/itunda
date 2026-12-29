@@ -31,6 +31,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -220,7 +221,8 @@ class MapActivity : Activity() {
         }
         runCatching {
             map?.locationComponent?.run {
-                activateLocationComponent(LocationComponentActivationOptions.builder(this@MapActivity, style).build())
+                val mark = LocationComponentOptions.builder(this@MapActivity).foregroundTintColor(looks.accent).gpsDrawable(R.drawable.map_heading).build()
+                activateLocationComponent(LocationComponentActivationOptions.builder(this@MapActivity, style).locationComponentOptions(mark).build())
                 isLocationComponentEnabled = true
             }
         }
