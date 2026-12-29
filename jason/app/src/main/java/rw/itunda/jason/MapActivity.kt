@@ -82,6 +82,7 @@ class MapActivity : Activity() {
                 .target(here?.let { LatLng(it.first, it.second) } ?: LatLng(37.5665, 126.9780))
                 .zoom(if (here == null) 11.0 else 15.5).build()
             loaded.addOnMapClickListener { tapped(it) }
+            loaded.addOnCameraIdleListener { if (ready) BusStops.show(this, loaded, ::onMain) }
             loaded.addOnMapLongClickListener { select(Spot("선택한 위치", "", "", it.latitude, it.longitude)); true }
             loaded.setOnMarkerClickListener { marker ->
                 marked.firstOrNull { it.lat == marker.position.latitude && it.lon == marker.position.longitude }?.let(::open)
@@ -154,12 +155,15 @@ class MapActivity : Activity() {
         }
         map?.setStyle(Style.Builder().fromJson(style)) {
             PoiIcons.add(this, it, looks.dark)
-            Stops.stations(this, it, looks) { add -> runOnUiThread { if (!isDestroyed) add() } }
+            Stops.stations(this, it, looks, ::onMain)
             ready = true
             showMe(it)
+            map?.let { loaded -> BusStops.add(this, it, loaded, ::onMain) }
             then()
         }
     }
+
+    private fun onMain(work: () -> Unit) = runOnUiThread { if (!isDestroyed) work() }
 
     /** The drawing rules, pointed at the downloaded files. */
     private fun style(): String = assets.open(if (looks.dark) "map-dark.json" else "map-light.json").bufferedReader().use { it.readText() }
@@ -296,7 +300,7 @@ class MapActivity : Activity() {
         val point = loaded.projection.toScreenLocation(at)
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
-        val hit = loaded.queryRenderedFeatures(box, "stops", "station-dot", "station-name", "poi-dot")
+        val hit = loaded.queryRenderedFeatures(box, "stops", "station-dot", "station-name", "bus-stops", "poi-dot")
             .firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             nearby.hide()

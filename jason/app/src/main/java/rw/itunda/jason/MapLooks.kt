@@ -93,5 +93,6 @@ fun kindName(kind: String): String = when (kind) {
     "hotel" -> "호텔"
     "park" -> "공원"
     "station" -> "역"
+    "bus_stop" -> "버스정류장"
     else -> ""
 }

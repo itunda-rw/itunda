@@ -111,6 +111,18 @@ class MapDeviceTest {
                 // Buildings and shops only exist in the closest tiles: none drawn means those failed to draw.
                 assertTrue(drawn, "building=0," !in drawn && "poi-dot=0," !in drawn && "side=0," !in drawn)
                 shot("$look-street")
+                if (!dark) {
+                    var numbers = 0
+                    scenario.onActivity { it.move(37.4979, 127.0276, 17.0) }
+                    Thread.sleep(2500)
+                    shot("$look-bus-stops")
+                    val bus = BusData.bus(context)!!
+                    val stop = bus.near(37.4979, 127.0276).map { bus.stops[it] }.first { bus.from(it.lat, it.lon).isNotEmpty() }
+                    scenario.onActivity { it.select(Spot(stop.name, "", "bus_stop", stop.lat, stop.lon)) }
+                    Thread.sleep(2500)
+                    shot("$look-bus-card")
+                    scenario.onActivity { it.card.hide() }
+                }
                 scenario.onActivity { it.move(37.53, 126.99, 12.2) }
                 shot("$look-city")
                 // Standing at City Hall, so that the card has a way to show.
@@ -151,6 +163,8 @@ class MapDeviceTest {
                 }
                 assertTrue("no ways worked out", worked)
                 shot("$look-route")
+                scenario.onActivity { route!!.choose(3) }
+                shot("$look-bus-ways")
                 scenario.onActivity { route!!.choose(1) }
                 shot("$look-car")
                 scenario.onActivity { route!!.edit(true) }
@@ -220,6 +234,21 @@ class MapDeviceTest {
         Log.i("JasonShot", "trip: ${naver.seconds / 60} min ${tripSteps(naver, true).replace('\n', '/')}")
         assertTrue(tripSteps(naver, true), naver.rides.map { it.line } == listOf("수인·분당선", "2호선", "4호선"))
         assertTrue("${naver.seconds}", naver.seconds in 55 * 60.0..72 * 60.0)
+    }
+
+    /** The real file: stops around 강남 with numbers that leave them. */
+    @Test fun findsBuses() {
+        val bus = BusData.bus(context)!!
+        Log.i("JasonShot", "bus: ${bus.stops.size} stops, ${bus.routes.size} routes")
+        val near = bus.near(37.4979, 127.0276)
+        assertTrue("no stops at 강남", near.isNotEmpty())
+        val leaving = near.flatMap { bus.from(bus.stops[it].lat, bus.stops[it].lon) }
+        Log.i("JasonShot", "bus at 강남: ${leaving.map { it.line }.distinct()}")
+        assertTrue("no numbers at 강남", leaving.isNotEmpty())
+        val ride = leaving.maxBy { it.count }
+        val end = ride.stops[minOf(8, ride.count)]
+        val start = ride.stops.first()
+        assertTrue(bus.direct(start.lat, start.lon, end.lat, end.lon).isNotEmpty())
     }
 
     @Test fun theMapDraws() {

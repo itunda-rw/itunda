@@ -26,9 +26,11 @@ class RouteActions(
     val guide: (Spot, By) -> Unit,
 )
 
+private const val BUS = 3
+
 /**
- * 길찾기: a start and a destination that can be changed or swapped, and the way there by train, car and
- * foot side by side. A null [from] means where they are now, which is [here].
+ * 길찾기: a start and a destination that can be changed or swapped, and the way there by train, bus, car
+ * and foot side by side. A null [from] means where they are now, which is [here].
  */
 class RouteScreen(
     context: Context,
@@ -40,6 +42,7 @@ class RouteScreen(
     private var from: Spot? = null
     private var ways: Map<By, Way> = emptyMap()
     private var trips: List<Trip> = emptyList()
+    private var buses: List<Trip> = emptyList()
     private var tab = 0
     private var asked = 0
     private var editing: Boolean? = null
@@ -82,6 +85,7 @@ class RouteScreen(
         val start = from?.let { it.lat to it.lon } ?: here
         ways = emptyMap()
         trips = emptyList()
+        buses = emptyList()
         worked = false
         val mine = ++asked
         draw()
@@ -92,13 +96,15 @@ class RouteScreen(
                 By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to it } }.toMap()
             }.getOrDefault(emptyMap())
             val rail = runCatching { Transit.subway(context)?.choices(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
+            val bus = runCatching { BusData.bus(context)?.direct(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             body.post {
                 if (mine != asked) return@post
+                buses = bus
                 ways = found
                 trips = rail.filter { trip -> found[By.Walk]?.let { it.seconds > trip.seconds } ?: true }
                 worked = true
                 val walk = found[By.Walk]
-                tab = if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty()) 0 else 1
+                tab = if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
                 draw()
             }
         }
@@ -126,20 +132,28 @@ class RouteScreen(
         }
 
         val tabs = LinearLayout(context)
+        // Train, bus, car, walk; the bus keeps the last number so that the others stay as they were.
         val times = listOf(
-            "transit" to trips.firstOrNull()?.seconds,
-            "line-mcar" to ways[By.Drive]?.seconds,
-            "line-mwalk" to ways[By.Walk]?.seconds,
+            Triple(0, "transit", trips.firstOrNull()?.seconds),
+            Triple(BUS, "", buses.firstOrNull()?.seconds),
+            Triple(1, "line-mcar", ways[By.Drive]?.seconds),
+            Triple(2, "line-mwalk", ways[By.Walk]?.seconds),
         )
-        times.forEachIndexed { i, (icon, seconds) ->
+        times.forEach { (i, icon, seconds) ->
             val words = seconds?.let { duration(it, true) } ?: "–"
-            val chip = button("", i == tab) { choose(i) }.apply { text = Art.lead(context, icon, words, 17); textSize = 14f; setPadding(looks.dp(2), looks.dp(10), looks.dp(2), looks.dp(10)) }
-            tabs.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
+            val chip = button("", i == tab) { choose(i) }.apply {
+                text = if (icon.isEmpty()) "버스 $words" else Art.lead(context, icon, words, 15)
+                textSize = 12.5f
+                maxLines = 2
+                setPadding(looks.dp(2), looks.dp(10), looks.dp(2), looks.dp(10))
+            }
+            tabs.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(5) })
         }
         body.line(tabs, 12, 12)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         when (tab) {
             0 -> byTrain(list)
+            BUS -> byBus(list)
             1 -> byRoad(list, By.Drive, "교통 상황·신호는 반영 안 했어.")
             else -> byRoad(list, By.Walk, "걷는 속도로 어림한 시간이야.")
         }
@@ -284,6 +298,25 @@ class RouteScreen(
             }
         }
         list.line(text("시간표 없이 거리로 어림했어. 버스는 빠져 있어.", 12f, looks.faint), 12, 20)
+    }
+
+    private fun byBus(list: LinearLayout) {
+        val goal = to ?: return
+        if (buses.isEmpty()) {
+            return list.line(text("한 번에 가는 버스를 못 찾았어. 지도 자료에 없는 노선도 많아.", 15f, looks.faint), 16, 20)
+        }
+        buses.forEach { trip ->
+            val ride = trip.rides.single()
+            card(list) {
+                setOnClickListener { dismiss(); actions.showTrip(goal, trip) }
+                line(text("${ride.line}번", 15f, lineColour(ride), true))
+                line(text(duration(trip.seconds, true), 28f, bold = true), 2)
+                line(text("${clock.format(Date())} – ${arrives(trip.seconds)}  ·  ${ride.count}정거장", 14f, looks.faint))
+                line(text("${ride.stops.first().name} 승차  →  ${ride.stops.last().name} 하차", 14f), 8)
+                line(text("도보 ${MapActivity.distance(trip.walkTo + trip.walkFrom)}  ·  지도에서 보기 ›", 14f, looks.faint), 4)
+            }
+        }
+        list.line(text("배차 시간은 몰라서 대기 7분으로 어림했어. 갈아타는 길은 아직 없어.", 12f, looks.faint), 12, 20)
     }
 
     private fun details(chosen: Int) {

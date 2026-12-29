@@ -3,6 +3,7 @@ package rw.itunda.jason
 import android.content.Context
 import android.view.Gravity
 import android.view.View
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.concurrent.thread
@@ -54,6 +55,7 @@ class PlaceSheet(
         val far = from?.let { MapActivity.distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, far).joinToString(" · "), 14f, looks.faint))
         view.addView(saveRow(place), LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
+        if (place.kind == "bus_stop") buses(place)
         val waiting = when {
             from != null -> Art.lead(context, "face-think", "가는 길 찾는 중…", 22)
             allowed -> Art.lead(context, "face-think", "현재 위치 찾는 중…", 22)
@@ -71,6 +73,36 @@ class PlaceSheet(
             val trips = runCatching { Transit.subway(context)?.choices(from.first, from.second, place.lat, place.lon) }.getOrNull().orEmpty()
                 .filter { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.seconds } }
             view.post { if (spot == place) offer(place, ways, trips, note, from) }
+        }
+    }
+
+    /** The numbers that call at this stop; tapping one draws where it goes from here. */
+    private fun buses(place: Spot) {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(text("버스 찾는 중…", 13f, looks.faint))
+        view.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
+        thread {
+            val bus = BusData.bus(context)
+            val leaving = bus?.from(place.lat, place.lon).orEmpty()
+            view.post {
+                if (spot != place) return@post
+                box.removeAllViews()
+                val note = when {
+                    bus == null -> "버스 자료를 못 받았어. 인터넷을 확인해줘."
+                    leaving.isEmpty() -> "이 정류장의 노선은 아직 지도 자료에 없어."
+                    else -> "누르면 여기부터의 노선이 보여 · 일부 노선은 빠졌을 수 있어"
+                }
+                val row = LinearLayout(context)
+                for (ride in leaving) {
+                    val chip = looks.pill("${ride.line}\n${ride.stops.last().name} 방면", 13f, looks.soft, lineColour(ride))
+                    chip.elevation = 0f
+                    chip.maxLines = 2
+                    chip.setOnClickListener { rides(listOf(ride)) }
+                    row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(6) })
+                }
+                box.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+                box.addView(text(note, 12f, looks.faint).apply { setPadding(0, looks.dp(6), 0, 0) })
+            }
         }
     }
 
