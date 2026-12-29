@@ -26,7 +26,7 @@ class PlaceSheet(
     }
     private var spot: Spot? = null
 
-    private fun text(words: String, size: Float, color: Int) = TextView(context).apply {
+    private fun text(words: CharSequence, size: Float, color: Int) = TextView(context).apply {
         text = words
         textSize = size
         setTextColor(color)
