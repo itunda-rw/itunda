@@ -1,0 +1,20 @@
+name: Jason bus data
+on:
+  push:
+    branches: [feat/jason-android]
+    paths: [jason/maps/bus.py, .github/workflows/jason-bus.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install osmium
+      - run: curl -sSfL --retry 4 --retry-all-errors -o korea.osm.pbf https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
+      - run: python3 jason/maps/bus.py korea.osm.pbf bus-1.json.gz
+      - run: gh release upload jason-map bus-1.json.gz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
