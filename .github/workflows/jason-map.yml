@@ -27,4 +27,4 @@ jobs:
           gh release view jason-map >/dev/null 2>&1 || gh release create jason-map --prerelease --target "$GITHUB_SHA" \
             --title "Jason's map of South Korea" \
             --notes "Downloaded by the Jason app. Map data © OpenStreetMap contributors, available under the Open Database License (ODbL)."
-          gh release upload jason-map korea-2.pmtiles places.db roads.bin subway.geojson --clobber
+          gh release upload jason-map korea-2.pmtiles places.db roads.bin subway.geojson transit.json --clobber
