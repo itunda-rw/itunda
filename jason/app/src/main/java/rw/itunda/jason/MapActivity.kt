@@ -106,6 +106,8 @@ class MapActivity : Activity() {
             setPadding(dp(18), dp(14), dp(18), dp(14))
             background = looks.rounded(looks.card)
             elevation = dp(5).toFloat()
+            setOnFocusChangeListener { _, focused -> if (focused && text.isBlank()) remembered() }
+            setOnClickListener { if (text.isBlank()) remembered() }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -157,6 +159,7 @@ class MapActivity : Activity() {
             return
         }
         map?.setStyle(Style.Builder().fromJson(style)) {
+            PoiIcons.add(this, it, looks.dark)
             ready = true
             showMe(it)
             then()
@@ -241,7 +244,7 @@ class MapActivity : Activity() {
     internal fun drawn(): String {
         val loaded = map ?: return "no map"
         val all = RectF(0f, 0f, view.width.toFloat(), view.height.toFloat())
-        val counts = listOf("building", "side", "third", "main", "poi-dot", "station-dot").joinToString { "$it=${loaded.queryRenderedFeatures(all, it).size}" }
+        val counts = listOf("building", "side", "third", "main", "poi-dot", "station-dot", "building-3d").joinToString { "$it=${loaded.queryRenderedFeatures(all, it).size}" }
         return "zoom ${"%.2f".format(loaded.cameraPosition.zoom)} $counts"
     }
 
@@ -254,9 +257,27 @@ class MapActivity : Activity() {
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
     }
 
+    private fun row(words: String, spot: Spot) = looks.pill(words, 16f).apply {
+        gravity = Gravity.START
+        setPadding(looks.dp(18), looks.dp(13), looks.dp(18), looks.dp(13))
+        setOnClickListener { search.clearFocus(); search.setText(""); select(spot) }
+        results.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(4) })
+    }
+
+    /** Before anything is typed: home, work, starred places and the last few looked at. */
+    internal fun remembered() {
+        results.removeAllViews()
+        val saved = SavedPlaces.all(this)
+        saved.take(6).forEach { (tag, spot) ->
+            row((if (tag == SavedPlaces.STAR) "★  " else if (tag == SavedPlaces.HOME) "🏠 $tag  ·  " else "🏢 $tag  ·  ") + spot.name, spot)
+        }
+        SavedPlaces.recent(this).filter { recent -> saved.none { it.spot.name == recent.name } }.take(8 - saved.take(6).size)
+            .forEach { row("🕘  ${it.name}", it) }
+    }
+
     private fun look(query: String) {
         asked = query
-        if (query.isBlank()) return results.removeAllViews()
+        if (query.isBlank()) return if (search.hasFocus()) remembered() else results.removeAllViews()
         val from = here()
         thread {
             val found = runCatching { PlaceSearch.find(applicationContext, query, from) }.getOrDefault(emptyList())
@@ -265,12 +286,7 @@ class MapActivity : Activity() {
                 results.removeAllViews()
                 found.take(6).forEach { spot ->
                     val more = listOfNotNull(kindName(spot.kind).ifEmpty { null }, from?.let { distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) })
-                    val row = looks.pill((listOf(spot.name) + more).joinToString("  ·  "), 16f).apply {
-                        gravity = Gravity.START
-                        setPadding(looks.dp(18), looks.dp(13), looks.dp(18), looks.dp(13))
-                        setOnClickListener { select(spot) }
-                    }
-                    results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(4) })
+                    row((listOf(spot.name) + more).joinToString("  ·  "), spot)
                 }
             }
         }
@@ -284,7 +300,7 @@ class MapActivity : Activity() {
         val point = loaded.projection.toScreenLocation(at)
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
-        val hit = loaded.queryRenderedFeatures(box, "station-dot", "station-name", "poi-dot", "poi-name")
+        val hit = loaded.queryRenderedFeatures(box, "station-dot", "station-name", "poi-dot")
             .firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             sheet.hide()
@@ -298,6 +314,7 @@ class MapActivity : Activity() {
 
     /** One place: a pin on it, the camera over it and its card. */
     internal fun select(spot: Spot) {
+        SavedPlaces.looked(this, spot)
         marked = listOf(spot)
         line = null
         open(spot)
@@ -365,6 +382,12 @@ class MapActivity : Activity() {
             300,
         )
     }
+
+    /** For the tests: start guidance, and say where the phone is. */
+    internal fun tryGuide(spot: Spot, by: By) = guide(spot, by)
+
+    internal fun pretend(lat: Double, lon: Double) =
+        navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = 5f })
 
     private fun guide(spot: Spot, by: By) {
         header.visibility = View.GONE

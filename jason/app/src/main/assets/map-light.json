@@ -572,14 +572,28 @@
    }
   },
   {
+   "id": "building-3d",
+   "type": "fill-extrusion",
+   "source": "jason",
+   "source-layer": "building",
+   "minzoom": 15,
+   "layout": {
+    "visibility": "none"
+   },
+   "paint": {
+    "fill-extrusion-color": "#e7e3da",
+    "fill-extrusion-height": 14,
+    "fill-extrusion-opacity": 0.85
+   }
+  },
+  {
    "id": "poi-dot",
-   "type": "circle",
+   "type": "symbol",
    "source": "jason",
    "source-layer": "poi",
    "minzoom": 15,
-   "paint": {
-    "circle-radius": 5,
-    "circle-color": [
+   "layout": {
+    "icon-image": [
      "match",
      [
       "get",
@@ -589,56 +603,53 @@
       "restaurant",
       "fast_food"
      ],
-     "#f08a3c",
+     "poi-food",
      [
       "cafe",
       "bakery"
      ],
-     "#a9744f",
+     "poi-cafe",
      [
       "convenience",
       "supermarket",
       "mall",
       "department_store"
      ],
-     "#8b7cf6",
+     "poi-shop",
      [
       "hospital",
       "clinic",
-      "dentist",
+      "dentist"
+     ],
+     "poi-medical",
+     [
       "pharmacy"
      ],
-     "#e8545b",
+     "poi-pharmacy",
      [
-      "bank",
-      "police",
-      "post_office",
+      "bank"
+     ],
+     "poi-bank",
+     [
       "school",
       "university",
       "library"
      ],
-     "#3f86d8",
+     "poi-school",
      [
       "attraction",
       "museum",
-      "hotel",
       "cinema",
       "theatre"
      ],
-     "#2fa57c",
-     "#77737f"
+     "poi-sight",
+     [
+      "hotel"
+     ],
+     "poi-hotel",
+     "poi-office"
     ],
-    "circle-stroke-width": 1.5,
-    "circle-stroke-color": "#ffffff"
-   }
-  },
-  {
-   "id": "poi-name",
-   "type": "symbol",
-   "source": "jason",
-   "source-layer": "poi",
-   "minzoom": 15.5,
-   "layout": {
+    "icon-padding": 3,
     "text-field": [
      "get",
      "name"
@@ -649,10 +660,11 @@
     "text-size": 11.5,
     "text-offset": [
      0,
-     0.8
+     1.0
     ],
     "text-anchor": "top",
-    "text-max-width": 8
+    "text-max-width": 8,
+    "text-optional": true
    },
    "paint": {
     "text-color": "#45434d",

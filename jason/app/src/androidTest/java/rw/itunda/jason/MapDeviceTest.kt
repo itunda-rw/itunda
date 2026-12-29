@@ -109,6 +109,12 @@ class MapDeviceTest {
                 // Standing at City Hall, so that the card has a way to show.
                 scenario.onActivity { it.standingAt = 37.5663 to 126.9779; it.select(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707)) }
                 shot("$look-place")
+                scenario.onActivity { it.tryGuide(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), By.Drive) }
+                Thread.sleep(1500)
+                scenario.onActivity { it.pretend(37.5663, 126.9779) }
+                Thread.sleep(4000)
+                scenario.onActivity { it.pretend(37.5662, 126.9776) }
+                shot("$look-guiding")
                 if (!dark) {
                     scenario.onActivity { it.move(37.4979, 127.0276, 15.5) }
                     Thread.sleep(1500)

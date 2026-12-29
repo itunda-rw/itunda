@@ -50,6 +50,7 @@ class PlaceSheet(
         view.addView(head)
         val far = from?.let { MapActivity.distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, far, place.english.ifEmpty { null }).joinToString(" · "), 14f, looks.faint))
+        view.addView(saveRow(place), LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         val waiting = when {
             from != null -> "가는 길 찾는 중…"
             allowed -> "현재 위치 찾는 중…"
@@ -65,6 +66,24 @@ class PlaceSheet(
             }.getOrDefault(emptyList())
             view.post { if (spot == place) offer(place, ways, note) }
         }
+    }
+
+    private fun saveRow(place: Spot): LinearLayout {
+        val row = LinearLayout(context)
+        fun fill() {
+            row.removeAllViews()
+            val on = SavedPlaces.tags(context, place)
+            listOf(SavedPlaces.STAR to "저장", SavedPlaces.HOME to "집", SavedPlaces.WORK to "회사").forEach { (tag, words) ->
+                val chosen = tag in on
+                val icon = when (tag) { SavedPlaces.HOME -> "🏠"; SavedPlaces.WORK -> "🏢"; else -> if (chosen) "★" else "☆" }
+                val chip = looks.pill("$icon $words", 13f, if (chosen) looks.accent else looks.soft, if (chosen) looks.onAccent else looks.text)
+                chip.elevation = 0f
+                chip.setOnClickListener { SavedPlaces.toggle(context, tag, place); fill() }
+                row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
+            }
+        }
+        fill()
+        return row
     }
 
     private fun offer(place: Spot, ways: List<Pair<By, Way>>, note: TextView) {

@@ -16,14 +16,17 @@ LOOKS = {
         station="#9dbbff", stop="#1a1924",
     ),
 }
-# Kinds of place, the colour of their dot and how close one has to be to see them.
+# Kinds of place and the picture each gets (drawn by PoiIcons.kt).
 POI = {
-    "#f08a3c": ["restaurant", "fast_food"],
-    "#a9744f": ["cafe", "bakery"],
-    "#8b7cf6": ["convenience", "supermarket", "mall", "department_store"],
-    "#e8545b": ["hospital", "clinic", "dentist", "pharmacy"],
-    "#3f86d8": ["bank", "police", "post_office", "school", "university", "library"],
-    "#2fa57c": ["attraction", "museum", "hotel", "cinema", "theatre"],
+    "poi-food": ["restaurant", "fast_food"],
+    "poi-cafe": ["cafe", "bakery"],
+    "poi-shop": ["convenience", "supermarket", "mall", "department_store"],
+    "poi-medical": ["hospital", "clinic", "dentist"],
+    "poi-pharmacy": ["pharmacy"],
+    "poi-bank": ["bank"],
+    "poi-school": ["school", "university", "library"],
+    "poi-sight": ["attraction", "museum", "cinema", "theatre"],
+    "poi-hotel": ["hotel"],
 }
 
 FAST = ["motorway", "motorway_link", "trunk", "trunk_link"]
@@ -87,15 +90,19 @@ def style(look):
         words("road-name", "road", 12, look["text"], look, minzoom=13.5, layout={"symbol-placement": "line"}),
         words("building-name", "building", 11, look["faint"], look, minzoom=16),
     ]
-    colour = ["match", ["get", "kind"]]
-    for shade, kinds in POI.items():
-        colour += [kinds, shade]
-    colour.append(look["faint"])
+    icon = ["match", ["get", "kind"]]
+    for name, kinds in POI.items():
+        icon += [kinds, name]
+    icon.append("poi-office")
     layers += [
-        layer("poi-dot", "circle", "poi", paint={"circle-radius": 5, "circle-color": colour, "circle-stroke-width": 1.5,
-                                                 "circle-stroke-color": look["halo"]}, minzoom=15),
-        words("poi-name", "poi", 11.5, look["text"], look, minzoom=15.5,
-              layout={"text-offset": [0, 0.8], "text-anchor": "top", "text-max-width": 8}),
+        # Flat footprints carry no height, so every building stands the same; shown only while guiding.
+        layer("building-3d", "fill-extrusion", "building", {"visibility": "none"},
+              {"fill-extrusion-color": look["building"], "fill-extrusion-height": 14, "fill-extrusion-opacity": 0.85}, minzoom=15),
+        # Pictures that would overlap are left out until there is room, which is what keeps a busy street readable.
+        layer("poi-dot", "symbol", "poi",
+              {"icon-image": icon, "icon-padding": 3, "text-field": ["get", "name"], "text-font": FONT, "text-size": 11.5,
+               "text-offset": [0, 1.0], "text-anchor": "top", "text-max-width": 8, "text-optional": True},
+              {"text-color": look["text"], "text-halo-color": look["halo"], "text-halo-width": 1.6}, minzoom=15),
     ]
     # The subway, each line in its own colour, is what a Korean map is read by.
     layers += [

@@ -54,7 +54,26 @@ class Guide(private val way: Way, how: By, private val korean: Boolean) {
     private val told = HashSet<Pair<Int, Boolean>>()
     private var astray = 0
 
-    data class Step(val banner: String, val say: String? = null, val arrived: Boolean = false, val lost: Boolean = false)
+    /** [gap] metres to [turn] (null for the destination); [left] and [seconds] to the end; [heading] of the road here. */
+    data class Step(
+        val banner: String,
+        val say: String? = null,
+        val arrived: Boolean = false,
+        val lost: Boolean = false,
+        val turn: Turn? = null,
+        val gap: Double = 0.0,
+        val left: Double = 0.0,
+        val seconds: Double = 0.0,
+        val heading: Double = 0.0,
+    )
+
+    /** The compass direction of the line where they are. */
+    private fun heading(at: Double): Double {
+        val i = (1 until count).firstOrNull { along[it] > at + 1 } ?: (count - 1)
+        if (i < 1) return 0.0
+        fun point(n: Int) = (way.line[n * 2] * 1e6).toInt() to (way.line[n * 2 + 1] * 1e6).toInt()
+        return bearing(point(i - 1), point(i))
+    }
 
     /** How far along the way the nearest point of it is, and how far from it they are. */
     private fun place(lat: Double, lon: Double): Pair<Double, Double> {
@@ -105,6 +124,7 @@ class Guide(private val way: Way, how: By, private val korean: Boolean) {
                 say = if (korean) "${round(gap)}미터 앞에서 $words." else "In ${round(gap)} metres, $words."
             }
         }
-        return Step(banner, say)
+        val seconds = if (total > 0) way.seconds * (left / total) else 0.0
+        return Step(banner, say, turn = turn, gap = round(gap).toDouble(), left = left, seconds = seconds, heading = heading(at))
     }
 }

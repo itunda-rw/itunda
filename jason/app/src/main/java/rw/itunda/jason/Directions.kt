@@ -44,7 +44,7 @@ private suspend fun whereAmI(context: Context): Location? {
 }
 
 private fun spot(context: Context, name: String): Spot? =
-    name.removeSuffix("역").takeIf { it != name }?.let { short -> PlaceSearch.find(context, short).firstOrNull { it.kind == "station" && it.name == short } }
+    SavedPlaces.named(context, name) ?: name.removeSuffix("역").takeIf { it != name }?.let { short -> PlaceSearch.find(context, short).firstOrNull { it.kind == "station" && it.name == short } }
         ?: PlaceSearch.find(context, name).firstOrNull()
         ?: name.removeSuffix("역").takeIf { it != name }?.let { PlaceSearch.find(context, it).firstOrNull() }
 
