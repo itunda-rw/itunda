@@ -41,6 +41,8 @@ class Navigator(
     private var listener: LocationListener? = null
     private var finding = false
     private var found = 0L
+    /** For the tests: positions are made up, so the phone's own are not listened to. */
+    internal var pretending = false
 
     // The next turn across the top, and what is left along the bottom.
     private val arrow = TurnArrow(activity, looks.accent)
@@ -126,7 +128,9 @@ class Navigator(
         show(if (korean) "GPS 잡는 중…" else "Waiting for GPS…")
         if (by == By.Drive) say(if (korean) "표지판이랑 신호를 먼저 따라줘." else "Road signs and signals come first.")
         listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) = at(location)
+            override fun onLocationChanged(location: Location) {
+                if (!pretending) at(location)
+            }
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) = show(if (korean) "GPS가 꺼졌어." else "GPS is off.")

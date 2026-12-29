@@ -384,12 +384,18 @@ class MapActivity : Activity() {
     }
 
     /** For the tests: start guidance, and say where the phone is. */
-    internal fun tryGuide(spot: Spot, by: By) = guide(spot, by)
+    internal fun tryGuide(spot: Spot, by: By) {
+        navigator.pretending = true
+        guide(spot, by)
+    }
+
+    internal fun stopGuide() = navigator.stop()
 
     internal fun pretend(lat: Double, lon: Double) =
         navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = 5f })
 
     private fun guide(spot: Spot, by: By) {
+        sheet.hide()
         header.visibility = View.GONE
         side.visibility = View.GONE
         navigator.start(spot, by)

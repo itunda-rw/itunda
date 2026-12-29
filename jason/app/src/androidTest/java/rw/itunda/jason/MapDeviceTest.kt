@@ -115,6 +115,10 @@ class MapDeviceTest {
                 Thread.sleep(4000)
                 scenario.onActivity { it.pretend(37.5662, 126.9776) }
                 shot("$look-guiding")
+                scenario.onActivity { drawn = it.drawn() }
+                Log.i("JasonShot", "drawn: $drawn")
+                assertTrue(drawn, "building-3d=0" !in drawn)
+                scenario.onActivity { it.stopGuide() }
                 if (!dark) {
                     scenario.onActivity { it.move(37.4979, 127.0276, 15.5) }
                     Thread.sleep(1500)
