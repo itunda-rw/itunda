@@ -129,6 +129,29 @@ class MapDeviceTest {
         }
     }
 
+    /** Indoors the position is often off by far more than a street: that must be said, not waited out in silence. */
+    @Test fun aRoughPositionStillGetsAWay() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            for (i in 1..100) {
+                var ready = false
+                scenario.onActivity { ready = it.ready }
+                if (ready) break
+                Thread.sleep(200)
+            }
+            scenario.onActivity { it.tryGuide(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), By.Drive) }
+            Thread.sleep(1000)
+            scenario.onActivity { it.pretend(37.5663, 126.9779, 250f) }
+            Thread.sleep(5000)
+            var words = ""
+            scenario.onActivity { words = it.guidance }
+            assertTrue(words, "±250" in words)
+            scenario.onActivity { it.pretend(37.5663, 126.9779) }
+            Thread.sleep(1000)
+            scenario.onActivity { words = it.guidance }
+            assertTrue(words, "±" !in words && "m" in words)
+        }
+    }
+
     @Test fun theMapDraws() {
         ActivityScenario.launch(MapActivity::class.java).use { scenario ->
             var ready = false

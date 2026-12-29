@@ -391,8 +391,10 @@ class MapActivity : Activity() {
 
     internal fun stopGuide() = navigator.stop()
 
-    internal fun pretend(lat: Double, lon: Double) =
-        navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = 5f })
+    internal fun pretend(lat: Double, lon: Double, meters: Float = 5f) =
+        navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = meters })
+
+    internal val guidance get() = navigator.words
 
     private fun guide(spot: Spot, by: By) {
         sheet.hide()

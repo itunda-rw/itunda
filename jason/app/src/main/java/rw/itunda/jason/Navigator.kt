@@ -5,9 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -26,7 +24,7 @@ import org.maplibre.android.style.layers.PropertyFactory
 /** Turn-by-turn guidance on the map screen: buttons to start, a banner, his voice. Only while the map is open. */
 class Navigator(
     private val activity: Activity,
-    root: FrameLayout,
+    private val root: FrameLayout,
     private val looks: MapLooks,
     private val map: () -> MapLibreMap?,
     private val draw: (DoubleArray) -> Unit,
@@ -38,7 +36,8 @@ class Navigator(
     private var target: Spot? = null
     private var how = By.Walk
     private var guide: Guide? = null
-    private var listener: LocationListener? = null
+    private var positions: Positions? = null
+    private var heardAny = false
     private var finding = false
     private var found = 0L
     /** For the tests: positions are made up, so the phone's own are not listened to. */
@@ -124,9 +123,9 @@ class Navigator(
             ended()
             return
         }
-        if (LocationManager.GPS_PROVIDER !in manager.getProviders(true)) {
+        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER) && !manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
             ended()
-            return show(if (korean) "위치(GPS)를 켜고 다시 눌러줘." else "Turn location (GPS) on and tap again.")
+            return show(if (korean) "위치를 켜고 다시 눌러줘." else "Turn location on and tap again.")
         }
         how = by
         guide = null
@@ -138,14 +137,16 @@ class Navigator(
         perspective(true)
         show(if (korean) "GPS 잡는 중…" else "Waiting for GPS…")
         if (by == By.Drive) say(if (korean) "표지판이랑 신호를 먼저 따라줘." else "Road signs and signals come first.")
-        listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                if (!pretending) at(location)
+        heardAny = false
+        val source = Positions(manager) { if (!pretending) at(it) }
+        positions = source
+        source.start()
+        // Nothing at all after a while: say what helps, and keep listening.
+        root.postDelayed({
+            if (positions === source && !heardAny && !pretending) {
+                show(if (korean) "위치를 못 잡고 있어. 창가나 밖으로 나가줘." else "No position yet. Try by a window or outside.")
             }
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-            override fun onProviderEnabled(provider: String) {}
-            override fun onProviderDisabled(provider: String) = show(if (korean) "GPS가 꺼졌어." else "GPS is off.")
-        }.also { manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, it) }
+        }, 15_000)
     }
 
     /** A message in the banner, when there is no turn to show. */
@@ -178,8 +179,8 @@ class Navigator(
     }
 
     internal fun at(location: Location) {
-        // A rough fix would announce turns in the wrong place.
-        if (location.hasAccuracy() && location.accuracy > 40) return
+        heardAny = true
+        if (location.hasAccuracy() && location.accuracy > SHARP) return rough(location)
         val current = guide ?: return find(location)
         val step = current.update(location.latitude, location.longitude)
         if (step.arrived || step.lost) show(step.banner) else {
@@ -196,6 +197,17 @@ class Navigator(
         }
     }
 
+    /** Good enough to work out the way and say so, too rough to announce turns by. */
+    private fun rough(location: Location) {
+        val meters = location.accuracy.toInt()
+        show(if (korean) "위치가 대략적이야 (±${meters}m). 창가나 밖이면 정확해져." else "Rough position (±$meters m). Better by a window or outside.")
+        mark(location, 0.0)
+        if (guide == null) find(location)
+    }
+
+    /** What the banner says, for the tests. */
+    internal val words get() = gap.text.toString()
+
     /** The way from where they are now; also used again when they have left it. */
     private fun find(from: Location) {
         val to = target ?: return
@@ -208,7 +220,7 @@ class Navigator(
                 finding = false
                 found = System.currentTimeMillis()
                 // Stopped, or somewhere else was chosen, while it was thinking.
-                if (listener == null || target != to || how != by) return@runOnUiThread
+                if (positions == null || target != to || how != by) return@runOnUiThread
                 if (way == null) {
                     show(if (korean) "가는 길을 못 찾았어." else "I can't find a way there.")
                     return@runOnUiThread
@@ -224,8 +236,8 @@ class Navigator(
 
     /** Stops listening to the position. */
     private fun finish() {
-        listener?.let { manager.removeUpdates(it) }
-        listener = null
+        positions?.stop()
+        positions = null
         guide = null
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }

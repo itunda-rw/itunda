@@ -1,5 +1,6 @@
 package rw.itunda.jason
 
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -22,5 +23,11 @@ class MapTest {
         )
         assertEquals("강남", PlaceSearch.search(places, "강남").first().name)
         assertEquals("강남", PlaceSearch.search(places, "gangnam").first().name)
+    }
+
+    @Test fun aRoughPositionIsOnlyHeardWhenNothingSharperIsAbout() {
+        assertTrue(worthHearing(10f, 60_000))
+        assertTrue(!worthHearing(200f, 3_000))
+        assertTrue(worthHearing(200f, 30_000))
     }
 }
