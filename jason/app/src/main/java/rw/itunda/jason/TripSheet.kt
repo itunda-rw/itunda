@@ -10,6 +10,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 
@@ -30,6 +33,7 @@ class TripSheet(
 ) : Dialog(context, android.R.style.Theme_Material_Light_NoActionBar) {
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val setOff = System.currentTimeMillis()
+    private val opened = LocalDateTime.now()
     private val clock = SimpleDateFormat("a h:mm", Locale.KOREAN)
     private val short = SimpleDateFormat("H:mm", Locale.KOREAN)
 
@@ -67,23 +71,25 @@ class TripSheet(
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(looks.pill("‹", 22f, looks.soft).apply { elevation = 0f; setOnClickListener { dismiss() } })
         trips.forEachIndexed { i, way ->
-            val words = (if (i == 0) "최적  " else "최소환승  ") + duration(way.seconds, true)
-            val tab = looks.pill(words, 14f, if (i == chosen) looks.accent else looks.soft, if (i == chosen) looks.onAccent else looks.text)
+            val words = (if (i == 0) "최적  " else "최소환승  ") + duration(way.door, true)
+            val tab = looks.pill(words, 13f, if (i == chosen) looks.accent else looks.soft, if (i == chosen) looks.onAccent else looks.text)
             tab.elevation = 0f
+            tab.maxLines = 1
             tab.setOnClickListener { fill(i) }
             top.addView(tab, LinearLayout.LayoutParams(-2, -2).apply { marginStart = looks.dp(8) })
         }
         body.line(top, 10, 12)
 
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        list.line(text(duration(trip.seconds, true), 30f, bold = true), 14, 20)
+        list.line(text(duration(trip.door, true), 30f, bold = true), 14, 20)
         val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
-        list.line(text("${clock.format(at(0.0))} – ${clock.format(at(trip.seconds))}$cost", 15f, looks.faint), 2, 20)
+        list.line(text("${clock.format(at(trip.hold))} – ${clock.format(at(trip.seconds))}$cost", 15f, looks.faint), 2, 20)
+        if (trip.rides.first().scheduled) list.line(text(leaveWords(trip), 14f, looks.accent, true), 6, 20)
         list.line(TripBar(context, looks, trip), 14, 20)
         list.addView(divider(), LinearLayout.LayoutParams(-1, looks.dp(8)).apply { topMargin = looks.dp(16) })
         steps(list, trip)
-        val note = if (trip.rides.all { it.scheduled }) "지금 출발할 때의 열차 시간표 기준이야. 지연·임시 운행과 음력 공휴일은 반영 안 돼."
-        else "시간표가 없는 구간은 거리로 어림한 시간이야."
+        val note = if (trip.rides.all { it.scheduled }) "열차 시간표 기준이야. 지연·임시 운행과 음력 공휴일은 반영 안 돼."
+        else "시간표가 없거나 막차가 지난 구간은 거리로 어림했어."
         list.line(text(note, 12f, looks.faint), 14, 20)
         list.addView(View(context), LinearLayout.LayoutParams(-1, looks.dp(20)))
         body.addView(ScrollView(context).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -92,7 +98,7 @@ class TripSheet(
         body.addView(divider(), LinearLayout.LayoutParams(-1, looks.dp(1)))
         val bottom = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         val sum = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        sum.line(text(duration(trip.seconds, true), 18f, looks.accent, true))
+        sum.line(text(duration(trip.door, true), 18f, looks.accent, true))
         sum.line(text("${clock.format(at(trip.seconds))} 도착", 13f, looks.accent))
         bottom.addView(sum, LinearLayout.LayoutParams(0, -2, 1f))
         bottom.addView(looks.pill("지도 보기", 15f, looks.soft).apply { elevation = 0f; setOnClickListener { dismiss(); onMap() } })
@@ -125,11 +131,33 @@ class TripSheet(
 
     private fun metres(meters: Double) = "도보 ${MapActivity.distance(meters)} · ${minutes(meters / WALK)}"
 
+    /** The next trains from this platform that go their way; the one the times are built on stands out. */
+    private fun trains(leg: Timed): View {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = looks.rounded(looks.soft, 12)
+            setPadding(looks.dp(12), looks.dp(8), looks.dp(12), looks.dp(8))
+        }
+        val ride = leg.ride
+        // From when they reach the platform.
+        val there = opened.plusSeconds((leg.boards - ride.wait).toLong())
+        val ready = there.truncatedTo(ChronoUnit.MINUTES).let { if (it < there) it.plusMinutes(1) else it }
+        val coming = Timetable.of(context)?.upcoming(ride.line, ride.stops.first().name, ride.stops.last().name, ready).orEmpty()
+        coming.forEachIndexed { i, train ->
+            val leaves = ready.plusMinutes(train.time.toLong())
+            val from = ChronoUnit.MINUTES.between(opened, leaves)
+            val express = if (train.express) "  급행" else ""
+            val words = "${leaves.format(DateTimeFormatter.ofPattern("HH:mm"))}   ${from}분 후   ${train.last}행$express"
+            box.line(text(words, 14f, if (i == 0) looks.text else looks.faint, i == 0), if (i == 0) 0 else 4)
+        }
+        return box
+    }
+
     private fun steps(list: LinearLayout, trip: Trip) {
         val times = timed(trip)
         val first = times.first().ride.stops.first()
         list.addView(View(context), LinearLayout.LayoutParams(-1, looks.dp(16)))
-        row(list, foot("출", looks.accent), 0.0) {
+        row(list, foot("출", looks.accent), trip.hold) {
             line(text(from, 17f, bold = true))
             line(text("${first.name}역" + (trip.exitIn?.let { " ${it.number}번 출구" } ?: "") + "까지", 14f, looks.faint), 4)
             line(text(metres(trip.walkTo), 14f, looks.faint), 2)
@@ -139,6 +167,7 @@ class TripSheet(
             row(list, train(ride, "🚇"), leg.boards) {
                 line(text("${ride.line}  ${ride.stops.first().name}역 승차", 17f, lineColour(ride), true))
                 line(text("${ride.stops[1].name}역 방면", 14f, looks.faint), 4)
+                if (ride.scheduled) line(trains(leg), 10)
             }
             row(list, train(ride, null), null) {
                 val between = ride.stops.drop(1).dropLast(1).joinToString("\n") { "· ${it.name}" }
@@ -159,7 +188,7 @@ class TripSheet(
             row(list, foot("🚶"), leg.leaves) {
                 line(text("${off.name}역 하차", 17f, bold = true))
                 if (i < times.lastIndex) {
-                    line(text("${times[i + 1].ride.line}으로 환승 · 걷고 기다리기 약 ${minutes(CHANGE + times[i + 1].ride.wait)}", 14f, looks.faint), 4)
+                    line(text("${times[i + 1].ride.line}으로 환승 · 도보 약 ${minutes(CHANGE)} · 대기 ${minutes(times[i + 1].ride.wait)}", 14f, looks.faint), 4)
                 } else {
                     trip.exitOut?.let { line(text("${it.number}번 출구로 나가기", 14f, looks.faint), 4) }
                     line(text(metres(trip.walkFrom), 14f, looks.faint), 2)

@@ -239,6 +239,15 @@ class MapDeviceTest {
         Log.i("JasonShot", "trip: ${naver.seconds / 60} min ${tripSteps(naver, true).replace('\n', '/')}")
         assertTrue(tripSteps(naver, true), naver.rides.map { it.line } == listOf("수인·분당선", "2호선", "4호선"))
         assertTrue("${naver.seconds}", naver.seconds in 55 * 60.0..72 * 60.0)
+        // By the timetable on a Wednesday at 8:48, to set beside Naver (8:52 to 10:00, by 2호선 and 4호선).
+        val morning = java.time.LocalDateTime.of(2026, 12, 30, 8, 48)
+        val timetable = Timetable.of(context)!!
+        val found = timetable.choose(Transit.subway(context)!!.candidates(37.4340, 127.1300, 37.5547, 126.9707), morning)
+        found.forEach { way ->
+            val legs = timed(way).joinToString { "${it.ride.line} ${it.ride.stops.first().name}-${it.ride.stops.last().name} ${(it.boards / 60).toInt()}..${(it.leaves / 60).toInt()} ${it.ride.scheduled}" }
+            Log.i("JasonShot", "timed: arrive ${way.seconds / 60} leave ${way.hold / 60} | $legs")
+        }
+        assertTrue("${found.first().seconds}", found.first().seconds in 55 * 60.0..80 * 60.0)
     }
 
     /** The real file: stops around 강남 with numbers that leave them. */

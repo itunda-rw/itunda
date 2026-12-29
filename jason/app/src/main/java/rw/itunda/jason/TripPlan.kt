@@ -35,3 +35,9 @@ fun fare(trip: Trip): Int? {
     fun steps(over: Double, each: Double) = if (over <= 0) 0 else kotlin.math.ceil(over / each).toInt()
     return 1_550 + 100 * (steps(minOf(km, 50.0) - 10, 5.0) + steps(km - 50, 8.0))
 }
+
+/** When to set out, for a trip timed by the timetable. */
+fun leaveWords(trip: Trip): String {
+    val wait = (trip.hold / 60).toInt()
+    return if (wait < 1) "지금 바로 출발해" else "${wait}분 뒤에 출발하면 돼"
+}

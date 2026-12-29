@@ -74,8 +74,8 @@ class PlaceSheet(
                 By.entries.mapNotNull { by -> router?.route(from.first, from.second, place.lat, place.lon, by)?.let { by to it } }
             }.getOrDefault(emptyList())
             // By train only when that beats walking all the way.
-            val trips = runCatching { Transit.subway(context)?.choices(from.first, from.second, place.lat, place.lon)?.onTimes(context) }.getOrNull().orEmpty()
-                .filter { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.seconds } }
+            val trips = runCatching { Transit.subway(context)?.ways(context, from.first, from.second, place.lat, place.lon) }.getOrNull().orEmpty()
+                .filter { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.door } }
             view.post { if (spot == place) offer(place, ways, trips, note, from) }
         }
     }
@@ -138,7 +138,7 @@ class PlaceSheet(
                 summary(goal, Art.lead(context, art, duration(way.seconds, true) + " · " + MapActivity.distance(way.meters)), here)
             },
             showTrip = { goal, trip ->
-                summary(goal, Art.lead(context, "transit", duration(trip.seconds, true) + " · " + trip.rides.joinToString(" → ") { it.line }), here)
+                summary(goal, Art.lead(context, "transit", duration(trip.door, true) + " · " + trip.rides.joinToString(" → ") { it.line }), here)
                 rides(trip.rides)
             },
             guide = { goal, by -> hide(); guide(goal, by) },
@@ -208,7 +208,7 @@ class PlaceSheet(
         }
         val train = trip?.let {
             val chip = chip("")
-            chip.text = Art.lead(context, "transit", duration(trip.seconds, true), 17)
+            chip.text = Art.lead(context, "transit", duration(trip.door, true), 17)
             // Walking to the first station is the part that needs directions.
             val walkToStation = {
                 val first = trip.rides.first().stops.first()

@@ -95,13 +95,13 @@ class RouteScreen(
                 val router = Directions.router(context)
                 By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to it } }.toMap()
             }.getOrDefault(emptyMap())
-            val rail = runCatching { Transit.subway(context)?.choices(start.first, start.second, goal.lat, goal.lon)?.onTimes(context) }.getOrNull().orEmpty()
+            val rail = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             val bus = runCatching { BusData.bus(context)?.direct(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             body.post {
                 if (mine != asked) return@post
                 buses = bus
                 ways = found
-                trips = rail.filter { trip -> found[By.Walk]?.let { it.seconds > trip.seconds } ?: true }
+                trips = rail.filter { trip -> found[By.Walk]?.let { it.seconds > trip.door } ?: true }
                 worked = true
                 val walk = found[By.Walk]
                 tab = if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
@@ -134,7 +134,7 @@ class RouteScreen(
         val tabs = LinearLayout(context)
         // Train, bus, car, walk; the bus keeps the last number so that the others stay as they were.
         val times = listOf(
-            Triple(0, "transit", trips.firstOrNull()?.seconds),
+            Triple(0, "transit", trips.firstOrNull()?.door),
             Triple(BUS, "", buses.firstOrNull()?.seconds),
             Triple(1, "line-mcar", ways[By.Drive]?.seconds),
             Triple(2, "line-mwalk", ways[By.Walk]?.seconds),
@@ -289,9 +289,10 @@ class RouteScreen(
                 val open = View.OnClickListener { details(i) }
                 setOnClickListener(open)
                 line(text(if (i == 0) "최적" else "최소환승", 13f, looks.accent, true))
-                line(text(duration(trip.seconds, true), 28f, bold = true), 2)
+                line(text(duration(trip.door, true), 28f, bold = true), 2)
                 val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
-                line(text("${clock.format(Date())} – ${arrives(trip.seconds)}$cost", 14f, looks.faint))
+                line(text("${arrives(trip.hold)} – ${arrives(trip.seconds)}$cost", 14f, looks.faint))
+                if (trip.hold >= 60) line(text(leaveWords(trip), 13f, looks.accent), 2)
                 line(TripBar(context, looks, trip), 12)
                 val changes = if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번"
                 line(text("${trip.rides.first().stops.first().name}역 승차  ·  $changes  ·  자세히 ›", 14f, looks.faint), 12)

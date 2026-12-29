@@ -81,6 +81,43 @@ class Timetable(data: InputStream) {
         return best
     }
 
+    /** The next [count] trains of [line] at [from] that go on to [to]. */
+    fun upcoming(line: String, from: String, to: String, now: LocalDateTime, count: Int = 3): List<Departure> {
+        val key = key(line) ?: return emptyList()
+        val start = index[plain(from)] ?: return emptyList()
+        val end = index[plain(to)] ?: return emptyList()
+        val (day, minute) = serviceDay(now)
+        val coming = calls[start].orEmpty()
+            .filter { (train, at) ->
+                train.line == key && train.days and day != 0 && train.times[at] >= minute &&
+                    (at + 1 until train.stops.size).any { train.stops[it] == end }
+            }
+            .map { (train, at) ->
+                Departure(key, names[train.stops[at + 1]], names[train.stops.last()], train.times[at] - minute, train.express)
+            }
+            .sortedBy { it.time }
+        // A train that runs through from Korail's track is listed by both companies.
+        val kept = ArrayList<Departure>()
+        for (d in coming) {
+            if (kept.none { d.time - it.time <= 1 && d.last == it.last }) kept.add(d)
+            if (kept.size == count) break
+        }
+        return kept
+    }
+
+    /**
+     * The way that gets there first by the timetable (a change has to save a little to be worth it), then
+     * one with fewer changes if there is one. A leg whose trains are over for the day counts against a way.
+     */
+    fun choose(candidates: List<Trip>, now: LocalDateTime): List<Trip> {
+        val timed = candidates.map { apply(it, now) }
+        fun cost(trip: Trip) = trip.seconds + MARGIN * (trip.rides.size - 1) +
+            3_600.0 * trip.rides.count { !it.scheduled && key(it.line) != null }
+        val best = timed.minByOrNull(::cost) ?: return emptyList()
+        val easy = timed.filter { it.rides.size < best.rides.size }.minWithOrNull(compareBy<Trip> { it.rides.size }.thenBy(::cost))
+        return listOfNotNull(best, easy)
+    }
+
     /** The next [each] departures from a station in every direction of every line. */
     fun departures(station: String, now: LocalDateTime, each: Int = 2): List<Departure> {
         val here = index[plain(station)] ?: return emptyList()
@@ -149,11 +186,7 @@ class Timetable(data: InputStream) {
     }
 }
 
-/** Both choices by the timetable. "Fewest changes" is only worth offering while the other is quicker. */
-fun List<Trip>.onTimes(context: Context): List<Trip> = quickest(map { it.onTime(context) })
-
-internal fun quickest(trips: List<Trip>): List<Trip> =
-    if (trips.size == 2 && trips[1].seconds <= trips[0].seconds) listOf(trips[1]) else trips
-
-/** This trip by the timetable as of now, where there is one. */
-fun Trip.onTime(context: Context): Trip = Timetable.of(context)?.apply(this, LocalDateTime.now()) ?: this
+/** The ways by subway, picked by the timetable as of now. */
+fun Subway.ways(context: Context, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): List<Trip> =
+    Timetable.of(context)?.choose(candidates(fromLat, fromLon, toLat, toLon), LocalDateTime.now())
+        ?: choices(fromLat, fromLon, toLat, toLon)

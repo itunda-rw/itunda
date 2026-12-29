@@ -45,10 +45,27 @@ class TimetableTest {
         assertEquals(60.0 / WALK + ride.wait + ride.seconds, trip.seconds, 0.1)
     }
 
-    @Test fun dropsABestRouteThatIsNotQuickest() {
-        fun trip(seconds: Double) = Trip(seconds, emptyList(), 0.0, 0.0)
-        assertEquals(listOf(trip(90.0)), quickest(listOf(trip(100.0), trip(90.0))))
-        assertEquals(2, quickest(listOf(trip(90.0), trip(100.0))).size)
+    private fun subway(line: String, vararg stops: String) =
+        Ride(line, "#000000", stops.map { Stop(it, 37.4, 127.1) }, 1_500.0)
+
+    @Test fun listsTheTrainsThatGoTheirWay() {
+        val coming = timetable.upcoming("수인·분당선", "모란", "왕십리", morning)
+        assertEquals(3, coming.size)
+        assertEquals(coming.sortedBy { it.time }, coming)
+        assertTrue(coming.all { it.toward == "태평" })
+    }
+
+    @Test fun picksByArrivalAndOffersFewerChanges() {
+        val changing = Trip(0.0, listOf(subway("수인·분당선", "모란", "왕십리"), subway("2호선", "왕십리", "동대문역사문화공원")), 60.0, 0.0)
+        val direct = Trip(0.0, listOf(subway("8호선", "모란", "잠실")), 60.0, 9_000.0)
+        val ways = timetable.choose(listOf(direct, changing), morning)
+        assertEquals(listOf(2, 1), ways.map { it.rides.size })
+    }
+
+    @Test fun letsThemStayUntilTheTrainIsNear() {
+        val trip = timetable.apply(Trip(0.0, listOf(subway("수인·분당선", "모란", "왕십리")), 60.0, 0.0), morning)
+        assertEquals((trip.rides.single().wait - MARGIN).coerceAtLeast(0.0), trip.hold, 0.1)
+        assertEquals(trip.seconds - trip.hold, trip.door, 0.1)
     }
 
     @Test fun matchesTheMapsNames() {

@@ -108,7 +108,7 @@ object Directions {
                 )
             }
             val trip = if (ask.mode == null) {
-                withContext(Dispatchers.IO) { Transit.subway(context)?.route(start.first, start.second, target.lat, target.lon)?.onTime(context) }
+                withContext(Dispatchers.IO) { Transit.subway(context)?.ways(context, start.first, start.second, target.lat, target.lon)?.firstOrNull() }
             } else {
                 null
             }
@@ -117,9 +117,9 @@ object Directions {
                 if (ask.show) MapActivity.open(context, target)
                 return@launch say(
                     told + if (trip.rides.all { it.scheduled }) {
-                        tr("About ${duration(trip.seconds, false)} to ${target.name} by subway, going by the timetable.", "${target.name}까지 지하철로 ${duration(trip.seconds, true)} 정도야. 지금 출발하는 열차 시간표 기준이야.")
+                        tr("About ${duration(trip.door, false)} to ${target.name} by subway, going by the timetable.", "${target.name}까지 지하철로 ${duration(trip.door, true)} 정도야. ${leaveWords(trip)}")
                     } else {
-                        tr("About ${duration(trip.seconds, false)} to ${target.name} by subway, not counting timetables.", "${target.name}까지 지하철로 ${duration(trip.seconds, true)} 정도야. 열차 시간표는 빼고 계산했어.")
+                        tr("About ${duration(trip.door, false)} to ${target.name} by subway, not counting timetables.", "${target.name}까지 지하철로 ${duration(trip.door, true)} 정도야. 열차 시간표는 빼고 계산했어.")
                     } +
                         "\n" + tripSteps(trip, korean),
                 )

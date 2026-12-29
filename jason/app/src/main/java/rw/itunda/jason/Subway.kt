@@ -28,7 +28,13 @@ data class Trip(
     val walkFrom: Double,
     val exitIn: Exit? = null,
     val exitOut: Exit? = null,
-)
+) {
+    /** How long they can stay put before setting out: the platform wait, less a margin to get there. */
+    val hold: Double get() = rides.firstOrNull()?.takeIf { it.scheduled }?.let { (it.wait - MARGIN).coerceAtLeast(0.0) } ?: 0.0
+
+    /** Door to door, leaving after [hold]. [seconds] is from now until they arrive. */
+    val door: Double get() = seconds - hold
+}
 
 data class Exit(val number: String, val lat: Double, val lon: Double)
 
@@ -38,6 +44,8 @@ private const val TRAIN = 12.5
 private const val DWELL = 30.0
 internal const val WAIT = 120.0
 internal const val CHANGE = 120.0
+/** Spare time on the platform, as walking times are only estimates. */
+internal const val MARGIN = 90.0
 /** Added when choosing, not to the time shown: people would rather not change for a minute or two. */
 private const val RATHER_NOT = 90.0
 private const val FEWEST = 1_200.0
@@ -125,6 +133,18 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
     private fun near(point: Stop) = stations.indices.filter { it in at }
         .map { it to apart(stations[it], point) }.filter { it.second <= NEAR }.sortedBy { it.second }.take(6)
 
+    /**
+     * Sensible ways there, for the timetable to pick among: how much changing is disliked varies, and each
+     * line of the first way is left out once, so that another way round gets a hearing.
+     */
+    fun candidates(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): List<Trip> {
+        val first = route(fromLat, fromLon, toLat, toLon) ?: return emptyList()
+        val others = listOf(0.0, 300.0, FEWEST).map { route(fromLat, fromLon, toLat, toLon, it) }
+        val without = first.rides.map { it.line }.distinct().map { route(fromLat, fromLon, toLat, toLon, avoid = it) }
+        return (listOf(first) + (others + without).filterNotNull())
+            .distinctBy { trip -> trip.rides.map { Triple(it.line, it.stops.first().name, it.stops.last().name) } }
+    }
+
     /** The quickest way, then the one with the fewest changes when that is a different one. */
     fun choices(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): List<Trip> {
         val best = route(fromLat, fromLon, toLat, toLon) ?: return emptyList()
@@ -138,7 +158,14 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
         .minByOrNull { apart(point, Stop("", it.lat, it.lon)) }
 
     /** Null when there is no station within reach of one end, or nothing to ride. */
-    fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, against: Double = RATHER_NOT): Trip? {
+    fun route(
+        fromLat: Double,
+        fromLon: Double,
+        toLat: Double,
+        toLon: Double,
+        against: Double = RATHER_NOT,
+        avoid: String? = null,
+    ): Trip? {
         val from = near(Stop("", fromLat, fromLon))
         val to = near(Stop("", toLat, toLon)).toMap()
         if (from.isEmpty() || to.isEmpty()) return null
@@ -151,7 +178,7 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
             if (previous != null) back[node] = previous else back.remove(node)
             open.add(cost to node)
         }
-        for ((station, meters) in from) for (line in at[station].orEmpty()) reach(station to line, meters / WALK + WAIT, null)
+        for ((station, meters) in from) for (line in at[station].orEmpty()) if (line != avoid) reach(station to line, meters / WALK + WAIT, null)
         var end: Pair<Int, String>? = null
         var total = Double.MAX_VALUE
         while (open.isNotEmpty()) {
@@ -168,7 +195,7 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
             for (other in next[node].orEmpty()) {
                 reach(other to line, cost + apart(stations[station], stations[other]) / TRAIN + DWELL, node)
             }
-            for (change in at[station].orEmpty()) if (change != line) reach(station to change, cost + CHANGE + WAIT + against, node)
+            for (change in at[station].orEmpty()) if (change != line && change != avoid) reach(station to change, cost + CHANGE + WAIT + against, node)
         }
         val last = end ?: return null
         val path = generateSequence(last) { back[it] }.toList().asReversed()
