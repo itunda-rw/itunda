@@ -229,6 +229,14 @@ class MapActivity : Activity() {
         recreate()
     }
 
+    /** What is actually drawn right now, for the tests. */
+    internal fun drawn(): String {
+        val loaded = map ?: return "no map"
+        val all = RectF(0f, 0f, view.width.toFloat(), view.height.toFloat())
+        val counts = listOf("building", "side", "third", "main", "poi-dot", "station-dot").joinToString { "$it=${loaded.queryRenderedFeatures(all, it).size}" }
+        return "zoom ${"%.2f".format(loaded.cameraPosition.zoom)} $counts"
+    }
+
     internal fun move(lat: Double, lon: Double, zoom: Double) {
         map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), zoom), 300)
     }

@@ -3,6 +3,7 @@ package rw.itunda.jason
 import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import android.util.Base64
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
@@ -97,6 +98,14 @@ class MapDeviceTest {
                     Thread.sleep(200)
                 }
                 scenario.onActivity { it.move(37.4979, 127.0276, 16.3) }
+                for (second in listOf(3, 15, 40)) {
+                    Thread.sleep(if (second == 3) 3_000L else if (second == 15) 12_000L else 25_000L)
+                    scenario.onActivity { Log.i("JasonShot", "drawn after ${second}s: ${it.drawn()}") }
+                }
+                val seen = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -v brief")
+                ParcelFileDescriptor.AutoCloseInputStream(seen).bufferedReader().useLines { lines ->
+                    lines.filter { "mbgl" in it.lowercase() || "maplibre" in it.lowercase() }.toList().takeLast(12)
+                }.forEach { Log.i("JasonShot", "renderer: ${it.take(300)}") }
                 shot("$look-street")
                 scenario.onActivity { it.move(37.53, 126.99, 12.2) }
                 shot("$look-city")
