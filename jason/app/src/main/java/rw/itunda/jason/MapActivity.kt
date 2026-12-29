@@ -57,6 +57,8 @@ class MapActivity : Activity() {
     private lateinit var header: LinearLayout
     private lateinit var side: LinearLayout
     private lateinit var sheet: PlaceSheet
+    internal lateinit var nearby: NearbyPanel
+        private set
     private lateinit var navigator: Navigator
     @Volatile private var asked = ""
     private val scope = MainScope()
@@ -80,6 +82,9 @@ class MapActivity : Activity() {
             map = loaded
             loaded.uiSettings.isAttributionEnabled = false
             loaded.uiSettings.isLogoEnabled = false
+            // A flat map: lighter to draw and easier to read.
+            loaded.uiSettings.isTiltGesturesEnabled = false
+            loaded.addOnCameraMoveStartedListener { if (it == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) nearby.moved() }
             loaded.uiSettings.setCompassMargins(0, looks.dp(130), looks.dp(14), 0)
             val here = here()
             loaded.cameraPosition = CameraPosition.Builder()
@@ -150,6 +155,7 @@ class MapActivity : Activity() {
         }
         sheet = PlaceSheet(this, looks, { header.visibility = View.VISIBLE; draw(it) }, { spot, by -> guide(spot, by) }, ::drawTrains) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+        nearby = NearbyPanel(this, looks, root, side, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
         navigator = Navigator(this, root, looks, { map }, ::draw) { header.visibility = View.VISIBLE; side.visibility = View.VISIBLE }
         setContentView(root)
         if (!MapStore.ready(this)) offerDownload(root)
@@ -247,7 +253,7 @@ class MapActivity : Activity() {
     internal fun drawn(): String {
         val loaded = map ?: return "no map"
         val all = RectF(0f, 0f, view.width.toFloat(), view.height.toFloat())
-        val counts = listOf("building", "side", "third", "main", "poi-dot", "station-dot", "building-3d").joinToString { "$it=${loaded.queryRenderedFeatures(all, it).size}" }
+        val counts = listOf("building", "side", "third", "main", "poi-dot", "station-dot").joinToString { "$it=${loaded.queryRenderedFeatures(all, it).size}" }
         return "zoom ${"%.2f".format(loaded.cameraPosition.zoom)} $counts"
     }
 
@@ -306,6 +312,7 @@ class MapActivity : Activity() {
         val hit = loaded.queryRenderedFeatures(box, "station-dot", "station-name", "poi-dot")
             .firstOrNull { it.hasProperty("name") }
         if (hit == null) {
+            nearby.hide()
             sheet.hide()
             header.visibility = View.VISIBLE
             return false
@@ -328,6 +335,7 @@ class MapActivity : Activity() {
 
     private fun open(spot: Spot) {
         asked = ""
+        nearby.hide()
         results.removeAllViews()
         hideKeyboard()
         redraw()
@@ -341,25 +349,15 @@ class MapActivity : Activity() {
 
     /** Every place of a kind around the middle of the screen. */
     internal fun around(kinds: Set<String>) {
-        val at = map?.cameraPosition?.target ?: return
         hideKeyboard()
+        results.removeAllViews()
         sheet.hide()
-        thread {
-            val found = runCatching { PlaceSearch.around(applicationContext, kinds, at.latitude, at.longitude, 30) }.getOrDefault(emptyList())
-            runOnUiThread {
-                marked = found
-                line = null
-                redraw()
-                results.removeAllViews()
-                if (found.isEmpty()) return@runOnUiThread results.addView(looks.pill("이 근처 3km 안에는 안 보여"))
-                val bounds = LatLngBounds.Builder().includes(found.take(8).map { LatLng(it.lat, it.lon) } + at).build()
-                map?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, looks.dp(40), looks.dp(160), looks.dp(40), looks.dp(60)), 300)
-            }
-        }
+        nearby.search(kinds)
     }
 
     private fun clearMap() {
         header.visibility = View.VISIBLE
+        nearby.hide()
         marked = emptyList()
         line = null
         trains = emptyList()
@@ -386,6 +384,7 @@ class MapActivity : Activity() {
     /** A journey by subway: each train in its line's colour. */
     private fun drawTrains(rides: List<Ride>) {
         // A ride across town needs the room: the search box steps aside until the card closes.
+        nearby.hide()
         header.visibility = View.GONE
         trains = rides
         line = null
@@ -403,6 +402,7 @@ class MapActivity : Activity() {
 
     /** The way there, with all of it in view above the card. */
     private fun draw(points: DoubleArray) {
+        nearby.hide()
         trains = emptyList()
         line = points
         redraw()
@@ -430,6 +430,7 @@ class MapActivity : Activity() {
     internal val guidance get() = navigator.words
 
     private fun guide(spot: Spot, by: By) {
+        nearby.hide()
         sheet.hide()
         header.visibility = View.GONE
         side.visibility = View.GONE
@@ -459,6 +460,7 @@ class MapActivity : Activity() {
         when {
             navigator.stop() -> Unit
             sheet.shown -> { sheet.hide(); clearMap() }
+            nearby.shown -> clearMap()
             results.childCount > 0 -> search.setText("").also { results.removeAllViews() }
             else -> super.onBackPressed()
         }

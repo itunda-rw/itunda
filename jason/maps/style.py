@@ -95,9 +95,6 @@ def style(look):
         icon += [kinds, name]
     icon.append("poi-office")
     layers += [
-        # Flat footprints carry no height, so every building stands the same; shown only while guiding.
-        layer("building-3d", "fill-extrusion", "building", {"visibility": "none"},
-              {"fill-extrusion-color": look["building"], "fill-extrusion-height": 14, "fill-extrusion-opacity": 0.85}, minzoom=15),
         # Pictures that would overlap are left out until there is room, which is what keeps a busy street readable.
         layer("poi-dot", "symbol", "poi",
               {"icon-image": icon, "icon-padding": 3, "text-field": ["get", "name"], "text-font": FONT, "text-size": 11.5,

@@ -130,7 +130,8 @@ class RouteScreen(
         )
         times.forEachIndexed { i, (icon, seconds) ->
             val words = "$icon " + (seconds?.let { duration(it, true) } ?: "–")
-            tabs.addView(button(words, i == tab) { choose(i) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
+            val chip = button(words, i == tab) { choose(i) }.apply { textSize = 14f; setPadding(looks.dp(2), looks.dp(10), looks.dp(2), looks.dp(10)) }
+            tabs.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
         }
         body.line(tabs, 12, 12)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }

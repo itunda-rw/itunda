@@ -18,8 +18,6 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory
 
 /** Turn-by-turn guidance on the map screen: buttons to start, a banner, his voice. Only while the map is open. */
 class Navigator(
@@ -81,15 +79,14 @@ class Navigator(
         visibility = View.GONE
     }
 
-    /** Tilts the map, stands the buildings up and turns it so that ahead is up; or puts it all back. */
+    /** Shows the arrow for guidance, or puts the dot and north back. The map stays flat either way. */
     private fun perspective(on: Boolean) {
         val loaded = map() ?: return
         // The plain dot gives way to the arrow, which only takes the positions guidance has accepted.
         marker(loaded)?.isLocationComponentEnabled = !on
         if (!on) loaded.style?.let(Heading::remove)
-        loaded.style?.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
         if (!on) {
-            val flat = CameraPosition.Builder(loaded.cameraPosition).tilt(0.0).bearing(0.0).padding(0.0, 0.0, 0.0, 0.0)
+            val flat = CameraPosition.Builder(loaded.cameraPosition).bearing(0.0).padding(0.0, 0.0, 0.0, 0.0)
             loaded.animateCamera(CameraUpdateFactory.newCameraPosition(flat.build()), 400)
         }
     }
@@ -107,7 +104,6 @@ class Navigator(
         val ahead = CameraPosition.Builder()
             .target(LatLng(location.latitude, location.longitude))
             .zoom(if (how == By.Walk) 17.8 else 16.8)
-            .tilt(55.0)
             .bearing(heading)
             // Their own position low on the screen, so that most of what shows is ahead.
             .padding(0.0, activity.window.decorView.height * 0.4, 0.0, 0.0)

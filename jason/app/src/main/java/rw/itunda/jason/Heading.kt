@@ -29,9 +29,8 @@ object Heading {
                     PropertyFactory.iconImage(NAME),
                     PropertyFactory.iconAllowOverlap(true),
                     PropertyFactory.iconIgnorePlacement(true),
-                    // Turns with the map, but stands facing the viewer however far the map is tilted.
+                    // Turns with the map, so that it keeps pointing along the road.
                     PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                    PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 ),
             )
         }

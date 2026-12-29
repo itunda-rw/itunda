@@ -155,14 +155,21 @@ class MapDeviceTest {
                 shot("$look-guiding")
                 scenario.onActivity { drawn = it.drawn() }
                 Log.i("JasonShot", "drawn: $drawn")
-                assertTrue(drawn, "building-3d=0" !in drawn)
+                assertTrue(drawn, "building=0" !in drawn)
                 scenario.onActivity { it.stopGuide() }
-                if (!dark) {
-                    scenario.onActivity { it.move(37.4979, 127.0276, 15.5) }
-                    Thread.sleep(1500)
-                    scenario.onActivity { it.around(setOf("cafe")) }
-                    shot("$look-cafes")
+                scenario.onActivity { it.standingAt = 37.4979 to 127.0276; it.move(37.4979, 127.0276, 15.5) }
+                Thread.sleep(1500)
+                scenario.onActivity { it.around(setOf("cafe")) }
+                var listed = 0
+                for (i in 1..50) {
+                    scenario.onActivity { listed = it.nearby.count }
+                    if (listed > 0) break
+                    Thread.sleep(200)
                 }
+                assertTrue("no cafes listed", listed > 0)
+                Thread.sleep(1000)
+                scenario.onActivity { it.nearby.moved() }
+                shot("$look-cafes")
             }
         }
     }

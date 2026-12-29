@@ -572,21 +572,6 @@
    }
   },
   {
-   "id": "building-3d",
-   "type": "fill-extrusion",
-   "source": "jason",
-   "source-layer": "building",
-   "minzoom": 15,
-   "layout": {
-    "visibility": "none"
-   },
-   "paint": {
-    "fill-extrusion-color": "#272539",
-    "fill-extrusion-height": 14,
-    "fill-extrusion-opacity": 0.85
-   }
-  },
-  {
    "id": "poi-dot",
    "type": "symbol",
    "source": "jason",
