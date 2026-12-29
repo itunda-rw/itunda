@@ -297,7 +297,7 @@ class RouteScreen(
                 line(text("${trip.rides.first().stops.first().name}역 승차  ·  $changes  ·  자세히 ›", 14f, looks.faint), 12)
             }
         }
-        list.line(text(if (rail.all { trip -> trip.rides.all { it.scheduled } }) "열차 시간표 기준이야. 지연은 몰라. 버스는 빠져 있어." else "시간표가 없는 구간은 거리로 어림했어. 버스는 빠져 있어.", 12f, looks.faint), 12, 20)
+        list.line(text(if (trips.all { trip -> trip.rides.all { it.scheduled } }) "열차 시간표 기준이야. 지연은 몰라. 버스는 빠져 있어." else "시간표가 없는 구간은 거리로 어림했어. 버스는 빠져 있어.", 12f, looks.faint), 12, 20)
     }
 
     private fun byBus(list: LinearLayout) {
