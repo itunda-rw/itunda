@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.InputType
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -47,7 +48,7 @@ fun liveKeys(context: Context, saved: () -> Unit = {}): AlertDialog {
         .show()
 }
 
-/** The live arrivals on a stop's or station's card, or the way to switch them on. */
+/** The live arrivals on a stop's or station's card, for someone who has put in a key. */
 fun liveSection(context: Context, looks: MapLooks, place: Spot): LinearLayout {
     val bus = place.kind == "bus_stop"
     val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -62,7 +63,7 @@ fun liveSection(context: Context, looks: MapLooks, place: Spot): LinearLayout {
     fun load() {
         box.removeAllViews()
         if (Live.key(context, if (bus) "gyeonggi" else "seoul").isEmpty()) {
-            line("실시간 도착 켜기 ›", looks.accent, 14f) { liveKeys(context) { load() } }
+            box.visibility = View.GONE // Nobody is asked for a key; ⋯ has the way in for those who have one.
             return
         }
         line("실시간 도착 확인 중…")
