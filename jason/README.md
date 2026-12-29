@@ -31,7 +31,7 @@ Walking and driving directions ("강남역까지 얼마나 걸려", "directions 
 transport. Cars obey OpenStreetMap's one-way streets and simple banned turns.
 
 The map comes light or dark, with the subway in its line colours (`maps/style.py` writes both looks). Choosing a place on the map offers spoken turn-by-turn guidance, on foot or by car (`Guide.kt`). It works while the
-map is open. The map is flat (2D) to stay light. A shortcut such as 카페 lists the places nearest first, and after dragging the map 이 지역에서 다시 검색 looks again there. 길찾기 takes any start and destination, swaps them, and compares train, car and walking. Subway journeys (lines, changes and estimated times, no timetables) come from the same data. Places can be saved as 집, 회사 or a star ("집까지 얼마나 걸려" then works in chat). "근처 카페" or "pharmacies near me" lists the closest places of a kind.
+map is open. Markers, shortcuts and tabs use itunda's own icons, and its faces show what Jason is up to (searching, lost, arrived). The map is flat (2D) to stay light. A shortcut such as 카페 lists the places nearest first, and after dragging the map 이 지역에서 다시 검색 looks again there. 길찾기 takes any start and destination, swaps them, and compares train, car and walking. Subway journeys (lines, changes and estimated times, no timetables) come from the same data. Places can be saved as 집, 회사 or a star ("집까지 얼마나 걸려" then works in chat). "근처 카페" or "pharmacies near me" lists the closest places of a kind.
 
 ## Voice and video calls
 

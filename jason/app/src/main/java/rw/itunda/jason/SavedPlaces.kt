@@ -11,6 +11,9 @@ object SavedPlaces {
     const val STAR = "★"
     private const val RECENT = 8
 
+    /** itunda's picture for a kind of saved place. */
+    fun art(tag: String) = when (tag) { HOME -> "line-home"; WORK -> "briefcase"; else -> "line-star" }
+
     data class Saved(val tag: String, val spot: Spot)
 
     private fun prefs(context: Context) = context.getSharedPreferences("places", Context.MODE_PRIVATE)

@@ -55,8 +55,8 @@ class PlaceSheet(
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, far, place.english.ifEmpty { null }).joinToString(" · "), 14f, looks.faint))
         view.addView(saveRow(place), LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         val waiting = when {
-            from != null -> "가는 길 찾는 중…"
-            allowed -> "현재 위치 찾는 중…"
+            from != null -> Art.lead(context, "face-think", "가는 길 찾는 중…", 22)
+            allowed -> Art.lead(context, "face-think", "현재 위치 찾는 중…", 22)
             else -> "위치를 허용하면 가는 길을 알려줄게."
         }
         val note = text(waiting, 14f, looks.faint).apply { setPadding(0, looks.dp(10), 0, 0) }
@@ -81,8 +81,9 @@ class PlaceSheet(
             val on = SavedPlaces.tags(context, place)
             listOf(SavedPlaces.STAR to "저장", SavedPlaces.HOME to "집", SavedPlaces.WORK to "회사").forEach { (tag, words) ->
                 val chosen = tag in on
-                val icon = when (tag) { SavedPlaces.HOME -> "🏠"; SavedPlaces.WORK -> "🏢"; else -> if (chosen) "★" else "☆" }
-                val chip = looks.pill("$icon $words", 13f, if (chosen) looks.accent else looks.soft, if (chosen) looks.onAccent else looks.text)
+                val art = SavedPlaces.art(tag)
+                val chip = looks.pill("", 13f, if (chosen) looks.accent else looks.soft, if (chosen) looks.onAccent else looks.text)
+                chip.text = Art.lead(context, art, words, 16)
                 chip.elevation = 0f
                 chip.setOnClickListener { SavedPlaces.toggle(context, tag, place); fill() }
                 row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
@@ -97,10 +98,11 @@ class PlaceSheet(
         val actions = RouteActions(
             showWay = { goal, way, by ->
                 draw(way.line)
-                summary(goal, (if (by == By.Walk) "🚶 " else "🚗 ") + duration(way.seconds, true) + " · " + MapActivity.distance(way.meters), here)
+                val art = if (by == By.Walk) "line-mwalk" else "line-mcar"
+                summary(goal, Art.lead(context, art, duration(way.seconds, true) + " · " + MapActivity.distance(way.meters)), here)
             },
             showTrip = { goal, trip ->
-                summary(goal, "🚇 " + duration(trip.seconds, true) + " · " + trip.rides.joinToString(" → ") { it.line }, here)
+                summary(goal, Art.lead(context, "transit", duration(trip.seconds, true) + " · " + trip.rides.joinToString(" → ") { it.line }), here)
                 rides(trip.rides)
             },
             guide = { goal, by -> hide(); guide(goal, by) },
@@ -109,7 +111,7 @@ class PlaceSheet(
     }
 
     /** A small card under a way drawn on the map: what it is, back to 길찾기, or close. */
-    private fun summary(goal: Spot, words: String, here: Pair<Double, Double>?) {
+    private fun summary(goal: Spot, words: CharSequence, here: Pair<Double, Double>?) {
         spot = goal
         pickTrain = null
         openTrip = null
@@ -133,7 +135,7 @@ class PlaceSheet(
         pickTrain = null
         openTrip = null
         if (ways.isEmpty() && trip == null) {
-            note.text = "가는 길을 못 찾았어."
+            note.text = Art.lead(context, "face-sad", "가는 길을 못 찾았어.", 22)
             return
         }
         note.text = "교통 상황·열차 시간표·버스 제외"
@@ -155,7 +157,9 @@ class PlaceSheet(
         // Nobody wants an hours-long walk offered beside a train or a car.
         val shown = ways.filter { it.first != By.Walk || it.second.seconds <= 60 * 60 }.ifEmpty { if (trip == null) ways else emptyList() }
         val picks = shown.map { (by, way) ->
-            val chip = chip((if (by == By.Walk) "🚶 " else "🚗 ") + duration(way.seconds, true) + "\n" + MapActivity.distance(way.meters))
+            val art = if (by == By.Walk) "line-mwalk" else "line-mcar"
+            val chip = chip("")
+            chip.text = Art.lead(context, art, duration(way.seconds, true) + "\n" + MapActivity.distance(way.meters), 17)
             val pick = {
                 chosen(chip)
                 steps.visibility = View.GONE
@@ -167,7 +171,8 @@ class PlaceSheet(
             pick
         }
         val train = trip?.let {
-            val chip = chip("🚇 " + duration(trip.seconds, true) + "\n" + if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번")
+            val chip = chip("")
+            chip.text = Art.lead(context, "transit", duration(trip.seconds, true) + "\n" + if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번", 17)
             // Walking to the first station is the part that needs directions.
             val walkToStation = {
                 val first = trip.rides.first().stops.first()

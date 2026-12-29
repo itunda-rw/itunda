@@ -37,13 +37,13 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
 private val SHORTCUTS = listOf(
-    "☕ 카페" to setOf("cafe"),
-    "🍚 음식점" to setOf("restaurant", "fast_food"),
-    "🏪 편의점" to setOf("convenience"),
-    "🚇 지하철역" to setOf("station"),
-    "💊 약국" to setOf("pharmacy", "chemist"),
-    "🏥 병원" to setOf("hospital", "clinic", "doctors"),
-    "🏧 ATM" to setOf("atm", "bank"),
+    Triple("coffee", "카페", setOf("cafe")),
+    Triple("restaurant", "음식점", setOf("restaurant", "fast_food")),
+    Triple("market", "편의점", setOf("convenience")),
+    Triple("transit", "지하철역", setOf("station")),
+    Triple("face-mask", "약국", setOf("pharmacy", "chemist")),
+    Triple("face-thermometer", "병원", setOf("hospital", "clinic", "doctors")),
+    Triple("bank", "ATM", setOf("atm", "bank")),
 )
 
 /** Jason's own map: search, places nearby, a card for each place and guidance to it. All of it on the phone. */
@@ -121,10 +121,10 @@ class MapActivity : Activity() {
             })
         }
         val chips = LinearLayout(this).apply { setPadding(dp(2), dp(8), dp(2), dp(6)) }
-        val route = looks.pill("🧭 길찾기", fill = looks.accent, ink = looks.onAccent).apply { setOnClickListener { sheet.directions(null, here()) } }
+        val route = looks.pill("", fill = looks.accent, ink = looks.onAccent).apply { text = Art.lead(context, "line-compass", "길찾기"); setOnClickListener { sheet.directions(null, here()) } }
         chips.addView(route, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        SHORTCUTS.forEach { (words, kinds) ->
-            chips.addView(looks.pill(words).apply { setOnClickListener { around(kinds) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        SHORTCUTS.forEach { (art, words, kinds) ->
+            chips.addView(looks.pill("").apply { text = Art.lead(context, art, words, 19); setOnClickListener { around(kinds) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         header = LinearLayout(this).apply {
@@ -266,7 +266,8 @@ class MapActivity : Activity() {
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
     }
 
-    private fun row(words: String, spot: Spot) = looks.pill(words, 16f).apply {
+    private fun row(words: CharSequence, spot: Spot) = looks.pill("", 16f).apply {
+        text = words
         gravity = Gravity.START
         setPadding(looks.dp(18), looks.dp(13), looks.dp(18), looks.dp(13))
         setOnClickListener { search.clearFocus(); search.setText(""); select(spot) }
@@ -278,10 +279,10 @@ class MapActivity : Activity() {
         results.removeAllViews()
         val saved = SavedPlaces.all(this)
         saved.take(6).forEach { (tag, spot) ->
-            row((if (tag == SavedPlaces.STAR) "★  " else if (tag == SavedPlaces.HOME) "🏠 $tag  ·  " else "🏢 $tag  ·  ") + spot.name, spot)
+            row(Art.lead(this, SavedPlaces.art(tag), (if (tag == SavedPlaces.STAR) "" else "$tag  ·  ") + spot.name), spot)
         }
         SavedPlaces.recent(this).filter { recent -> saved.none { it.spot.name == recent.name } }.take(8 - saved.take(6).size)
-            .forEach { row("🕘  ${it.name}", it) }
+            .forEach { row(Art.lead(this, "clock", it.name), it) }
     }
 
     private fun look(query: String) {

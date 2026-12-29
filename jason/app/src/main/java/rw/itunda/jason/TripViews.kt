@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuff
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -79,6 +82,14 @@ class Rail(context: Context, private val colour: Int, private val dotted: Boolea
         paint.color = ring
         canvas.drawCircle(x, 13 * d, 12 * d, paint)
         paint.style = Paint.Style.FILL
+        // The train and the walker are itunda's pictures; other marks are a single letter.
+        val art = when (sign) { "🚇" -> "transit"; "🚶" -> "line-mwalk"; else -> null }
+        if (art != null) {
+            val brush = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            if (art.startsWith("line-")) brush.colorFilter = PorterDuffColorFilter(ring, PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(Art.bitmap(context, art), null, RectF(x - 8 * d, 5 * d, x + 8 * d, 21 * d), brush)
+            return
+        }
         paint.textSize = 13 * d
         paint.textAlign = Paint.Align.CENTER
         canvas.drawText(sign, x, 13 * d - (paint.ascent() + paint.descent()) / 2, paint)

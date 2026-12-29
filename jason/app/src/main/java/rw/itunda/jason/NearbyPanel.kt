@@ -84,7 +84,7 @@ class NearbyPanel(
         // How far from where they are when that is known and close by; otherwise from the middle of the map.
         val me = here()?.takeIf { PlaceSearch.meters(it.first, it.second, at.latitude, at.longitude) < 3_000 }
         val from = me ?: (at.latitude to at.longitude)
-        title.text = if (found.isEmpty()) "이 근처 3km 안에는 안 보여" else "${found.size}곳 · ${if (me != null) "내 위치" else "지도 중심"}에서 가까운 순"
+        title.text = if (found.isEmpty()) Art.lead(context, "face-sad", "이 근처 3km 안에는 안 보여", 22) else "${found.size}곳 · ${if (me != null) "내 위치" else "지도 중심"}에서 가까운 순"
         found.sortedBy { PlaceSearch.meters(from.first, from.second, it.lat, it.lon) }.forEach { spot ->
             val away = MapActivity.distance(PlaceSearch.meters(from.first, from.second, spot.lat, spot.lon))
             rows.addView(row(spot, listOfNotNull(kindName(spot.kind).ifEmpty { null }, away).joinToString(" · ")))

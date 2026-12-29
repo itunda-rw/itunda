@@ -120,17 +120,20 @@ class RouteScreen(
             !worked -> "가는 길 찾는 중…"
             else -> null
         }
-        if (note != null) return body.line(text(note, 15f, looks.faint), 24, 20)
+        if (note != null) {
+            val face = if (note.endsWith("…")) "face-think" else "face-worried"
+            return body.line(text("", 15f, looks.faint).apply { text = Art.lead(context, face, note, 24) }, 24, 20)
+        }
 
         val tabs = LinearLayout(context)
         val times = listOf(
-            "🚇" to trips.firstOrNull()?.seconds,
-            "🚗" to ways[By.Drive]?.seconds,
-            "🚶" to ways[By.Walk]?.seconds,
+            "transit" to trips.firstOrNull()?.seconds,
+            "line-mcar" to ways[By.Drive]?.seconds,
+            "line-mwalk" to ways[By.Walk]?.seconds,
         )
         times.forEachIndexed { i, (icon, seconds) ->
-            val words = "$icon " + (seconds?.let { duration(it, true) } ?: "–")
-            val chip = button(words, i == tab) { choose(i) }.apply { textSize = 14f; setPadding(looks.dp(2), looks.dp(10), looks.dp(2), looks.dp(10)) }
+            val words = seconds?.let { duration(it, true) } ?: "–"
+            val chip = button("", i == tab) { choose(i) }.apply { text = Art.lead(context, icon, words, 17); textSize = 14f; setPadding(looks.dp(2), looks.dp(10), looks.dp(2), looks.dp(10)) }
             tabs.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
         }
         body.line(tabs, 12, 12)
@@ -148,8 +151,9 @@ class RouteScreen(
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         row.addView(button("‹") { dismiss() })
         val fields = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; background = looks.rounded(looks.soft, 14) }
-        listOf("🟢  " + name(from) to true, "🔴  " + (to?.name ?: "도착지 입력") to false).forEach { (words, origin) ->
-            val field = text(words, 16f).apply {
+        listOf(name(from) to true, (to?.name ?: "도착지 입력") to false).forEach { (words, origin) ->
+            val field = text("", 16f).apply {
+                text = Art.lead(context, "line-pin", words, 18, if (origin) 0xFF2FA57C.toInt() else 0xFFE8545B.toInt())
                 setPadding(looks.dp(14), looks.dp(11), looks.dp(14), looks.dp(11))
                 maxLines = 1
                 setOnClickListener { edit(origin) }
@@ -190,21 +194,21 @@ class RouteScreen(
         body.line(top, 10, 12)
         body.addView(ScrollView(context).apply { addView(results) }, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        fun row(words: String, more: String, pick: () -> Unit) {
+        fun row(words: CharSequence, more: String, pick: () -> Unit) {
             val item = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(looks.dp(20), looks.dp(12), looks.dp(20), looks.dp(12))
                 setOnClickListener { pick() }
             }
-            item.line(text(words, 16f))
+            item.line(text("", 16f).apply { text = words })
             if (more.isNotEmpty()) item.line(text(more, 13f, looks.faint), 2)
             results.line(item)
         }
         fun remembered() {
             results.removeAllViews()
-            if (origin && here != null) row("📍 현재 위치", "") { done(null, true) }
-            SavedPlaces.all(context).forEach { (tag, spot) -> row("$tag  ${spot.name}", kindName(spot.kind)) { done(spot, true) } }
-            SavedPlaces.recent(context).forEach { spot -> row("🕘  ${spot.name}", kindName(spot.kind)) { done(spot, true) } }
+            if (origin && here != null) row(Art.lead(context, "line-pin", "현재 위치"), "") { done(null, true) }
+            SavedPlaces.all(context).forEach { (tag, spot) -> row(Art.lead(context, SavedPlaces.art(tag), spot.name), kindName(spot.kind)) { done(spot, true) } }
+            SavedPlaces.recent(context).forEach { spot -> row(Art.lead(context, "clock", spot.name), kindName(spot.kind)) { done(spot, true) } }
         }
         remembered()
         input.addTextChangedListener(object : TextWatcher {

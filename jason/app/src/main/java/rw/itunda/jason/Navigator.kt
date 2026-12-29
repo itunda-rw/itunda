@@ -131,7 +131,7 @@ class Navigator(
         arrival.text = target?.name
         rest.text = ""
         perspective(true)
-        show(if (korean) "GPS 잡는 중…" else "Waiting for GPS…")
+        show(if (korean) "GPS 잡는 중…" else "Waiting for GPS…", "face-think")
         if (by == By.Drive) say(if (korean) "표지판이랑 신호를 먼저 따라줘." else "Road signs and signals come first.")
         heardAny = false
         val source = Positions(manager) { if (!pretending) at(it) }
@@ -146,10 +146,10 @@ class Navigator(
     }
 
     /** A message in the banner, when there is no turn to show. */
-    private fun show(words: String) {
+    private fun show(words: String, face: String = "face-worried") {
         arrow.turn = null
         arrow.visibility = View.GONE
-        gap.text = words
+        gap.text = Art.lead(activity, face, words, 28)
         gap.textSize = 18f
         road.visibility = View.GONE
         banner.visibility = View.VISIBLE
@@ -179,7 +179,7 @@ class Navigator(
         if (location.hasAccuracy() && location.accuracy > SHARP) return rough(location)
         val current = guide ?: return find(location)
         val step = current.update(location.latitude, location.longitude)
-        if (step.arrived || step.lost) show(step.banner) else {
+        if (step.arrived || step.lost) show(step.banner, if (step.arrived) "face-party" else "face-think") else {
             show(step)
             mark(location, step.heading)
             follow(location, step.heading)
@@ -218,7 +218,7 @@ class Navigator(
                 // Stopped, or somewhere else was chosen, while it was thinking.
                 if (positions == null || target != to || how != by) return@runOnUiThread
                 if (way == null) {
-                    show(if (korean) "가는 길을 못 찾았어." else "I can't find a way there.")
+                    show(if (korean) "가는 길을 못 찾았어." else "I can't find a way there.", "face-sad")
                     return@runOnUiThread
                 }
                 draw(way.line)
