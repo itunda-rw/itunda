@@ -420,9 +420,7 @@ class MapActivity : Activity() {
 
     internal fun stopGuide() = navigator.stop()
 
-    internal val canTakeTrain get() = sheet.pickTrain != null
-
-    internal fun takeTrain() = sheet.pickTrain?.invoke()
+    internal val card get() = sheet
 
     internal fun pretend(lat: Double, lon: Double, meters: Float = 5f) =
         navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = meters })

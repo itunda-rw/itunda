@@ -8,18 +8,31 @@ data class TransitLine(val name: String, val colour: String, val stops: List<Sto
 data class Stop(val name: String, val lat: Double, val lon: Double)
 
 /** One train: from [stops].first() to [stops].last() without changing. */
-data class Ride(val line: String, val colour: String, val stops: List<Stop>) {
+data class Ride(val line: String, val colour: String, val stops: List<Stop>, val seconds: Double = 0.0) {
     val count get() = stops.size - 1
 }
 
-data class Trip(val seconds: Double, val rides: List<Ride>, val walkTo: Double, val walkFrom: Double)
+/** [walkTo] and [walkFrom] are metres; the exits are empty where the data has none. */
+data class Trip(
+    val seconds: Double,
+    val rides: List<Ride>,
+    val walkTo: Double,
+    val walkFrom: Double,
+    val exitIn: Exit? = null,
+    val exitOut: Exit? = null,
+)
 
-private const val WALK = 1.25 / 1.3 // metres a second, allowing for streets not being straight
-// Fitted to about two minutes a station, which is what Seoul's lines average.
+data class Exit(val number: String, val lat: Double, val lon: Double)
+
+internal const val WALK = 1.25 / 1.3 // metres a second, allowing for streets not being straight
+// Fitted to about two minutes a station, and to Naver's figure for a trip from 모란 to 서울역.
 private const val TRAIN = 12.5
 private const val DWELL = 30.0
-private const val WAIT = 180.0
-private const val CHANGE = 180.0
+internal const val WAIT = 120.0
+internal const val CHANGE = 120.0
+/** Added when choosing, not to the time shown: people would rather not change for a minute or two. */
+private const val RATHER_NOT = 90.0
+private const val FEWEST = 1_200.0
 private const val NEAR = 2_000.0
 
 private fun apart(a: Stop, b: Stop) = PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon)
@@ -36,7 +49,7 @@ fun lineLabel(name: String) = name
  * The quickest way by subway. There are no timetables in the open data, so times come from distance,
  * with a fixed wait for each train and walk for each change.
  */
-class Subway(lines: List<TransitLine>) {
+class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList()) {
     private val stations = ArrayList<Stop>()
     private val colours = HashMap<String, String>()
 
@@ -100,8 +113,20 @@ class Subway(lines: List<TransitLine>) {
     private fun near(point: Stop) = stations.indices.filter { it in at }
         .map { it to apart(stations[it], point) }.filter { it.second <= NEAR }.sortedBy { it.second }.take(6)
 
+    /** The quickest way, then the one with the fewest changes when that is a different one. */
+    fun choices(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): List<Trip> {
+        val best = route(fromLat, fromLon, toLat, toLon) ?: return emptyList()
+        val easy = route(fromLat, fromLon, toLat, toLon, FEWEST)
+        return listOfNotNull(best, easy?.takeIf { it.rides.size < best.rides.size })
+    }
+
+    /** The exit of a station closest to where they are coming from or going. */
+    private fun exit(station: Stop, point: Stop) = exits
+        .filter { apart(station, Stop("", it.lat, it.lon)) < 350 }
+        .minByOrNull { apart(point, Stop("", it.lat, it.lon)) }
+
     /** Null when there is no station within reach of one end, or nothing to ride. */
-    fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Trip? {
+    fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, against: Double = RATHER_NOT): Trip? {
         val from = near(Stop("", fromLat, fromLon))
         val to = near(Stop("", toLat, toLon)).toMap()
         if (from.isEmpty() || to.isEmpty()) return null
@@ -131,14 +156,17 @@ class Subway(lines: List<TransitLine>) {
             for (other in next[node].orEmpty()) {
                 reach(other to line, cost + apart(stations[station], stations[other]) / TRAIN + DWELL, node)
             }
-            for (change in at[station].orEmpty()) if (change != line) reach(station to change, cost + CHANGE + WAIT, node)
+            for (change in at[station].orEmpty()) if (change != line) reach(station to change, cost + CHANGE + WAIT + against, node)
         }
         val last = end ?: return null
         val path = generateSequence(last) { back[it] }.toList().asReversed()
         val rides = ArrayList<Ride>()
         var run = mutableListOf(path.first())
         fun close() {
-            if (run.size > 1) rides.add(Ride(run.first().second, colours.getValue(run.first().second), run.map { stations[it.first] }))
+            if (run.size < 2) return
+            val stops = run.map { stations[it.first] }
+            val seconds = stops.zipWithNext().sumOf { (a, b) -> apart(a, b) / TRAIN + DWELL }
+            rides.add(Ride(run.first().second, colours.getValue(run.first().second), stops, seconds))
         }
         for (node in path.drop(1)) {
             if (node.second != run.last().second) {
@@ -149,8 +177,17 @@ class Subway(lines: List<TransitLine>) {
         }
         close()
         if (rides.isEmpty()) return null
-        val walkTo = apart(rides.first().stops.first(), Stop("", fromLat, fromLon))
-        return Trip(total, rides, walkTo, to.getValue(last.first))
+        val origin = Stop("", fromLat, fromLon)
+        val goal = Stop("", toLat, toLon)
+        val first = rides.first().stops.first()
+        val final = rides.last().stops.last()
+        val exitIn = exit(first, origin)
+        val exitOut = exit(final, goal)
+        val walkTo = apart(exitIn?.let { Stop("", it.lat, it.lon) } ?: first, origin)
+        val walkFrom = apart(exitOut?.let { Stop("", it.lat, it.lon) } ?: final, goal)
+        // Counted from the legs, so that the steps add up to the total.
+        val seconds = walkTo / WALK + walkFrom / WALK + rides.sumOf { WAIT + it.seconds } + CHANGE * (rides.size - 1)
+        return Trip(seconds, rides, walkTo, walkFrom, exitIn, exitOut)
     }
 }
 
@@ -160,7 +197,9 @@ private fun station(stop: Stop, korean: Boolean) = if (korean) "${stop.name}역"
 fun tripSteps(trip: Trip, korean: Boolean): String {
     val lines = ArrayList<String>()
     val first = trip.rides.first().stops.first()
-    lines.add((if (korean) "🚶 ${station(first, true)}까지 " else "🚶 To ${station(first, false)} ") + MapActivity.distance(trip.walkTo))
+    val inBy = trip.exitIn?.let { if (korean) " ${it.number}번 출구" else " exit ${it.number}" }.orEmpty()
+    val outBy = trip.exitOut?.let { if (korean) " ${it.number}번 출구에서" else " from exit ${it.number}" }.orEmpty()
+    lines.add((if (korean) "🚶 ${station(first, true)}$inBy 까지 " else "🚶 To ${station(first, false)}$inBy ").replace(" 까지", "까지") + MapActivity.distance(trip.walkTo))
     for (ride in trip.rides) {
         val towards = ride.stops[1].name
         lines.add(
@@ -168,6 +207,6 @@ fun tripSteps(trip: Trip, korean: Boolean): String {
             else "🚇 ${ride.line} ${ride.stops.first().name} → ${ride.stops.last().name} (${ride.count} stops, towards $towards)",
         )
     }
-    lines.add((if (korean) "🚶 내려서 " else "🚶 Then walk ") + MapActivity.distance(trip.walkFrom))
+    lines.add((if (korean) "🚶 내려서$outBy " else "🚶 Then walk$outBy ") + MapActivity.distance(trip.walkFrom))
     return lines.joinToString("\n")
 }

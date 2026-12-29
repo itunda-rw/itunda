@@ -66,9 +66,9 @@ class PlaceSheet(
                 By.entries.mapNotNull { by -> router?.route(from.first, from.second, place.lat, place.lon, by)?.let { by to it } }
             }.getOrDefault(emptyList())
             // By train only when that beats walking all the way.
-            val trip = runCatching { Transit.subway(context)?.route(from.first, from.second, place.lat, place.lon) }.getOrNull()
-                ?.takeIf { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.seconds } }
-            view.post { if (spot == place) offer(place, ways, trip, note) }
+            val trips = runCatching { Transit.subway(context)?.choices(from.first, from.second, place.lat, place.lon) }.getOrNull().orEmpty()
+                .filter { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.seconds } }
+            view.post { if (spot == place) offer(place, ways, trips, note) }
         }
     }
 
@@ -92,9 +92,12 @@ class PlaceSheet(
 
     /** For the tests. */
     internal var pickTrain: (() -> Unit)? = null
+    internal var openTrip: (() -> android.app.Dialog)? = null
 
-    private fun offer(place: Spot, ways: List<Pair<By, Way>>, trip: Trip?, note: TextView) {
+    private fun offer(place: Spot, ways: List<Pair<By, Way>>, trips: List<Trip>, note: TextView) {
+        val trip = trips.firstOrNull()
         pickTrain = null
+        openTrip = null
         if (ways.isEmpty() && trip == null) {
             note.text = "가는 길을 못 찾았어."
             return
@@ -102,7 +105,7 @@ class PlaceSheet(
         note.text = "교통 상황·열차 시간표·버스 제외"
         note.textSize = 12f
         val choices = LinearLayout(context)
-        val steps = text("", 14f, looks.text).apply { visibility = View.GONE; setLineSpacing(0f, 1.25f) }
+        val steps = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val start = looks.pill("안내 시작", 17f, looks.accent, looks.onAccent).apply { setPadding(0, looks.dp(13), 0, looks.dp(13)) }
         val chips = ArrayList<TextView>()
         fun chosen(chip: TextView) = chips.forEach {
@@ -131,18 +134,30 @@ class PlaceSheet(
         }
         val train = trip?.let {
             val chip = chip("🚇 " + duration(trip.seconds, true) + "\n" + if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번")
+            // Walking to the first station is the part that needs directions.
+            val walkToStation = {
+                val first = trip.rides.first().stops.first()
+                val exit = trip.exitIn
+                hide()
+                guide(Spot("${first.name}역", "", "station", exit?.lat ?: first.lat, exit?.lon ?: first.lon), By.Walk)
+            }
+            val details = {
+                TripSheet(context, looks, place.name, trips, walkToStation).also { it.show() }
+            }
             val pick = {
                 chosen(chip)
-                steps.text = tripSteps(trip, true)
+                steps.removeAllViews()
+                steps.addView(TripBar(context, looks, trip))
+                val more = looks.pill("경로 자세히 보기 ›", 15f, looks.soft).apply { elevation = 0f; setOnClickListener { details() } }
+                steps.addView(more, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
                 steps.visibility = View.VISIBLE
                 rides(trip.rides)
-                // Trains need no directions; the walk to the first station does.
-                val first = trip.rides.first().stops.first()
-                start.text = "${first.name}역까지 걷기 안내"
-                start.setOnClickListener { hide(); guide(Spot("${first.name}역", "", "station", first.lat, first.lon), By.Walk) }
+                start.text = "${trip.rides.first().stops.first().name}역까지 걷기 안내"
+                start.setOnClickListener { walkToStation() }
             }
             chip.setOnClickListener { pick() }
             pickTrain = pick
+            openTrip = details
             pick
         }
         view.addView(choices, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })

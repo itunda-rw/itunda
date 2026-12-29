@@ -112,13 +112,25 @@ class MapDeviceTest {
                 scenario.onActivity { it.standingAt = 37.4979 to 127.0276; it.select(Spot("홍대입구", "Hongik Univ.", "station", 37.5572, 126.9245)) }
                 var train = false
                 for (i in 1..100) {
-                    scenario.onActivity { train = it.canTakeTrain }
+                    scenario.onActivity { train = it.card.pickTrain != null }
                     if (train) break
                     Thread.sleep(200)
                 }
                 assertTrue("no train offered", train)
-                scenario.onActivity { it.takeTrain() }
+                scenario.onActivity { it.card.pickTrain?.invoke() }
                 shot("$look-subway")
+                // From near 모란 to 서울역: the trip shown beside Naver's, which changes twice.
+                scenario.onActivity { it.standingAt = 37.4340 to 127.1300; it.select(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707)) }
+                train = false
+                for (i in 1..100) {
+                    scenario.onActivity { train = it.card.openTrip != null }
+                    if (train) break
+                    Thread.sleep(200)
+                }
+                var details: android.app.Dialog? = null
+                scenario.onActivity { details = it.card.openTrip?.invoke() }
+                shot("$look-trip")
+                scenario.onActivity { details?.dismiss() }
                 scenario.onActivity { it.standingAt = 37.5663 to 126.9779 }
                 scenario.onActivity { it.tryGuide(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), By.Drive) }
                 Thread.sleep(1500)
@@ -172,6 +184,10 @@ class MapDeviceTest {
         Log.i("JasonShot", "trip: ${trip.seconds / 60} min ${tripSteps(trip, true).replace('\n', '/')}")
         assertTrue(trip.rides.joinToString { it.line }, trip.rides.any { it.line == "4호선" } || trip.rides.any { it.line == "1호선" })
         assertTrue("${trip.seconds}", trip.seconds in 20 * 60.0..42 * 60.0)
+        val naver = Transit.subway(context)!!.route(37.4340, 127.1300, 37.5547, 126.9707)!!
+        Log.i("JasonShot", "trip: ${naver.seconds / 60} min ${tripSteps(naver, true).replace('\n', '/')}")
+        assertTrue(tripSteps(naver, true), naver.rides.map { it.line } == listOf("수인·분당선", "2호선", "4호선"))
+        assertTrue("${naver.seconds}", naver.seconds in 55 * 60.0..72 * 60.0)
     }
 
     @Test fun theMapDraws() {

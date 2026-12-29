@@ -1,0 +1,86 @@
+package rw.itunda.jason
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+
+internal fun minutes(seconds: Double) = "${kotlin.math.max(1, kotlin.math.round(seconds / 60).toInt())}분"
+
+internal fun lineColour(ride: Ride) = runCatching { Color.parseColor(ride.colour) }.getOrDefault(Color.GRAY)
+
+/** The whole journey as one bar, each train in its colour and as wide as it is long, with the line under it. */
+class TripBar(context: Context, looks: MapLooks, trip: Trip) : LinearLayout(context) {
+    init {
+        orientation = VERTICAL
+        val bar = LinearLayout(context).apply { background = looks.rounded(looks.soft, 12) }
+        val names = LinearLayout(context)
+        val all = stretches(trip)
+        val total = all.sumOf { it.seconds }.coerceAtLeast(1.0)
+        for (part in all) {
+            // Even a short leg has to be wide enough to read.
+            val weight = (part.seconds / total).coerceAtLeast(0.13).toFloat()
+            val ride = part.ride
+            val piece = TextView(context).apply {
+                text = minutes(part.seconds)
+                textSize = 12f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextColor(if (ride == null) looks.faint else Color.WHITE)
+                if (ride != null) background = looks.rounded(lineColour(ride), 12)
+            }
+            bar.addView(piece, LayoutParams(0, looks.dp(22), weight))
+            val name = TextView(context).apply {
+                text = ride?.line.orEmpty()
+                textSize = 11f
+                maxLines = 1
+                paint.isFakeBoldText = true
+                if (ride != null) setTextColor(lineColour(ride))
+            }
+            names.addView(name, LayoutParams(0, -2, weight))
+        }
+        addView(bar, LayoutParams(-1, -2))
+        addView(names, LayoutParams(-1, -2).apply { topMargin = looks.dp(2) })
+    }
+}
+
+/**
+ * The line down the side of the steps: solid in a train's colour, dotted on foot. [mark] is the sign at
+ * the top of this step, null for a step that only continues the one above.
+ */
+class Rail(context: Context, private val colour: Int, private val dotted: Boolean, private val mark: String?, private val ring: Int, private val face: Int) :
+    View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        val d = resources.displayMetrics.density
+        val x = width / 2f
+        val top = if (mark != null) 24 * d else 0f
+        paint.style = Paint.Style.FILL
+        paint.color = colour
+        if (dotted) {
+            var y = top + 6 * d
+            while (y < height) {
+                canvas.drawCircle(x, y, 2.5f * d, paint)
+                y += 11 * d
+            }
+        } else {
+            canvas.drawRect(x - 4 * d, top, x + 4 * d, height.toFloat(), paint)
+        }
+        val sign = mark ?: return
+        paint.color = face
+        canvas.drawCircle(x, 13 * d, 12 * d, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2 * d
+        paint.color = ring
+        canvas.drawCircle(x, 13 * d, 12 * d, paint)
+        paint.style = Paint.Style.FILL
+        paint.textSize = 13 * d
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(sign, x, 13 * d - (paint.ascent() + paint.descent()) / 2, paint)
+    }
+}
