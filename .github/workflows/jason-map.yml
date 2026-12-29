@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["feat/jason-android"]
-    paths: ["jason/maps/**", "jason/fetch-maps.sh", ".github/workflows/jason-map.yml"]
+    paths: ["jason/maps/**", "!jason/maps/bus.py", "jason/fetch-maps.sh", ".github/workflows/jason-map.yml"]
 
 permissions:
   contents: write
