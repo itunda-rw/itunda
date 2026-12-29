@@ -22,7 +22,11 @@ class TripSheet(
     private val looks: MapLooks,
     private val to: String,
     private val trips: List<Trip>,
-    private val walk: () -> Unit,
+    /** Guidance to the first station; null when the journey does not start where they are. */
+    private val walk: (() -> Unit)?,
+    private val from: String = "현재 위치",
+    first: Int = 0,
+    private val onMap: () -> Unit = {},
 ) : Dialog(context, android.R.style.Theme_Material_Light_NoActionBar) {
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val setOff = System.currentTimeMillis()
@@ -37,7 +41,7 @@ class TripSheet(
         // Dark icons in the status bar when the page behind them is light.
         @Suppress("DEPRECATION")
         if (!looks.dark) window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        fill(0)
+        fill(first)
     }
 
     private fun at(seconds: Double) = Date(setOff + (seconds * 1000).toLong())
@@ -89,9 +93,11 @@ class TripSheet(
         sum.line(text(duration(trip.seconds, true), 18f, looks.accent, true))
         sum.line(text("${clock.format(at(trip.seconds))} 도착", 13f, looks.accent))
         bottom.addView(sum, LinearLayout.LayoutParams(0, -2, 1f))
-        bottom.addView(looks.pill("지도 보기", 15f, looks.soft).apply { elevation = 0f; setOnClickListener { dismiss() } })
-        val go = looks.pill("안내 시작", 15f, looks.accent, looks.onAccent).apply { elevation = 0f; setOnClickListener { dismiss(); walk() } }
-        bottom.addView(go, LinearLayout.LayoutParams(-2, -2).apply { marginStart = looks.dp(8) })
+        bottom.addView(looks.pill("지도 보기", 15f, looks.soft).apply { elevation = 0f; setOnClickListener { dismiss(); onMap() } })
+        if (walk != null) {
+            val go = looks.pill("안내 시작", 15f, looks.accent, looks.onAccent).apply { elevation = 0f; setOnClickListener { dismiss(); walk.invoke() } }
+            bottom.addView(go, LinearLayout.LayoutParams(-2, -2).apply { marginStart = looks.dp(8) })
+        }
         body.line(bottom, 10, 16)
         body.addView(View(context), LinearLayout.LayoutParams(-1, looks.dp(10)))
     }
@@ -122,7 +128,7 @@ class TripSheet(
         val first = times.first().ride.stops.first()
         list.addView(View(context), LinearLayout.LayoutParams(-1, looks.dp(16)))
         row(list, foot("출", looks.accent), 0.0) {
-            line(text("현재 위치", 17f, bold = true))
+            line(text(from, 17f, bold = true))
             line(text("${first.name}역" + (trip.exitIn?.let { " ${it.number}번 출구" } ?: "") + "까지", 14f, looks.faint), 4)
             line(text(metres(trip.walkTo), 14f, looks.faint), 2)
         }

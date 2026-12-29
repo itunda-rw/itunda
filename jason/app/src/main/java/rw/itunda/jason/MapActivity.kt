@@ -116,6 +116,8 @@ class MapActivity : Activity() {
             })
         }
         val chips = LinearLayout(this).apply { setPadding(dp(2), dp(8), dp(2), dp(6)) }
+        val route = looks.pill("🧭 길찾기", fill = looks.accent, ink = looks.onAccent).apply { setOnClickListener { sheet.directions(null, here()) } }
+        chips.addView(route, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         SHORTCUTS.forEach { (words, kinds) ->
             chips.addView(looks.pill(words).apply { setOnClickListener { around(kinds) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }

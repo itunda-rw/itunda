@@ -1,0 +1,321 @@
+package rw.itunda.jason
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.drawable.ColorDrawable
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.concurrent.thread
+
+/** What the directions screen asks the map to do once it closes. */
+class RouteActions(
+    val showWay: (to: Spot, way: Way, by: By) -> Unit,
+    val showTrip: (to: Spot, trip: Trip) -> Unit,
+    val guide: (Spot, By) -> Unit,
+)
+
+/**
+ * 길찾기: a start and a destination that can be changed or swapped, and the way there by train, car and
+ * foot side by side. A null [from] means where they are now, which is [here].
+ */
+class RouteScreen(
+    context: Context,
+    private val looks: MapLooks,
+    private val here: Pair<Double, Double>?,
+    private var to: Spot?,
+    private val actions: RouteActions,
+) : Dialog(context, android.R.style.Theme_Material_Light_NoActionBar) {
+    private var from: Spot? = null
+    private var ways: Map<By, Way> = emptyMap()
+    private var trips: List<Trip> = emptyList()
+    private var tab = 0
+    private var asked = 0
+    private var editing: Boolean? = null
+    private val paper = looks.card or 0xFF000000.toInt()
+    private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(paper) }
+    private val clock = SimpleDateFormat("a h:mm", Locale.KOREAN)
+
+    /** For the tests: true once the ways have been worked out. */
+    internal var worked = false
+
+    init {
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+        window?.setBackgroundDrawable(ColorDrawable(paper))
+        window?.statusBarColor = paper
+        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        setContentView(body)
+        @Suppress("DEPRECATION")
+        if (!looks.dark) window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (to == null) edit(false) else work()
+    }
+
+    private fun text(words: String, size: Float, color: Int = looks.text, bold: Boolean = false) = TextView(context).apply {
+        text = words
+        textSize = size
+        setTextColor(color)
+        paint.isFakeBoldText = bold
+    }
+
+    private fun button(words: String, main: Boolean = false, tap: () -> Unit) =
+        looks.pill(words, 15f, if (main) looks.accent else looks.soft, if (main) looks.onAccent else looks.text)
+            .apply { elevation = 0f; setOnClickListener { tap() } }
+
+    private fun LinearLayout.line(view: View, top: Int = 0, side: Int = 0) =
+        addView(view, LinearLayout.LayoutParams(-1, -2).apply { setMargins(looks.dp(side), looks.dp(top), looks.dp(side), 0) })
+
+    private fun name(spot: Spot?) = spot?.name ?: "현재 위치"
+
+    private fun work() {
+        val goal = to ?: return draw()
+        val start = from?.let { it.lat to it.lon } ?: here
+        ways = emptyMap()
+        trips = emptyList()
+        worked = false
+        val mine = ++asked
+        draw()
+        if (start == null) return
+        thread {
+            val found = runCatching {
+                val router = Directions.router(context)
+                By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to it } }.toMap()
+            }.getOrDefault(emptyMap())
+            val rail = runCatching { Transit.subway(context)?.choices(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
+            body.post {
+                if (mine != asked) return@post
+                ways = found
+                trips = rail.filter { trip -> found[By.Walk]?.let { it.seconds > trip.seconds } ?: true }
+                worked = true
+                val walk = found[By.Walk]
+                tab = if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty()) 0 else 1
+                draw()
+            }
+        }
+    }
+
+    internal fun choose(chosen: Int) {
+        tab = chosen
+        draw()
+    }
+
+    private fun draw() {
+        if (editing != null) return
+        body.removeAllViews()
+        body.line(ends(), 10, 12)
+        val start = from?.let { it.lat to it.lon } ?: here
+        val note = when {
+            to == null -> "도착지를 골라줘."
+            start == null -> "지금 위치를 아직 몰라. 출발지를 눌러서 골라줘."
+            !worked -> "가는 길 찾는 중…"
+            else -> null
+        }
+        if (note != null) return body.line(text(note, 15f, looks.faint), 24, 20)
+
+        val tabs = LinearLayout(context)
+        val times = listOf(
+            "🚇" to trips.firstOrNull()?.seconds,
+            "🚗" to ways[By.Drive]?.seconds,
+            "🚶" to ways[By.Walk]?.seconds,
+        )
+        times.forEachIndexed { i, (icon, seconds) ->
+            val words = "$icon " + (seconds?.let { duration(it, true) } ?: "–")
+            tabs.addView(button(words, i == tab) { choose(i) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
+        }
+        body.line(tabs, 12, 12)
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        when (tab) {
+            0 -> byTrain(list)
+            1 -> byRoad(list, By.Drive, "교통 상황·신호는 반영 안 했어.")
+            else -> byRoad(list, By.Walk, "걷는 속도로 어림한 시간이야.")
+        }
+        body.addView(ScrollView(context).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = looks.dp(10) })
+    }
+
+    /** The two ends of the journey, with a button to swap them. */
+    private fun ends(): LinearLayout {
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(button("‹") { dismiss() })
+        val fields = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; background = looks.rounded(looks.soft, 14) }
+        listOf("🟢  " + name(from) to true, "🔴  " + (to?.name ?: "도착지 입력") to false).forEach { (words, origin) ->
+            val field = text(words, 16f).apply {
+                setPadding(looks.dp(14), looks.dp(11), looks.dp(14), looks.dp(11))
+                maxLines = 1
+                setOnClickListener { edit(origin) }
+            }
+            fields.line(field)
+        }
+        row.addView(fields, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = looks.dp(8); marginEnd = looks.dp(8) })
+        row.addView(button("⇅") { swap() })
+        return row
+    }
+
+    private fun swap() {
+        // "Where they are now" becomes a real point once it is the destination.
+        val newFrom = to
+        val newTo = from ?: here?.let { Spot("현재 위치", "", "", it.first, it.second) } ?: return
+        from = newFrom
+        to = newTo
+        work()
+    }
+
+    /** Choosing one end: type a name, or take a saved or recent place. */
+    internal fun edit(origin: Boolean) {
+        editing = origin
+        body.removeAllViews()
+        val results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val input = EditText(context).apply {
+            hint = if (origin) "출발지 검색" else "도착지 검색"
+            setHintTextColor(looks.faint)
+            setTextColor(looks.text)
+            textSize = 16f
+            setSingleLine()
+            background = looks.rounded(looks.soft, 14)
+            setPadding(looks.dp(14), looks.dp(12), looks.dp(14), looks.dp(12))
+        }
+        val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(button("‹") { done(null, false) })
+        top.addView(input, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = looks.dp(8) })
+        body.line(top, 10, 12)
+        body.addView(ScrollView(context).apply { addView(results) }, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        fun row(words: String, more: String, pick: () -> Unit) {
+            val item = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(looks.dp(20), looks.dp(12), looks.dp(20), looks.dp(12))
+                setOnClickListener { pick() }
+            }
+            item.line(text(words, 16f))
+            if (more.isNotEmpty()) item.line(text(more, 13f, looks.faint), 2)
+            results.line(item)
+        }
+        fun remembered() {
+            results.removeAllViews()
+            if (origin && here != null) row("📍 현재 위치", "") { done(null, true) }
+            SavedPlaces.all(context).forEach { (tag, spot) -> row("$tag  ${spot.name}", kindName(spot.kind)) { done(spot, true) } }
+            SavedPlaces.recent(context).forEach { spot -> row("🕘  ${spot.name}", kindName(spot.kind)) { done(spot, true) } }
+        }
+        remembered()
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val wanted = s.toString()
+                if (wanted.isBlank()) return remembered()
+                thread {
+                    val found = runCatching { PlaceSearch.find(context, wanted, here) }.getOrDefault(emptyList())
+                    body.post {
+                        if (wanted != input.text.toString()) return@post
+                        results.removeAllViews()
+                        found.take(20).forEach { spot ->
+                            val far = here?.let { MapActivity.distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) }
+                            val more = listOfNotNull(kindName(spot.kind).ifEmpty { null }, far).joinToString(" · ")
+                            row(spot.name, more) { SavedPlaces.looked(context, spot); done(spot, true) }
+                        }
+                    }
+                }
+            }
+        })
+        input.requestFocus()
+        input.post { context.getSystemService(InputMethodManager::class.java).showSoftInput(input, 0) }
+    }
+
+    /** Leaves the search, keeping [spot] when one was [picked]. */
+    private fun done(spot: Spot?, picked: Boolean) {
+        val origin = editing ?: return
+        editing = null
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(body.windowToken, 0)
+        if (picked) {
+            if (origin) from = spot else to = spot
+            work()
+        } else if (to == null) {
+            dismiss()
+        } else {
+            draw()
+        }
+    }
+
+    @Deprecated("Back closes the search first.")
+    override fun onBackPressed() {
+        if (editing != null) done(null, false) else dismiss()
+    }
+
+    private fun card(list: LinearLayout, content: LinearLayout.() -> Unit) {
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = looks.rounded(looks.soft and 0x99FFFFFF.toInt(), 18)
+            setPadding(looks.dp(16), looks.dp(14), looks.dp(16), looks.dp(14))
+        }
+        card.content()
+        list.line(card, 8, 12)
+    }
+
+    private fun arrives(seconds: Double) = clock.format(Date(System.currentTimeMillis() + (seconds * 1000).toLong()))
+
+    private fun byTrain(list: LinearLayout) {
+        val goal = to ?: return
+        if (trips.isEmpty()) return list.line(text("지하철로 가는 길이 없어. 버스는 아직 못 찾아.", 15f, looks.faint), 16, 20)
+        trips.forEachIndexed { i, trip ->
+            card(list) {
+                val open = View.OnClickListener { details(i) }
+                setOnClickListener(open)
+                line(text(if (i == 0) "최적" else "최소환승", 13f, looks.accent, true))
+                line(text(duration(trip.seconds, true), 28f, bold = true), 2)
+                val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
+                line(text("${clock.format(Date())} – ${arrives(trip.seconds)}$cost", 14f, looks.faint))
+                line(TripBar(context, looks, trip), 12)
+                trip.rides.forEach { line(text("${it.line}   ${it.stops.first().name}역 승차", 15f, lineColour(it), true), 8) }
+                line(text("하차   ${trip.rides.last().stops.last().name}역", 15f), 8)
+                line(button("경로 자세히 보기 ›") { details(i) }, 12)
+            }
+        }
+        list.line(text("시간표 없이 거리로 어림했어. 버스는 빠져 있어.", 12f, looks.faint), 12, 20)
+    }
+
+    private fun details(chosen: Int) {
+        val goal = to ?: return
+        val trip = trips[chosen]
+        // Guidance follows the phone, so it only makes sense from where they are.
+        val walk = if (from == null) {
+            {
+                val first = trip.rides.first().stops.first()
+                val exit = trip.exitIn
+                dismiss()
+                actions.guide(Spot("${first.name}역", "", "station", exit?.lat ?: first.lat, exit?.lon ?: first.lon), By.Walk)
+            }
+        } else {
+            null
+        }
+        TripSheet(context, looks, goal.name, trips, walk, name(from), chosen) { dismiss(); actions.showTrip(goal, trip) }.show()
+    }
+
+    private fun byRoad(list: LinearLayout, by: By, caveat: String) {
+        val goal = to ?: return
+        val way = ways[by]
+            ?: return list.line(text(if (by == By.Walk) "걸어가기엔 너무 멀어." else "차로 가는 길을 못 찾았어.", 15f, looks.faint), 16, 20)
+        card(list) {
+            line(text(duration(way.seconds, true), 28f, bold = true))
+            line(text("${MapActivity.distance(way.meters)}  ·  ${arrives(way.seconds)} 도착", 15f, looks.faint), 2)
+            line(text(caveat, 12f, looks.faint), 8)
+            val row = LinearLayout(context)
+            row.addView(button("지도에서 보기") { dismiss(); actions.showWay(goal, way, by) }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (from == null) {
+                row.addView(
+                    button("안내 시작", true) { dismiss(); actions.guide(goal, by) },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = looks.dp(8) },
+                )
+            }
+            line(row, 14)
+        }
+    }
+}

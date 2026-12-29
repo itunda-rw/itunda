@@ -131,6 +131,21 @@ class MapDeviceTest {
                 scenario.onActivity { details = it.card.openTrip?.invoke() }
                 shot("$look-trip")
                 scenario.onActivity { details?.dismiss() }
+                var route: RouteScreen? = null
+                scenario.onActivity { route = it.card.directions(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), 37.4340 to 127.1300) }
+                var worked = false
+                for (i in 1..100) {
+                    scenario.onActivity { worked = route!!.worked }
+                    if (worked) break
+                    Thread.sleep(200)
+                }
+                assertTrue("no ways worked out", worked)
+                shot("$look-route")
+                scenario.onActivity { route!!.choose(1) }
+                shot("$look-car")
+                scenario.onActivity { route!!.edit(true) }
+                shot("$look-search")
+                scenario.onActivity { route!!.dismiss() }
                 scenario.onActivity { it.standingAt = 37.5663 to 126.9779 }
                 scenario.onActivity { it.tryGuide(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), By.Drive) }
                 Thread.sleep(1500)
