@@ -50,7 +50,7 @@ class MapActivity : Activity() {
     private lateinit var looks: MapLooks
     private lateinit var search: EditText
     private lateinit var results: LinearLayout
-    private lateinit var top: LinearLayout
+    private lateinit var header: LinearLayout
     private lateinit var side: LinearLayout
     private lateinit var sheet: PlaceSheet
     private lateinit var navigator: Navigator
@@ -113,7 +113,7 @@ class MapActivity : Activity() {
             chips.addView(looks.pill(words).apply { setOnClickListener { around(kinds) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        top = LinearLayout(this).apply {
+        header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipToPadding = false
             addView(search, LinearLayout.LayoutParams(-1, -2))
@@ -137,11 +137,11 @@ class MapActivity : Activity() {
             addView(view)
             addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
             addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
-            addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
+            addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
         sheet = PlaceSheet(this, looks, ::draw, { spot, by -> guide(spot, by) }) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
-        navigator = Navigator(this, root, looks, { map }, ::draw) { top.visibility = View.VISIBLE; side.visibility = View.VISIBLE }
+        navigator = Navigator(this, root, looks, { map }, ::draw) { header.visibility = View.VISIBLE; side.visibility = View.VISIBLE }
         setContentView(root)
         if (!MapStore.ready(this)) offerDownload(root)
     }
@@ -346,7 +346,7 @@ class MapActivity : Activity() {
     }
 
     private fun guide(spot: Spot, by: By) {
-        top.visibility = View.GONE
+        header.visibility = View.GONE
         side.visibility = View.GONE
         navigator.start(spot, by)
     }
