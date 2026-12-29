@@ -87,8 +87,8 @@ def style(look):
     layers.append(layer("rail", "line", "rail", ROUND, {"line-color": look["rail"], "line-width": widths(0.6, 1.5, 4)},
                         filter=["!=", ["get", "class"], "subway"]))
     layers += [
-        words("road-name", "road", 12, look["text"], look, minzoom=13.5, layout={"symbol-placement": "line"}),
-        words("building-name", "building", 11, look["faint"], look, minzoom=16),
+        words("road-name", "road", 11, look["faint"], look, minzoom=14.5, layout={"symbol-placement": "line"}),
+        words("building-name", "building", 11, look["faint"], look, minzoom=17.5),
     ]
     icon = ["match", ["get", "kind"]]
     for name, kinds in POI.items():
@@ -97,9 +97,9 @@ def style(look):
     layers += [
         # Pictures that would overlap are left out until there is room, which is what keeps a busy street readable.
         layer("poi-dot", "symbol", "poi",
-              {"icon-image": icon, "icon-padding": 3, "text-field": ["get", "name"], "text-font": FONT, "text-size": 11.5,
+              {"icon-image": icon, "icon-padding": 14, "text-field": ["step", ["zoom"], "", 17, ["get", "name"]], "text-font": FONT, "text-size": 11.5,
                "text-offset": [0, 1.0], "text-anchor": "top", "text-max-width": 8, "text-optional": True},
-              {"text-color": look["text"], "text-halo-color": look["halo"], "text-halo-width": 1.6}, minzoom=15),
+              {"text-color": look["text"], "text-halo-color": look["halo"], "text-halo-width": 1.6}, minzoom=16),
     ]
     # The subway, each line in its own colour, is what a Korean map is read by.
     layers += [

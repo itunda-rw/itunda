@@ -531,7 +531,7 @@
    "type": "symbol",
    "source": "jason",
    "source-layer": "road",
-   "minzoom": 13.5,
+   "minzoom": 14.5,
    "layout": {
     "text-field": [
      "get",
@@ -540,11 +540,11 @@
     "text-font": [
      "Noto Sans Regular"
     ],
-    "text-size": 12,
+    "text-size": 11,
     "symbol-placement": "line"
    },
    "paint": {
-    "text-color": "#d3d0e6",
+    "text-color": "#a5a1bd",
     "text-halo-color": "#13121b",
     "text-halo-width": 1.6
    }
@@ -554,7 +554,7 @@
    "type": "symbol",
    "source": "jason",
    "source-layer": "building",
-   "minzoom": 16,
+   "minzoom": 17.5,
    "layout": {
     "text-field": [
      "get",
@@ -576,7 +576,7 @@
    "type": "symbol",
    "source": "jason",
    "source-layer": "poi",
-   "minzoom": 15,
+   "minzoom": 16,
    "layout": {
     "icon-image": [
      "match",
@@ -634,10 +634,18 @@
      "poi-hotel",
      "poi-office"
     ],
-    "icon-padding": 3,
+    "icon-padding": 14,
     "text-field": [
-     "get",
-     "name"
+     "step",
+     [
+      "zoom"
+     ],
+     "",
+     17,
+     [
+      "get",
+      "name"
+     ]
     ],
     "text-font": [
      "Noto Sans Regular"

@@ -73,7 +73,7 @@ class NearbyPanel(
         again.visibility = View.GONE
         val mine = ++asked
         thread {
-            val found = runCatching { PlaceSearch.around(context.applicationContext, wanted, at.latitude, at.longitude, 30) }.getOrDefault(emptyList())
+            val found = runCatching { PlaceSearch.around(context.applicationContext, wanted, at.latitude, at.longitude, 12) }.getOrDefault(emptyList())
             rows.post { if (mine == asked) show(found, at) }
         }
     }

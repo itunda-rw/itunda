@@ -26,7 +26,7 @@ object PoiIcons {
     )
 
     fun add(context: Context, style: Style, dark: Boolean) {
-        val scale = context.resources.displayMetrics.density * 22f / 24f
+        val scale = context.resources.displayMetrics.density * 18f / 24f
         val side = (24 * scale).toInt()
         for ((name, color, art) in icons) {
             val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)

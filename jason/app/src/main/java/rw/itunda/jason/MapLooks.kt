@@ -33,6 +33,18 @@ class MapLooks(private val context: Context, val dark: Boolean) {
         elevation = dp(3).toFloat()
     }
 
+    /** A small mark for one of many places. */
+    fun dot(): Bitmap {
+        val side = dp(16)
+        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+        canvas.drawCircle(side / 2f, side / 2f, side / 2f, paint)
+        paint.color = accent
+        canvas.drawCircle(side / 2f, side / 2f, side * 0.34f, paint)
+        return bitmap
+    }
+
     /** A map pin in his colour, drawn here so that no picture has to be shipped. */
     fun pin(): Bitmap {
         val w = dp(30).toFloat()

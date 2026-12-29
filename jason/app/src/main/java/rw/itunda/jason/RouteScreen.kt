@@ -279,9 +279,8 @@ class RouteScreen(
                 val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
                 line(text("${clock.format(Date())} – ${arrives(trip.seconds)}$cost", 14f, looks.faint))
                 line(TripBar(context, looks, trip), 12)
-                trip.rides.forEach { line(text("${it.line}   ${it.stops.first().name}역 승차", 15f, lineColour(it), true), 8) }
-                line(text("하차   ${trip.rides.last().stops.last().name}역", 15f), 8)
-                line(button("경로 자세히 보기 ›") { details(i) }, 12)
+                val changes = if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번"
+                line(text("${trip.rides.first().stops.first().name}역 승차  ·  $changes  ·  자세히 ›", 14f, looks.faint), 12)
             }
         }
         list.line(text("시간표 없이 거리로 어림했어. 버스는 빠져 있어.", 12f, looks.faint), 12, 20)

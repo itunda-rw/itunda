@@ -52,7 +52,7 @@ class PlaceSheet(
         head.addView(looks.pill("✕", fill = looks.soft).apply { elevation = 0f; setOnClickListener { hide(); closed() } })
         view.addView(head)
         val far = from?.let { MapActivity.distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
-        view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, far, place.english.ifEmpty { null }).joinToString(" · "), 14f, looks.faint))
+        view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, far).joinToString(" · "), 14f, looks.faint))
         view.addView(saveRow(place), LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         val waiting = when {
             from != null -> Art.lead(context, "face-think", "가는 길 찾는 중…", 22)
@@ -82,7 +82,7 @@ class PlaceSheet(
             listOf(SavedPlaces.STAR to "저장", SavedPlaces.HOME to "집", SavedPlaces.WORK to "회사").forEach { (tag, words) ->
                 val chosen = tag in on
                 val art = SavedPlaces.art(tag)
-                val chip = looks.pill("", 13f, if (chosen) looks.accent else looks.soft, if (chosen) looks.onAccent else looks.text)
+                val chip = looks.pill("", 13f, if (chosen) looks.soft else looks.card, if (chosen) looks.accent else looks.faint)
                 chip.text = Art.lead(context, art, words, 16)
                 chip.elevation = 0f
                 chip.setOnClickListener { SavedPlaces.toggle(context, tag, place); fill() }
@@ -138,8 +138,8 @@ class PlaceSheet(
             note.text = Art.lead(context, "face-sad", "가는 길을 못 찾았어.", 22)
             return
         }
-        note.text = "교통 상황·열차 시간표·버스 제외"
-        note.textSize = 12f
+        // The caveats are on the trip's own page; here they would only be noise.
+        note.visibility = View.GONE
         val choices = LinearLayout(context)
         val steps = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val start = looks.pill("안내 시작", 17f, looks.accent, looks.onAccent).apply { setPadding(0, looks.dp(13), 0, looks.dp(13)) }
@@ -159,7 +159,7 @@ class PlaceSheet(
         val picks = shown.map { (by, way) ->
             val art = if (by == By.Walk) "line-mwalk" else "line-mcar"
             val chip = chip("")
-            chip.text = Art.lead(context, art, duration(way.seconds, true) + "\n" + MapActivity.distance(way.meters), 17)
+            chip.text = Art.lead(context, art, duration(way.seconds, true), 17)
             val pick = {
                 chosen(chip)
                 steps.visibility = View.GONE
@@ -172,7 +172,7 @@ class PlaceSheet(
         }
         val train = trip?.let {
             val chip = chip("")
-            chip.text = Art.lead(context, "transit", duration(trip.seconds, true) + "\n" + if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번", 17)
+            chip.text = Art.lead(context, "transit", duration(trip.seconds, true), 17)
             // Walking to the first station is the part that needs directions.
             val walkToStation = {
                 val first = trip.rides.first().stops.first()
@@ -187,8 +187,10 @@ class PlaceSheet(
                 chosen(chip)
                 steps.removeAllViews()
                 steps.addView(TripBar(context, looks, trip))
-                val more = looks.pill("경로 자세히 보기 ›", 15f, looks.soft).apply { elevation = 0f; setOnClickListener { details() } }
-                steps.addView(more, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
+                val changes = if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번"
+                val more = text("$changes  ·  자세히 ›", 14f, looks.faint).apply { gravity = Gravity.END; setPadding(0, looks.dp(8), 0, 0) }
+                steps.addView(more, LinearLayout.LayoutParams(-1, -2))
+                steps.setOnClickListener { details() }
                 steps.visibility = View.VISIBLE
                 rides(trip.rides)
                 start.text = "${trip.rides.first().stops.first().name}역까지 걷기 안내"

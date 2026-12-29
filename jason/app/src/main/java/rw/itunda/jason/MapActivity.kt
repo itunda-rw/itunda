@@ -36,16 +36,6 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
-private val SHORTCUTS = listOf(
-    Triple("coffee", "카페", setOf("cafe")),
-    Triple("restaurant", "음식점", setOf("restaurant", "fast_food")),
-    Triple("market", "편의점", setOf("convenience")),
-    Triple("transit", "지하철역", setOf("station")),
-    Triple("face-mask", "약국", setOf("pharmacy", "chemist")),
-    Triple("face-thermometer", "병원", setOf("hospital", "clinic", "doctors")),
-    Triple("bank", "ATM", setOf("atm", "bank")),
-)
-
 /** Jason's own map: search, places nearby, a card for each place and guidance to it. All of it on the phone. */
 @Suppress("DEPRECATION") // MapLibre's simple markers and lines are enough here.
 class MapActivity : Activity() {
@@ -85,7 +75,9 @@ class MapActivity : Activity() {
             // A flat map: lighter to draw and easier to read.
             loaded.uiSettings.isTiltGesturesEnabled = false
             loaded.addOnCameraMoveStartedListener { if (it == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) nearby.moved() }
-            loaded.uiSettings.setCompassMargins(0, looks.dp(130), looks.dp(14), 0)
+            // North stays up, so there is no compass to show; guidance turns the map itself.
+            loaded.uiSettings.isCompassEnabled = false
+            loaded.uiSettings.isRotateGesturesEnabled = false
             val here = here()
             loaded.cameraPosition = CameraPosition.Builder()
                 .target(here?.let { LatLng(it.first, it.second) } ?: LatLng(37.5665, 126.9780))
@@ -120,12 +112,7 @@ class MapActivity : Activity() {
                 override fun afterTextChanged(s: Editable?) = look(s.toString())
             })
         }
-        val chips = LinearLayout(this).apply { setPadding(dp(2), dp(8), dp(2), dp(6)) }
-        val route = looks.pill("", fill = looks.accent, ink = looks.onAccent).apply { text = Art.lead(context, "line-compass", "길찾기"); setOnClickListener { sheet.directions(null, here()) } }
-        chips.addView(route, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        SHORTCUTS.forEach { (art, words, kinds) ->
-            chips.addView(looks.pill("").apply { text = Art.lead(context, art, words, 19); setOnClickListener { around(kinds) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        }
+        val chips = mapChips(this, looks, { sheet.directions(null, here()) }, ::around, ::switchColours)
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -136,8 +123,7 @@ class MapActivity : Activity() {
         }
         side = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(looks.pill(if (looks.dark) "☀" else "☾", 20f).apply { setOnClickListener { switchColours() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(looks.pill("◎", 22f).apply { setOnClickListener { toMe() } }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { topMargin = dp(10) })
+            addView(looks.pill("◎", 22f).apply { setOnClickListener { toMe() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
         val credit = TextView(this).apply {
             text = "© OpenStreetMap contributors"
@@ -378,7 +364,8 @@ class MapActivity : Activity() {
             loaded.addPolyline(PolylineOptions().addAll(points).color(looks.onAccent).width(10f))
             loaded.addPolyline(PolylineOptions().addAll(points).color(Color.parseColor(ride.colour)).width(7f))
         }
-        val pin = IconFactory.getInstance(this).fromBitmap(looks.pin())
+        // Many places get small dots, one place a pin.
+        val pin = IconFactory.getInstance(this).fromBitmap(if (marked.size > 1) looks.dot() else looks.pin())
         marked.forEach { loaded.addMarker(MarkerOptions().position(LatLng(it.lat, it.lon)).title(it.name).icon(pin)) }
     }
 
