@@ -19,6 +19,9 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.concurrent.thread
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.IconFactory
 import org.maplibre.android.annotations.MarkerOptions
@@ -55,6 +58,7 @@ class MapActivity : Activity() {
     private lateinit var sheet: PlaceSheet
     private lateinit var navigator: Navigator
     @Volatile private var asked = ""
+    private val scope = MainScope()
     /** What is on the map, kept so that it can be drawn again when the colours change. */
     private var marked: List<Spot> = emptyList()
     private var line: DoubleArray? = null
@@ -195,7 +199,11 @@ class MapActivity : Activity() {
 
     private fun allowed() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** A position for the tests, which run on a phone that has none. */
+    internal var standingAt: Pair<Double, Double>? = null
+
     private fun here(): Pair<Double, Double>? {
+        standingAt?.let { return it }
         if (!allowed()) return null
         val manager = getSystemService(LocationManager::class.java)
         return manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
@@ -301,7 +309,12 @@ class MapActivity : Activity() {
         results.removeAllViews()
         hideKeyboard()
         redraw()
-        sheet.show(spot, here())
+        val here = here()
+        sheet.show(spot, here, allowed())
+        // Allowed but not yet found: ask for a fresh fix, and fill the card in when it comes.
+        if (here == null && allowed()) {
+            scope.launch { Directions.here(applicationContext)?.let { if (sheet.holds(spot)) sheet.show(spot, it.latitude to it.longitude, true) } }
+        }
     }
 
     /** Every place of a kind around the middle of the screen. */
@@ -391,7 +404,7 @@ class MapActivity : Activity() {
     override fun onResume() { super.onResume(); view.onResume() }
     override fun onPause() { view.onPause(); super.onPause() }
     override fun onStop() { view.onStop(); super.onStop() }
-    override fun onDestroy() { navigator.close(); view.onDestroy(); super.onDestroy() }
+    override fun onDestroy() { scope.cancel(); navigator.close(); view.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); view.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); view.onSaveInstanceState(outState) }
 

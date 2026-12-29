@@ -38,7 +38,9 @@ class PlaceSheet(
 
     val shown get() = view.visibility == View.VISIBLE
 
-    fun show(place: Spot, from: Pair<Double, Double>?) {
+    fun holds(place: Spot) = spot == place
+
+    fun show(place: Spot, from: Pair<Double, Double>?, allowed: Boolean) {
         spot = place
         view.removeAllViews()
         view.visibility = View.VISIBLE
@@ -48,7 +50,12 @@ class PlaceSheet(
         view.addView(head)
         val far = from?.let { MapActivity.distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, far, place.english.ifEmpty { null }).joinToString(" · "), 14f, looks.faint))
-        val note = text(if (from == null) "위치를 허용하면 가는 길을 알려줄게." else "가는 길 찾는 중…", 14f, looks.faint).apply { setPadding(0, looks.dp(10), 0, 0) }
+        val waiting = when {
+            from != null -> "가는 길 찾는 중…"
+            allowed -> "현재 위치 찾는 중…"
+            else -> "위치를 허용하면 가는 길을 알려줄게."
+        }
+        val note = text(waiting, 14f, looks.faint).apply { setPadding(0, looks.dp(10), 0, 0) }
         view.addView(note)
         if (from == null) return
         thread {

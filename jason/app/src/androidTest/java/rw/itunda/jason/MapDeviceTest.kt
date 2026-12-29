@@ -3,7 +3,6 @@ package rw.itunda.jason
 import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.ParcelFileDescriptor
 import android.util.Base64
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
@@ -98,18 +97,17 @@ class MapDeviceTest {
                     Thread.sleep(200)
                 }
                 scenario.onActivity { it.move(37.4979, 127.0276, 16.3) }
-                for (second in listOf(3, 15, 40)) {
-                    Thread.sleep(if (second == 3) 3_000L else if (second == 15) 12_000L else 25_000L)
-                    scenario.onActivity { Log.i("JasonShot", "drawn after ${second}s: ${it.drawn()}") }
-                }
-                val seen = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -v brief")
-                ParcelFileDescriptor.AutoCloseInputStream(seen).bufferedReader().useLines { lines ->
-                    lines.filter { "mbgl" in it.lowercase() || "maplibre" in it.lowercase() }.toList().takeLast(12)
-                }.forEach { Log.i("JasonShot", "renderer: ${it.take(300)}") }
+                Thread.sleep(8_000)
+                var drawn = ""
+                scenario.onActivity { drawn = it.drawn() }
+                Log.i("JasonShot", "drawn: $drawn")
+                // Buildings and shops only exist in the closest tiles: none drawn means those failed to draw.
+                assertTrue(drawn, "building=0," !in drawn && "poi-dot=0," !in drawn && "side=0," !in drawn)
                 shot("$look-street")
                 scenario.onActivity { it.move(37.53, 126.99, 12.2) }
                 shot("$look-city")
-                scenario.onActivity { it.select(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707)) }
+                // Standing at City Hall, so that the card has a way to show.
+                scenario.onActivity { it.standingAt = 37.5663 to 126.9779; it.select(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707)) }
                 shot("$look-place")
                 if (!dark) {
                     scenario.onActivity { it.move(37.4979, 127.0276, 15.5) }
