@@ -5,8 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.drawable.GradientDrawable
-import android.location.Location
+import android.graphics.RectF
 import android.location.LocationManager
 import android.os.Bundle
 import android.text.Editable
@@ -16,10 +15,12 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.concurrent.thread
 import org.maplibre.android.MapLibre
+import org.maplibre.android.annotations.IconFactory
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
 import org.maplibre.android.camera.CameraPosition
@@ -31,70 +32,121 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
-/** Jason's own map. Tiles, places and drawing are all inside the app: nothing is sent anywhere. */
+private val SHORTCUTS = listOf(
+    "☕ 카페" to setOf("cafe"),
+    "🍚 음식점" to setOf("restaurant", "fast_food"),
+    "🏪 편의점" to setOf("convenience"),
+    "🚇 지하철역" to setOf("station"),
+    "💊 약국" to setOf("pharmacy", "chemist"),
+    "🏥 병원" to setOf("hospital", "clinic", "doctors"),
+    "🏧 ATM" to setOf("atm", "bank"),
+)
+
+/** Jason's own map: search, places nearby, a card for each place and guidance to it. All of it on the phone. */
+@Suppress("DEPRECATION") // MapLibre's simple markers and lines are enough here.
 class MapActivity : Activity() {
     private lateinit var view: MapView
     private var map: MapLibreMap? = null
-    private lateinit var results: LinearLayout
+    private lateinit var looks: MapLooks
     private lateinit var search: EditText
-    @Volatile private var asked = ""
+    private lateinit var results: LinearLayout
+    private lateinit var top: LinearLayout
+    private lateinit var side: LinearLayout
+    private lateinit var sheet: PlaceSheet
     private lateinit var navigator: Navigator
+    @Volatile private var asked = ""
+    /** What is on the map, kept so that it can be drawn again when the colours change. */
+    private var marked: List<Spot> = emptyList()
+    private var line: DoubleArray? = null
     /** Set once the map has drawn, for the tests. */
     @Volatile var ready = false
         private set
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private val prefs get() = getSharedPreferences("map", MODE_PRIVATE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         MapLibre.getInstance(this)
+        looks = MapLooks(this, prefs.getBoolean("dark", true))
         view = MapView(this)
         view.onCreate(savedInstanceState)
+        build()
+        view.getMapAsync { loaded ->
+            map = loaded
+            loaded.uiSettings.isAttributionEnabled = false
+            loaded.uiSettings.isLogoEnabled = false
+            loaded.uiSettings.setCompassMargins(0, looks.dp(130), looks.dp(14), 0)
+            val here = here()
+            loaded.cameraPosition = CameraPosition.Builder()
+                .target(here?.let { LatLng(it.first, it.second) } ?: LatLng(37.5665, 126.9780))
+                .zoom(if (here == null) 11.0 else 15.5).build()
+            loaded.addOnMapClickListener { tapped(it) }
+            loaded.addOnMapLongClickListener { select(Spot("선택한 위치", "", "", it.latitude, it.longitude)); true }
+            loaded.setOnMarkerClickListener { marker ->
+                marked.firstOrNull { it.lat == marker.position.latitude && it.lon == marker.position.longitude }?.let(::open)
+                true
+            }
+            if (MapStore.ready(this)) drawMap { show(intent) }
+        }
+    }
+
+    /** Puts the screen together: the map with everything floating over it. */
+    private fun build() {
+        val dp = looks::dp
         search = EditText(this).apply {
-            hint = "장소 검색 · Search"
+            hint = "장소, 가게, 역 검색"
             isSingleLine = true
             textSize = 17f
-            setTextColor(0xFFF9F8FF.toInt())
-            setHintTextColor(0xFFA5A1BD.toInt())
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = panel()
+            setTextColor(looks.text)
+            setHintTextColor(looks.faint)
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = looks.rounded(looks.card)
+            elevation = dp(5).toFloat()
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) = look(s.toString())
             })
         }
+        val chips = LinearLayout(this).apply { setPadding(dp(2), dp(8), dp(2), dp(6)) }
+        SHORTCUTS.forEach { (words, kinds) ->
+            chips.addView(looks.pill(words).apply { setOnClickListener { around(kinds) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(this).apply {
+        top = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            clipToPadding = false
             addView(search, LinearLayout.LayoutParams(-1, -2))
+            addView(HorizontalScrollView(this@MapActivity).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; addView(chips) })
             addView(results, LinearLayout.LayoutParams(-1, -2))
+        }
+        side = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(looks.pill(if (looks.dark) "☀" else "☾", 20f).apply { setOnClickListener { switchColours() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(looks.pill("◎", 22f).apply { setOnClickListener { toMe() } }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { topMargin = dp(10) })
         }
         val credit = TextView(this).apply {
             text = "© OpenStreetMap contributors"
-            textSize = 11f
-            setTextColor(0xFFA5A1BD.toInt())
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            textSize = 10f
+            setTextColor(looks.faint)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
         }
         val root = FrameLayout(this).apply {
             fitsSystemWindows = true
-            setBackgroundColor(0xFF100F17.toInt())
+            setBackgroundColor(if (looks.dark) 0xFF1A1924.toInt() else 0xFFF4F2ED.toInt())
             addView(view)
-            addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(12), dp(12), 0) })
-            addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
+            addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
+            addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
+            addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
-        navigator = Navigator(this, root, { map }, ::draw)
+        sheet = PlaceSheet(this, looks, ::draw, { spot, by -> guide(spot, by) }) { clearMap() }
+        root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+        navigator = Navigator(this, root, looks, { map }, ::draw) { top.visibility = View.VISIBLE; side.visibility = View.VISIBLE }
         setContentView(root)
-        view.getMapAsync { loaded ->
-            map = loaded
-            loaded.uiSettings.isAttributionEnabled = false
-            loaded.uiSettings.isLogoEnabled = false
-            loaded.cameraPosition = CameraPosition.Builder().target(LatLng(37.5665, 126.9780)).zoom(11.0).build()
-            if (MapStore.ready(this)) drawMap() else offerDownload(root)
-        }
+        if (!MapStore.ready(this)) offerDownload(root)
     }
 
-    private fun drawMap() {
+    private fun drawMap(then: () -> Unit = {}) {
         val style = runCatching { style() }.getOrNull()
         if (style == null) {
             search.hint = "지도를 못 열었어 · The map couldn't open"
@@ -103,31 +155,31 @@ class MapActivity : Activity() {
         map?.setStyle(Style.Builder().fromJson(style)) {
             ready = true
             showMe(it)
-            show(intent)
+            then()
         }
     }
 
+    /** The drawing rules, pointed at the downloaded files. */
+    private fun style(): String = assets.open(if (looks.dark) "map-dark.json" else "map-light.json").bufferedReader().use { it.readText() }
+        .replace("asset://map/korea.pmtiles", "file://${MapStore.tiles(this).absolutePath}")
+        .replace("asset://map/subway.geojson", "file://${MapStore.subway(this).absolutePath}")
+
     /** One button until the map is on the phone, showing how far the download has got. */
     private fun offerDownload(root: FrameLayout) {
-        val button = TextView(this).apply {
-            textSize = 17f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF1B1730.toInt())
-            setPadding(dp(24), dp(16), dp(24), dp(16))
-            background = panel().apply { setColor(0xFF8B7CF6.toInt()) }
-        }
+        val again = MapStore.hasOld(this)
+        val button = looks.pill("", 17f, looks.accent, looks.onAccent).apply { setPadding(looks.dp(24), looks.dp(16), looks.dp(24), looks.dp(16)) }
         root.addView(button, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         val tick = object : Runnable {
             override fun run() {
                 if (isDestroyed) return
                 when (val state = MapStore.state(this@MapActivity)) {
-                    MapStore.State.Missing -> button.text = "전국 지도 받기 · Download Korea"
+                    MapStore.State.Missing -> button.text = if (again) "새 지도 받기 · Update the map" else "전국 지도 받기 · Download Korea"
                     MapStore.State.Failed -> button.text = "다시 받기 · Try again"
                     is MapStore.State.Running -> button.text = if (state.waiting) "인터넷 기다리는 중 · Waiting for internet"
                     else "받는 중 ${state.done / 1_000_000} / ${state.total / 1_000_000} MB"
                     MapStore.State.Ready -> {
                         root.removeView(button)
-                        drawMap()
+                        drawMap { show(intent) }
                         return
                     }
                 }
@@ -141,21 +193,13 @@ class MapActivity : Activity() {
         tick.run()
     }
 
-    /** The drawing rules, pointed at the downloaded tiles. */
-    private fun style(): String = assets.open("map-style.json").bufferedReader().use { it.readText() }
-        .replace("asset://map/korea.pmtiles", "file://${MapStore.tiles(this).absolutePath}")
-
-    private fun panel() = GradientDrawable().apply {
-        cornerRadius = dp(18).toFloat()
-        setColor(0xFF201E2E.toInt())
-    }
-
     private fun allowed() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    private fun here(): Location? {
+    private fun here(): Pair<Double, Double>? {
         if (!allowed()) return null
         val manager = getSystemService(LocationManager::class.java)
-        return manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+        return manager.getProviders(true).mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }?.let { it.latitude to it.longitude }
     }
 
     private fun showMe(style: Style) {
@@ -171,83 +215,168 @@ class MapActivity : Activity() {
         }
     }
 
-    override fun onBackPressed() {
-        @Suppress("DEPRECATION")
-        if (!navigator.stop()) super.onBackPressed()
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         map?.style?.let { if (allowed()) showMe(it) }
+    }
+
+    private fun toMe() {
+        val here = here() ?: return map?.style?.let(::showMe) ?: Unit
+        move(here.first, here.second, 16.0)
+    }
+
+    private fun switchColours() {
+        prefs.edit().putBoolean("dark", !looks.dark).commit()
+        recreate()
+    }
+
+    internal fun move(lat: Double, lon: Double, zoom: Double) {
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), zoom), 300)
+    }
+
+    private fun hideKeyboard() {
+        search.clearFocus()
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
     }
 
     private fun look(query: String) {
         asked = query
         if (query.isBlank()) return results.removeAllViews()
-        val from = here()?.let { it.latitude to it.longitude }
+        val from = here()
         thread {
             val found = runCatching { PlaceSearch.find(applicationContext, query, from) }.getOrDefault(emptyList())
             runOnUiThread {
                 if (query != asked) return@runOnUiThread
                 results.removeAllViews()
                 found.take(6).forEach { spot ->
-                    val far = from?.let { " · " + distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) }.orEmpty()
-                    results.addView(
-                        TextView(this).apply {
-                            text = "${spot.name}$far"
-                            textSize = 16f
-                            setTextColor(0xFFF9F8FF.toInt())
-                            setPadding(dp(18), dp(12), dp(18), dp(12))
-                            background = panel()
-                            setOnClickListener { go(spot.name, spot.lat, spot.lon) }
-                        },
-                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) },
-                    )
+                    val more = listOfNotNull(kindName(spot.kind).ifEmpty { null }, from?.let { distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) })
+                    val row = looks.pill((listOf(spot.name) + more).joinToString("  ·  "), 16f).apply {
+                        gravity = Gravity.START
+                        setPadding(looks.dp(18), looks.dp(13), looks.dp(18), looks.dp(13))
+                        setOnClickListener { select(spot) }
+                    }
+                    results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(4) })
                 }
             }
         }
     }
 
-    private fun go(name: String, lat: Double, lon: Double) {
+    /** A tap on something drawn on the map opens its card; a tap on bare map closes it. */
+    private fun tapped(at: LatLng): Boolean {
+        val loaded = map ?: return false
+        hideKeyboard()
+        results.removeAllViews()
+        val point = loaded.projection.toScreenLocation(at)
+        val reach = looks.dp(14).toFloat()
+        val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
+        val hit = loaded.queryRenderedFeatures(box, "station-dot", "station-name", "poi-dot", "poi-name")
+            .firstOrNull { it.hasProperty("name") }
+        if (hit == null) {
+            sheet.hide()
+            return false
+        }
+        val kind = if (hit.hasProperty("kind")) hit.getStringProperty("kind") else "station"
+        val where = hit.geometry() as? org.maplibre.geojson.Point
+        select(Spot(hit.getStringProperty("name"), "", kind, where?.latitude() ?: at.latitude, where?.longitude() ?: at.longitude))
+        return true
+    }
+
+    /** One place: a pin on it, the camera over it and its card. */
+    internal fun select(spot: Spot) {
+        marked = listOf(spot)
+        line = null
+        open(spot)
+        move(spot.lat, spot.lon, 16.0)
+    }
+
+    private fun open(spot: Spot) {
         asked = ""
         results.removeAllViews()
-        search.clearFocus()
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
-        val target = LatLng(lat, lon)
-        @Suppress("DEPRECATION")
-        navigator.offer(Spot(name, "", "", lat, lon))
-        map?.run {
-            clear()
-            addMarker(MarkerOptions().position(target).title(name))
-            animateCamera(CameraUpdateFactory.newLatLngZoom(target, 16.0))
+        hideKeyboard()
+        redraw()
+        sheet.show(spot, here())
+    }
+
+    /** Every place of a kind around the middle of the screen. */
+    internal fun around(kinds: Set<String>) {
+        val at = map?.cameraPosition?.target ?: return
+        hideKeyboard()
+        sheet.hide()
+        thread {
+            val found = runCatching { PlaceSearch.around(applicationContext, kinds, at.latitude, at.longitude, 30) }.getOrDefault(emptyList())
+            runOnUiThread {
+                marked = found
+                line = null
+                redraw()
+                results.removeAllViews()
+                if (found.isEmpty()) return@runOnUiThread results.addView(looks.pill("이 근처 3km 안에는 안 보여"))
+                val bounds = LatLngBounds.Builder().includes(found.take(8).map { LatLng(it.lat, it.lon) } + at).build()
+                map?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, looks.dp(40), looks.dp(160), looks.dp(40), looks.dp(60)), 300)
+            }
         }
+    }
+
+    private fun clearMap() {
+        marked = emptyList()
+        line = null
+        redraw()
+    }
+
+    private fun redraw() {
+        val loaded = map ?: return
+        loaded.clear()
+        line?.let { at ->
+            val points = (0 until at.size / 2).map { LatLng(at[it * 2], at[it * 2 + 1]) }
+            loaded.addPolyline(PolylineOptions().addAll(points).color(looks.onAccent).width(10f))
+            loaded.addPolyline(PolylineOptions().addAll(points).color(looks.accent).width(7f))
+        }
+        val pin = IconFactory.getInstance(this).fromBitmap(looks.pin())
+        marked.forEach { loaded.addMarker(MarkerOptions().position(LatLng(it.lat, it.lon)).title(it.name).icon(pin)) }
+    }
+
+    /** The way there, with all of it in view above the card. */
+    private fun draw(points: DoubleArray) {
+        line = points
+        redraw()
+        if (points.size < 4) return
+        val all = (0 until points.size / 2).map { LatLng(points[it * 2], points[it * 2 + 1]) }
+        map?.animateCamera(
+            CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(48), looks.dp(130), looks.dp(48), looks.dp(260)),
+            300,
+        )
+    }
+
+    private fun guide(spot: Spot, by: By) {
+        top.visibility = View.GONE
+        side.visibility = View.GONE
+        navigator.start(spot, by)
     }
 
     private fun show(intent: Intent) {
         val name = intent.getStringExtra(NAME) ?: return
-        go(name, intent.getDoubleExtra(LAT, 0.0), intent.getDoubleExtra(LON, 0.0))
-        intent.getDoubleArrayExtra(LINE)?.let(::draw)
-        val names = intent.getStringArrayExtra(MORE_NAMES) ?: return
-        val at = intent.getDoubleArrayExtra(MORE_AT) ?: return
-        @Suppress("DEPRECATION")
-        names.forEachIndexed { i, other -> map?.addMarker(MarkerOptions().position(LatLng(at[i * 2], at[i * 2 + 1])).title(other)) }
-    }
-
-    /** The way there, with all of it in view. */
-    @Suppress("DEPRECATION")
-    private fun draw(line: DoubleArray) {
-        map?.polylines?.forEach { map?.removePolyline(it) }
-        val points = (0 until line.size / 2).map { LatLng(line[it * 2], line[it * 2 + 1]) }
-        if (points.size < 2) return
-        map?.run {
-            addPolyline(PolylineOptions().addAll(points).color(0xFF8B7CF6.toInt()).width(6f))
-            moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), dp(48), dp(120), dp(48), dp(48)))
+        val spot = Spot(name, "", "", intent.getDoubleExtra(LAT, 0.0), intent.getDoubleExtra(LON, 0.0))
+        val names = intent.getStringArrayExtra(MORE_NAMES)
+        val at = intent.getDoubleArrayExtra(MORE_AT)
+        select(spot)
+        if (names != null && at != null) {
+            marked = marked + names.mapIndexed { i, other -> Spot(other, "", "", at[i * 2], at[i * 2 + 1]) }
+            redraw()
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        show(intent)
+        if (ready) show(intent)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            navigator.stop() -> Unit
+            sheet.shown -> { sheet.hide(); clearMap() }
+            results.childCount > 0 -> search.setText("").also { results.removeAllViews() }
+            else -> super.onBackPressed()
+        }
     }
 
     override fun onStart() { super.onStart(); view.onStart() }
@@ -262,15 +391,14 @@ class MapActivity : Activity() {
         private const val NAME = "name"
         private const val LAT = "lat"
         private const val LON = "lon"
-        private const val LINE = "line"
         private const val MORE_NAMES = "moreNames"
         private const val MORE_AT = "moreAt"
 
-        fun open(context: Context, spot: Spot? = null, line: DoubleArray? = null, others: List<Spot> = emptyList()) {
+        /** Opens the map, at [spot] with [others] marked too. Its card works out the way there. */
+        fun open(context: Context, spot: Spot? = null, others: List<Spot> = emptyList()) {
             val intent = Intent(context, MapActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             spot?.let { intent.putExtra(NAME, it.name).putExtra(LAT, it.lat).putExtra(LON, it.lon) }
-            line?.let { intent.putExtra(LINE, it) }
             if (others.isNotEmpty()) {
                 intent.putExtra(MORE_NAMES, others.map { it.name }.toTypedArray())
                 intent.putExtra(MORE_AT, others.flatMap { listOf(it.lat, it.lon) }.toDoubleArray())

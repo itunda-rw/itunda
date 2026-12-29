@@ -30,7 +30,7 @@ Walking and driving directions ("강남역까지 얼마나 걸려", "directions 
 (`maps/roads.py`) and A* search (`Router.kt`). Times assume typical city speeds: no traffic or public
 transport. Cars obey OpenStreetMap's one-way streets and simple banned turns.
 
-Choosing a place on the map offers spoken turn-by-turn guidance, on foot or by car (`Guide.kt`). It works while the
+The map comes light or dark, with the subway in its line colours (`maps/style.py` writes both looks). Choosing a place on the map offers spoken turn-by-turn guidance, on foot or by car (`Guide.kt`). It works while the
 map is open. "근처 카페" or "pharmacies near me" lists the closest places of a kind.
 
 ## Voice and video calls

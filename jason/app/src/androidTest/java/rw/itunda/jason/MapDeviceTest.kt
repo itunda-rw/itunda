@@ -1,6 +1,9 @@
 package rw.itunda.jason
 
 import android.Manifest
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.Base64
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,6 +14,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class MapDeviceTest {
@@ -67,6 +71,45 @@ class MapDeviceTest {
         val cafes = PlaceSearch.around(context, setOf("cafe"), 37.4979, 127.0276)
         Log.i("JasonSmoke", "cafes: ${cafes.map { it.name }} in ${System.currentTimeMillis() - started} ms")
         assertTrue(cafes.isNotEmpty())
+    }
+
+    /** Prints what is on the screen into the log, small, so that the look can be checked from the build. */
+    private fun shot(name: String) {
+        Thread.sleep(6000)
+        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val small = Bitmap.createScaledBitmap(full, 420, full.height * 420 / full.width, true)
+        val bytes = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+        val parts = Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(3000)
+        parts.forEachIndexed { i, part -> Log.i("JasonShot", "$name $i ${parts.size} $part") }
+        Thread.sleep(500)
+    }
+
+    @Test fun picturesOfTheMap() {
+        val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
+        for (dark in listOf(false, true)) {
+            prefs.edit().putBoolean("dark", dark).commit()
+            val look = if (dark) "dark" else "light"
+            ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+                for (i in 1..100) {
+                    var ready = false
+                    scenario.onActivity { ready = it.ready }
+                    if (ready) break
+                    Thread.sleep(200)
+                }
+                scenario.onActivity { it.move(37.4979, 127.0276, 16.3) }
+                shot("$look-street")
+                scenario.onActivity { it.move(37.53, 126.99, 12.2) }
+                shot("$look-city")
+                scenario.onActivity { it.select(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707)) }
+                shot("$look-place")
+                if (!dark) {
+                    scenario.onActivity { it.move(37.4979, 127.0276, 15.5) }
+                    Thread.sleep(1500)
+                    scenario.onActivity { it.around(setOf("cafe")) }
+                    shot("$look-cafes")
+                }
+            }
+        }
     }
 
     @Test fun theMapDraws() {

@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.PackageManager
-import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -13,8 +12,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 import kotlin.concurrent.thread
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -24,8 +21,10 @@ import org.maplibre.android.maps.MapLibreMap
 class Navigator(
     private val activity: Activity,
     root: FrameLayout,
+    private val looks: MapLooks,
     private val map: () -> MapLibreMap?,
     private val draw: (DoubleArray) -> Unit,
+    private val ended: () -> Unit,
 ) {
     private val korean = activity.getSharedPreferences("jason", Activity.MODE_PRIVATE).getBoolean("korean", true)
     private val manager = activity.getSystemService(LocationManager::class.java)
@@ -37,54 +36,34 @@ class Navigator(
     private var finding = false
     private var found = 0L
 
-    private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
-
-    private fun label(words: String, color: Int = 0xFF201E2E.toInt()) = TextView(activity).apply {
-        text = words
-        textSize = 17f
-        gravity = Gravity.CENTER
-        setTextColor(if (color == 0xFF201E2E.toInt()) 0xFFF9F8FF.toInt() else 0xFF1B1730.toInt())
-        setPadding(dp(20), dp(14), dp(20), dp(14))
-        background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(color) }
-    }
-
-    private val banner = label("").apply { textSize = 20f; visibility = View.GONE }
-    private val buttons = LinearLayout(activity).apply { gravity = Gravity.CENTER; visibility = View.GONE }
+    private val banner = looks.pill("", 20f).apply { visibility = View.GONE; setPadding(looks.dp(20), looks.dp(16), looks.dp(20), looks.dp(16)) }
+    private val end = looks.pill(if (korean) "안내 끝" else "Stop", 17f, looks.accent, looks.onAccent)
+        .apply { visibility = View.GONE; setOnClickListener { stop() } }
 
     init {
-        root.addView(buttons, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(36)) })
-        root.addView(banner, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(104)) })
-    }
-
-    private fun button(words: String, color: Int, action: () -> Unit) {
-        buttons.addView(label(words, color).apply { setOnClickListener { action() } }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
-    }
-
-    /** A place was chosen: offer to take them there. */
-    fun offer(spot: Spot) {
-        stop()
-        target = spot
-        buttons.removeAllViews()
-        button(if (korean) "🚶 걸어서 안내" else "🚶 Walk", 0xFF8B7CF6.toInt()) { start(By.Walk) }
-        button(if (korean) "🚗 차로 안내" else "🚗 Drive", 0xFF8B7CF6.toInt()) { start(By.Drive) }
-        buttons.visibility = View.VISIBLE
+        root.addView(banner, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(looks.dp(12), looks.dp(10), looks.dp(12), 0) })
+        root.addView(end, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(looks.dp(12), 0, looks.dp(12), looks.dp(28)) })
     }
 
     @SuppressLint("MissingPermission")
-    private fun start(by: By) {
+    fun start(spot: Spot, by: By) {
+        stop()
+        target = spot
+
         if (activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+            ended()
             return
         }
         if (LocationManager.GPS_PROVIDER !in manager.getProviders(true)) {
+            ended()
             return show(if (korean) "위치(GPS)를 켜고 다시 눌러줘." else "Turn location (GPS) on and tap again.")
         }
         how = by
         guide = null
         found = 0L
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        buttons.removeAllViews()
-        button(if (korean) "안내 끝" else "Stop", 0xFF201E2E.toInt()) { stop() }
+        end.visibility = View.VISIBLE
         show(if (korean) "GPS 잡는 중…" else "Waiting for GPS…")
         if (by == By.Drive) say(if (korean) "표지판이랑 신호를 먼저 따라줘." else "Road signs and signals come first.")
         listener = object : LocationListener {
@@ -113,10 +92,8 @@ class Navigator(
         val step = current.update(location.latitude, location.longitude)
         show(step.banner)
         step.say?.let(::say)
-        if (step.arrived) {
-            end()
-            buttons.visibility = View.GONE
-        }
+        // The banner says he has arrived; the button is left to close it.
+        if (step.arrived) finish()
         if (step.lost) {
             guide = null
             find(location)
@@ -149,26 +126,27 @@ class Navigator(
         }
     }
 
-    private fun end() {
+    /** Stops listening to the position. */
+    private fun finish() {
         listener?.let { manager.removeUpdates(it) }
         listener = null
         guide = null
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    /** Ends the guidance. False when there was none. */
+    /** Ends the guidance and gives the screen back. False when there was none. */
     fun stop(): Boolean {
-        val was = listener != null
-        end()
+        val was = end.visibility == View.VISIBLE
+        finish()
         banner.visibility = View.GONE
-        buttons.visibility = View.GONE
+        end.visibility = View.GONE
         speaker?.stop()
-        if (was) target?.let(::offer)
+        if (was) ended()
         return was
     }
 
     fun close() {
-        end()
+        finish()
         speaker?.shutdown()
         speaker = null
     }

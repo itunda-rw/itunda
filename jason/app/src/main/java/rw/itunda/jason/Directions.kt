@@ -114,11 +114,8 @@ object Directions {
             if (walk == null && drive == null) {
                 return@launch say(told + tr("I couldn't work out a way there. I only find walks up to 30 km.", "가는 길을 못 찾았어. 걷기는 30km까지만 찾아."))
             }
-            if (ask.show) {
-                // The quicker sensible one: walk when it is short.
-                val drawn = if (walk != null && (drive == null || walk.seconds <= 20 * 60)) walk else drive!!
-                MapActivity.open(context, target, drawn.line)
-            }
+            // The map's own card picks a way and draws it.
+            if (ask.show) MapActivity.open(context, target)
             say(told + routeText(target.name, walk, drive, korean))
         }
     }

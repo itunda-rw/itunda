@@ -78,7 +78,7 @@ jobs:
           working-directory: jason
           script: ./ci-test.sh
       - if: always()
-        run: find jason/app/build/outputs/androidTest-results -name '*.txt' -print0 | xargs -0 -r grep -h JasonSmoke || true
+        run: find jason/app/build/outputs/androidTest-results -name '*.txt' -print0 | xargs -0 -r grep -hE "JasonSmoke|JasonShot" || true
       - name: Keep the whole log of a failed run
         if: failure()
         uses: actions/upload-artifact@v4

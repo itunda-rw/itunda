@@ -40,7 +40,7 @@ object PlaceSearch {
     }
 
     /** The closest places of these kinds, within a few kilometres. Call off the main thread. */
-    fun around(context: Context, kinds: Set<String>, lat: Double, lon: Double): List<Spot> {
+    fun around(context: Context, kinds: Set<String>, lat: Double, lon: Double, limit: Int = 5): List<Spot> {
         val marks = kinds.joinToString(",") { "?" }
         val box = arrayOf(lat - 0.03, lat + 0.03, lon - 0.04, lon + 0.04).map { it.toString() }
         val found = query(
@@ -48,13 +48,13 @@ object PlaceSearch {
             "kind IN ($marks) AND lat BETWEEN CAST(? AS REAL) AND CAST(? AS REAL) AND lon BETWEEN CAST(? AS REAL) AND CAST(? AS REAL)",
             (kinds.toList() + box).toTypedArray(),
         )
-        return closest(found, kinds, lat, lon)
+        return closest(found, kinds, lat, lon, limit)
     }
 
-    fun closest(list: List<Spot>, kinds: Set<String>, lat: Double, lon: Double): List<Spot> =
+    fun closest(list: List<Spot>, kinds: Set<String>, lat: Double, lon: Double, limit: Int = 5): List<Spot> =
         list.asSequence().filter { it.kind in kinds }.map { it to meters(lat, lon, it.lat, it.lon) }
             .filter { it.second <= 3_000 }.sortedBy { it.second }.map { it.first }
-            .distinctBy { it.name }.take(5).toList()
+            .distinctBy { if (limit > 5) "${it.name} ${it.lat} ${it.lon}" else it.name }.take(limit).toList()
 
     fun search(list: List<Spot>, query: String, near: Pair<Double, Double>? = null): List<Spot> =
         rank(list.map { it to (plain(it.name) to plain(it.english)) }, query, near)
