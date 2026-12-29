@@ -115,7 +115,9 @@ class PlaceSheet(
             chips.add(this)
             choices.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
         }
-        val picks = ways.map { (by, way) ->
+        // Nobody wants an hours-long walk offered beside a train or a car.
+        val shown = ways.filter { it.first != By.Walk || it.second.seconds <= 60 * 60 }.ifEmpty { if (trip == null) ways else emptyList() }
+        val picks = shown.map { (by, way) ->
             val chip = chip((if (by == By.Walk) "🚶 " else "🚗 ") + duration(way.seconds, true) + "\n" + MapActivity.distance(way.meters))
             val pick = {
                 chosen(chip)
@@ -147,7 +149,7 @@ class PlaceSheet(
         view.addView(steps, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         view.addView(start, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(12) })
         // Walking when it is a short stroll, otherwise the car.
-        val walk = ways.indexOfFirst { it.first == By.Walk && it.second.seconds <= 20 * 60 }
+        val walk = shown.indexOfFirst { it.first == By.Walk && it.second.seconds <= 20 * 60 }
         // A short stroll is walked; further off, the train is what most people take.
         if (walk >= 0) picks[walk]() else train?.invoke() ?: picks.last()()
     }

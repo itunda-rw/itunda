@@ -146,7 +146,7 @@ class MapActivity : Activity() {
             addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
             addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
-        sheet = PlaceSheet(this, looks, ::draw, { spot, by -> guide(spot, by) }, ::drawTrains) { clearMap() }
+        sheet = PlaceSheet(this, looks, { header.visibility = View.VISIBLE; draw(it) }, { spot, by -> guide(spot, by) }, ::drawTrains) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         navigator = Navigator(this, root, looks, { map }, ::draw) { header.visibility = View.VISIBLE; side.visibility = View.VISIBLE }
         setContentView(root)
@@ -305,6 +305,7 @@ class MapActivity : Activity() {
             .firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             sheet.hide()
+            header.visibility = View.VISIBLE
             return false
         }
         val kind = if (hit.hasProperty("kind")) hit.getStringProperty("kind") else "station"
@@ -315,6 +316,7 @@ class MapActivity : Activity() {
 
     /** One place: a pin on it, the camera over it and its card. */
     internal fun select(spot: Spot) {
+        header.visibility = View.VISIBLE
         SavedPlaces.looked(this, spot)
         marked = listOf(spot)
         line = null
@@ -355,6 +357,7 @@ class MapActivity : Activity() {
     }
 
     private fun clearMap() {
+        header.visibility = View.VISIBLE
         marked = emptyList()
         line = null
         trains = emptyList()
@@ -380,6 +383,8 @@ class MapActivity : Activity() {
 
     /** A journey by subway: each train in its line's colour. */
     private fun drawTrains(rides: List<Ride>) {
+        // A ride across town needs the room: the search box steps aside until the card closes.
+        header.visibility = View.GONE
         trains = rides
         line = null
         redraw()
@@ -387,8 +392,8 @@ class MapActivity : Activity() {
         if (all.size < 2) return
         // After the card has its new height, so that the whole ride shows in what is left above it.
         sheet.view.post {
-            val below = (sheet.view.height + looks.dp(24)).coerceAtMost(view.height * 2 / 3)
-            map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(40), looks.dp(120), looks.dp(40), below))
+            val below = (sheet.view.height + looks.dp(24)).coerceAtMost(view.height * 4 / 5)
+            map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(40), looks.dp(48), looks.dp(40), below))
         }
     }
 
