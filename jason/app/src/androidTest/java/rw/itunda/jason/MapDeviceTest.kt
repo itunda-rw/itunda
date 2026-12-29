@@ -156,9 +156,12 @@ class MapDeviceTest {
             var words = ""
             scenario.onActivity { words = it.guidance }
             assertTrue(words, "±250" in words)
-            scenario.onActivity { it.pretend(37.5663, 126.9779) }
-            Thread.sleep(1000)
-            scenario.onActivity { words = it.guidance }
+            // Working out the way takes longer on a busy machine, so wait for the result, not for a fixed time.
+            for (i in 1..60) {
+                scenario.onActivity { it.pretend(37.5663, 126.9779); words = it.guidance }
+                if ("±" !in words && "m" in words) break
+                Thread.sleep(500)
+            }
             assertTrue(words, "±" !in words && "m" in words)
         }
     }
