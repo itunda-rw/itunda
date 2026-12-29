@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.RectF
 import android.location.LocationManager
 import android.os.Bundle
@@ -145,7 +146,7 @@ class MapActivity : Activity() {
             addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
             addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
-        sheet = PlaceSheet(this, looks, ::draw, { spot, by -> guide(spot, by) }) { clearMap() }
+        sheet = PlaceSheet(this, looks, ::draw, { spot, by -> guide(spot, by) }, ::drawTrains) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         navigator = Navigator(this, root, looks, { map }, ::draw) { header.visibility = View.VISIBLE; side.visibility = View.VISIBLE }
         setContentView(root)
@@ -356,6 +357,7 @@ class MapActivity : Activity() {
     private fun clearMap() {
         marked = emptyList()
         line = null
+        trains = emptyList()
         redraw()
     }
 
@@ -367,12 +369,32 @@ class MapActivity : Activity() {
             loaded.addPolyline(PolylineOptions().addAll(points).color(looks.onAccent).width(10f))
             loaded.addPolyline(PolylineOptions().addAll(points).color(looks.accent).width(7f))
         }
+        trains.forEach { ride ->
+            val points = ride.stops.map { LatLng(it.lat, it.lon) }
+            loaded.addPolyline(PolylineOptions().addAll(points).color(looks.onAccent).width(10f))
+            loaded.addPolyline(PolylineOptions().addAll(points).color(Color.parseColor(ride.colour)).width(7f))
+        }
         val pin = IconFactory.getInstance(this).fromBitmap(looks.pin())
         marked.forEach { loaded.addMarker(MarkerOptions().position(LatLng(it.lat, it.lon)).title(it.name).icon(pin)) }
     }
 
+    /** A journey by subway: each train in its line's colour. */
+    private fun drawTrains(rides: List<Ride>) {
+        trains = rides
+        line = null
+        redraw()
+        val all = rides.flatMap { ride -> ride.stops.map { LatLng(it.lat, it.lon) } }
+        if (all.size < 2) return
+        map?.animateCamera(
+            CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(48), looks.dp(130), looks.dp(48), looks.dp(380)),
+        )
+    }
+
+    private var trains: List<Ride> = emptyList()
+
     /** The way there, with all of it in view above the card. */
     private fun draw(points: DoubleArray) {
+        trains = emptyList()
         line = points
         redraw()
         if (points.size < 4) return
@@ -390,6 +412,10 @@ class MapActivity : Activity() {
     }
 
     internal fun stopGuide() = navigator.stop()
+
+    internal val canTakeTrain get() = sheet.pickTrain != null
+
+    internal fun takeTrain() = sheet.pickTrain?.invoke()
 
     internal fun pretend(lat: Double, lon: Double, meters: Float = 5f) =
         navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = meters })

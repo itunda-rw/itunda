@@ -13,6 +13,7 @@ class PlaceSheet(
     private val looks: MapLooks,
     private val draw: (DoubleArray) -> Unit,
     private val guide: (Spot, By) -> Unit,
+    private val rides: (List<Ride>) -> Unit,
     private val closed: () -> Unit,
 ) {
     val view = LinearLayout(context).apply {
@@ -64,7 +65,10 @@ class PlaceSheet(
                 val router = Directions.router(context)
                 By.entries.mapNotNull { by -> router?.route(from.first, from.second, place.lat, place.lon, by)?.let { by to it } }
             }.getOrDefault(emptyList())
-            view.post { if (spot == place) offer(place, ways, note) }
+            // By train only when that beats walking all the way.
+            val trip = runCatching { Transit.subway(context)?.route(from.first, from.second, place.lat, place.lon) }.getOrNull()
+                ?.takeIf { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.seconds } }
+            view.post { if (spot == place) offer(place, ways, trip, note) }
         }
     }
 
@@ -86,35 +90,64 @@ class PlaceSheet(
         return row
     }
 
-    private fun offer(place: Spot, ways: List<Pair<By, Way>>, note: TextView) {
-        if (ways.isEmpty()) {
+    /** For the tests. */
+    internal var pickTrain: (() -> Unit)? = null
+
+    private fun offer(place: Spot, ways: List<Pair<By, Way>>, trip: Trip?, note: TextView) {
+        pickTrain = null
+        if (ways.isEmpty() && trip == null) {
             note.text = "가는 길을 못 찾았어."
             return
         }
-        note.text = "교통 상황·대중교통 제외"
+        note.text = "교통 상황·열차 시간표·버스 제외"
         note.textSize = 12f
         val choices = LinearLayout(context)
+        val steps = text("", 14f, looks.text).apply { visibility = View.GONE; setLineSpacing(0f, 1.25f) }
         val start = looks.pill("안내 시작", 17f, looks.accent, looks.onAccent).apply { setPadding(0, looks.dp(13), 0, looks.dp(13)) }
         val chips = ArrayList<TextView>()
-        fun pick(index: Int) {
-            val (by, way) = ways[index]
-            chips.forEachIndexed { i, chip ->
-                chip.background = looks.rounded(if (i == index) looks.accent else looks.soft)
-                chip.setTextColor(if (i == index) looks.onAccent else looks.text)
-            }
-            draw(way.line)
-            start.setOnClickListener { hide(); guide(place, by) }
+        fun chosen(chip: TextView) = chips.forEach {
+            it.background = looks.rounded(if (it === chip) looks.accent else looks.soft)
+            it.setTextColor(if (it === chip) looks.onAccent else looks.text)
         }
-        ways.forEachIndexed { i, (by, way) ->
-            val words = (if (by == By.Walk) "🚶 " else "🚗 ") + duration(way.seconds, true) + "\n" + MapActivity.distance(way.meters)
-            val chip = looks.pill(words, 15f, looks.soft).apply { elevation = 0f; setOnClickListener { pick(i) } }
-            chips.add(chip)
-            choices.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(8) })
+        fun chip(words: String) = looks.pill(words, 15f, looks.soft).apply {
+            elevation = 0f
+            chips.add(this)
+            choices.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
+        }
+        val picks = ways.map { (by, way) ->
+            val chip = chip((if (by == By.Walk) "🚶 " else "🚗 ") + duration(way.seconds, true) + "\n" + MapActivity.distance(way.meters))
+            val pick = {
+                chosen(chip)
+                steps.visibility = View.GONE
+                draw(way.line)
+                start.text = "안내 시작"
+                start.setOnClickListener { hide(); guide(place, by) }
+            }
+            chip.setOnClickListener { pick() }
+            pick
+        }
+        val train = trip?.let {
+            val chip = chip("🚇 " + duration(trip.seconds, true) + "\n" + if (trip.rides.size == 1) "환승 없음" else "환승 ${trip.rides.size - 1}번")
+            val pick = {
+                chosen(chip)
+                steps.text = tripSteps(trip, true)
+                steps.visibility = View.VISIBLE
+                rides(trip.rides)
+                // Trains need no directions; the walk to the first station does.
+                val first = trip.rides.first().stops.first()
+                start.text = "${first.name}역까지 걷기 안내"
+                start.setOnClickListener { hide(); guide(Spot("${first.name}역", "", "station", first.lat, first.lon), By.Walk) }
+            }
+            chip.setOnClickListener { pick() }
+            pickTrain = pick
+            pick
         }
         view.addView(choices, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
+        view.addView(steps, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         view.addView(start, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(12) })
         // Walking when it is a short stroll, otherwise the car.
         val walk = ways.indexOfFirst { it.first == By.Walk && it.second.seconds <= 20 * 60 }
-        pick(if (walk >= 0) walk else ways.lastIndex)
+        // A short stroll is walked; further off, the train is what most people take.
+        if (walk >= 0) picks[walk]() else train?.invoke() ?: picks.last()()
     }
 }

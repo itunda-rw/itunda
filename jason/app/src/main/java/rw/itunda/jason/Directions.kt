@@ -57,13 +57,14 @@ fun duration(seconds: Double, korean: Boolean): String {
 }
 
 /** The walk and the drive in words. */
-fun routeText(name: String, walk: Way?, drive: Way?, korean: Boolean): String {
+fun routeText(name: String, walk: Way?, drive: Way?, korean: Boolean, trip: Trip? = null): String {
     val parts = listOfNotNull(
+        trip?.let { (if (korean) "지하철로 " else "by subway ") + duration(it.seconds, korean) + " (" + it.rides.joinToString(" → ") { r -> r.line } + ")" },
         walk?.let { (if (korean) "걸어서 " else "walking ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
         drive?.let { (if (korean) "차로 " else "driving ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
     )
-    return if (korean) "${name}까지 ${parts.joinToString(", ")} 정도야. 교통 상황이랑 대중교통은 빼고 계산한 거야."
-    else "To $name it's about ${parts.joinToString(", ")}. That leaves out traffic and public transport."
+    return if (korean) "${name}까지 ${parts.joinToString(", ")} 정도야. 교통 상황, 열차 시간표, 버스는 빼고 계산한 거야."
+    else "To $name it's about ${parts.joinToString(", ")}. That leaves out traffic, train timetables and buses."
 }
 
 /** Walking and driving directions, worked out on the phone. */
@@ -106,17 +107,30 @@ object Directions {
                     told + tr("I don't know where you are. Allow location on the map, or say where from.", "지금 위치를 몰라. 지도에서 위치를 허용하거나 '서울역에서 ${ask.to}까지 얼마나 걸려'처럼 말해줘."),
                 )
             }
+            val trip = if (ask.mode == null) {
+                withContext(Dispatchers.IO) { Transit.subway(context)?.route(start.first, start.second, target.lat, target.lon) }
+            } else {
+                null
+            }
+            if (ask.train) {
+                if (trip == null) return@launch say(told + tr("I can't find a subway way there.", "거기는 지하철로 가는 길을 못 찾았어."))
+                if (ask.show) MapActivity.open(context, target)
+                return@launch say(
+                    told + tr("About ${duration(trip.seconds, false)} to ${target.name} by subway, not counting timetables.", "${target.name}까지 지하철로 ${duration(trip.seconds, true)} 정도야. 열차 시간표는 빼고 계산했어.") +
+                        "\n" + tripSteps(trip, korean),
+                )
+            }
             val (walk, drive) = withContext(Dispatchers.Default) {
                 val router = router(context)
                 fun go(how: By) = router?.route(start.first, start.second, target.lat, target.lon, how)
                 (if (ask.mode != By.Drive) go(By.Walk) else null) to (if (ask.mode != By.Walk) go(By.Drive) else null)
             }
-            if (walk == null && drive == null) {
+            if (walk == null && drive == null && trip == null) {
                 return@launch say(told + tr("I couldn't work out a way there. I only find walks up to 30 km.", "가는 길을 못 찾았어. 걷기는 30km까지만 찾아."))
             }
             // The map's own card picks a way and draws it.
             if (ask.show) MapActivity.open(context, target)
-            say(told + routeText(target.name, walk, drive, korean))
+            say(told + routeText(target.name, walk, drive, korean, trip.takeIf { walk == null || it == null || it.seconds < walk.seconds }))
         }
     }
 

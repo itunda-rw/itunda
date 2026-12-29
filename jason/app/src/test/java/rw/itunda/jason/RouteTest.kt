@@ -101,6 +101,9 @@ class RouteTest {
         assertEquals(RouteAsk("강남역"), routeAsk("강남역까지 얼마나 걸려?"))
         assertEquals(RouteAsk("강남역", "서울역", mode = By.Walk), routeAsk("서울역에서 강남역까지 걸어서 몇 분 걸려"))
         assertEquals(RouteAsk("시청", show = true), routeAsk("시청 가는 길 알려줘"))
+        assertEquals(RouteAsk("홍대입구역", train = true), routeAsk("홍대입구역까지 지하철로 얼마나 걸려"))
+        assertEquals(RouteAsk("잠실", show = true, train = true), routeAsk("잠실 지하철로 가는 길 알려줘"))
+        assertEquals(RouteAsk("Jamsil", train = true), routeAsk("How long to Jamsil by subway?"))
         assertEquals(RouteAsk("City Hall", "Seoul Station", show = true), routeAsk("Directions to City Hall from Seoul Station"))
         assertEquals(RouteAsk("Gangnam Station", mode = By.Walk), routeAsk("How long does it take to walk to Gangnam Station?"))
         assertNull(routeAsk("치과까지 40분 걸려"))
@@ -110,6 +113,6 @@ class RouteTest {
 
     @Test fun saysBothWays() {
         val way = Way(1500.0, 1200.0, DoubleArray(0))
-        assertEquals("시청까지 걸어서 20분 (1.5 km) 정도야. 교통 상황이랑 대중교통은 빼고 계산한 거야.", routeText("시청", way, null, true))
+        assertEquals("시청까지 걸어서 20분 (1.5 km) 정도야. 교통 상황, 열차 시간표, 버스는 빼고 계산한 거야.", routeText("시청", way, null, true))
     }
 }

@@ -109,6 +109,17 @@ class MapDeviceTest {
                 // Standing at City Hall, so that the card has a way to show.
                 scenario.onActivity { it.standingAt = 37.5663 to 126.9779; it.select(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707)) }
                 shot("$look-place")
+                scenario.onActivity { it.standingAt = 37.4979 to 127.0276; it.select(Spot("홍대입구", "Hongik Univ.", "station", 37.5572, 126.9245)) }
+                var train = false
+                for (i in 1..100) {
+                    scenario.onActivity { train = it.canTakeTrain }
+                    if (train) break
+                    Thread.sleep(200)
+                }
+                assertTrue("no train offered", train)
+                scenario.onActivity { it.takeTrain() }
+                shot("$look-subway")
+                scenario.onActivity { it.standingAt = 37.5663 to 126.9779 }
                 scenario.onActivity { it.tryGuide(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), By.Drive) }
                 Thread.sleep(1500)
                 scenario.onActivity { it.pretend(37.5663, 126.9779) }
@@ -150,6 +161,14 @@ class MapDeviceTest {
             scenario.onActivity { words = it.guidance }
             assertTrue(words, "±" !in words && "m" in words)
         }
+    }
+
+    /** The real lines: 강남 to 서울역 is a change from line 2 to line 4, or 9 to 4, in about half an hour. */
+    @Test fun findsTheWayBySubway() {
+        val trip = Transit.subway(context)!!.route(37.4979, 127.0276, 37.5547, 126.9707)!!
+        Log.i("JasonShot", "trip: ${trip.seconds / 60} min ${tripSteps(trip, true).replace('\n', '/')}")
+        assertTrue(trip.rides.joinToString { it.line }, trip.rides.any { it.line == "4호선" } || trip.rides.any { it.line == "1호선" })
+        assertTrue("${trip.seconds}", trip.seconds in 15 * 60.0..50 * 60.0)
     }
 
     @Test fun theMapDraws() {

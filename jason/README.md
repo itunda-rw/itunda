@@ -31,7 +31,7 @@ Walking and driving directions ("강남역까지 얼마나 걸려", "directions 
 transport. Cars obey OpenStreetMap's one-way streets and simple banned turns.
 
 The map comes light or dark, with the subway in its line colours (`maps/style.py` writes both looks). Choosing a place on the map offers spoken turn-by-turn guidance, on foot or by car (`Guide.kt`). It works while the
-map is open. Places can be saved as 집, 회사 or a star ("집까지 얼마나 걸려" then works in chat). "근처 카페" or "pharmacies near me" lists the closest places of a kind.
+map is open. Subway journeys (lines, changes and estimated times, no timetables) come from the same data. Places can be saved as 집, 회사 or a star ("집까지 얼마나 걸려" then works in chat). "근처 카페" or "pharmacies near me" lists the closest places of a kind.
 
 ## Voice and video calls
 
