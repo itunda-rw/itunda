@@ -55,6 +55,9 @@ class PlaceSheet(
         val far = from?.let { MapActivity.distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, far).joinToString(" · "), 14f, looks.faint))
         view.addView(saveRow(place), LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
+        if (place.kind == "bus_stop" || place.kind == "station") {
+            view.addView(liveSection(context, looks, place), LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(8) })
+        }
         if (place.kind == "bus_stop") buses(place)
         val waiting = when {
             from != null -> Art.lead(context, "face-think", "가는 길 찾는 중…", 22)

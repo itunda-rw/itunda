@@ -30,6 +30,7 @@ fun mapChips(context: Context, looks: MapLooks, route: () -> Unit, around: (Set<
     chip(Art.lead(context, "line-compass", "길찾기"), main = true, tap = route)
     EVERYDAY.forEach { (art, words, kinds) -> chip(Art.lead(context, art, words, 17)) { around(kinds) } }
     val hidden = MORE.map { (art, words, kinds) -> chip(Art.lead(context, art, words, 17)) { around(kinds) } } +
+        chip("실시간 키") { liveKeys(context) } +
         chip(if (looks.dark) "밝은 지도" else "어두운 지도", tap = switchColours)
     hidden.forEach { it.visibility = View.GONE }
     lateinit var more: View

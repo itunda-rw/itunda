@@ -121,7 +121,11 @@ class MapDeviceTest {
                     scenario.onActivity { it.select(Spot(stop.name, "", "bus_stop", stop.lat, stop.lon)) }
                     Thread.sleep(2500)
                     shot("$look-bus-card")
-                    scenario.onActivity { it.card.hide() }
+                    var keys: android.app.Dialog? = null
+                    scenario.onActivity { keys = liveKeys(it) }
+                    Thread.sleep(800)
+                    shot("$look-keys")
+                    scenario.onActivity { keys?.dismiss(); it.card.hide() }
                 }
                 scenario.onActivity { it.move(37.53, 126.99, 12.2) }
                 shot("$look-city")
