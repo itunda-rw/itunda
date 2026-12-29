@@ -149,5 +149,11 @@ class Timetable(data: InputStream) {
     }
 }
 
+/** Both choices by the timetable. "Fewest changes" is only worth offering while the other is quicker. */
+fun List<Trip>.onTimes(context: Context): List<Trip> = quickest(map { it.onTime(context) })
+
+internal fun quickest(trips: List<Trip>): List<Trip> =
+    if (trips.size == 2 && trips[1].seconds <= trips[0].seconds) listOf(trips[1]) else trips
+
 /** This trip by the timetable as of now, where there is one. */
 fun Trip.onTime(context: Context): Trip = Timetable.of(context)?.apply(this, LocalDateTime.now()) ?: this

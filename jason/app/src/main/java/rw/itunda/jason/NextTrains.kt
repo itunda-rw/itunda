@@ -10,29 +10,30 @@ import kotlin.concurrent.thread
 /** A station card's next trains in each direction, from the timetable. Empty for stations it does not know. */
 fun nextTrains(context: Context, looks: MapLooks, station: String): LinearLayout {
     val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    fun line(text: String, color: Int, size: Float, top: Int = 0) = TextView(context).apply {
-        this.text = text
+    fun text(words: String, color: Int, size: Float) = TextView(context).apply {
+        text = words
         textSize = size
         setTextColor(color)
-        setPadding(0, looks.dp(top), 0, looks.dp(2))
-        box.addView(this)
     }
     thread {
         val now = LocalDateTime.now()
         val coming = Timetable.of(context.applicationContext)?.departures(station, now).orEmpty()
         box.post {
             val clock = DateTimeFormatter.ofPattern("H:mm")
-            coming.groupBy { it.line to it.toward }.entries.take(6).forEach { (way, trains) ->
-                line("${Timetable.label(way.first)} · ${way.second} 방면", looks.faint, 12f, 6)
-                line(
-                    trains.joinToString("     ") {
-                        val minutes = if (it.time == 0) "곧" else if (it.time < 60) "${it.time}분 후" else ""
-                        "${now.plusMinutes(it.time.toLong()).format(clock)} ${it.last}행${if (it.express) " 급행" else ""}  $minutes".trim()
-                    },
-                    looks.text, 14f,
-                )
+            fun wait(minutes: Int) = when {
+                minutes == 0 -> "곧"
+                minutes < 60 -> "${minutes}분"
+                else -> now.plusMinutes(minutes.toLong()).format(clock)
             }
-            if (coming.isNotEmpty()) line("시간표 기준 · 지연은 몰라", looks.faint, 11f, 4)
+            // One row a direction, so that the card stays short enough for its buttons.
+            coming.groupBy { it.line to it.toward }.entries.take(6).forEach { (way, trains) ->
+                val row = LinearLayout(context).apply { setPadding(0, looks.dp(3), 0, looks.dp(3)) }
+                row.addView(text("${Timetable.label(way.first)} ${way.second} 방면", looks.faint, 12f), LinearLayout.LayoutParams(0, -2, 1f))
+                val next = trains.joinToString("  ·  ") { "${it.last}${if (it.express) " 급행" else ""} ${wait(it.time)}" }
+                row.addView(text(next, looks.text, 13f))
+                box.addView(row)
+            }
+            if (coming.isNotEmpty()) box.addView(text("시간표 기준 · 지연은 몰라", looks.faint, 11f))
         }
     }
     return box

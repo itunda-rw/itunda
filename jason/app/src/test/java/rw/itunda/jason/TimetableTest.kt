@@ -45,6 +45,12 @@ class TimetableTest {
         assertEquals(60.0 / WALK + ride.wait + ride.seconds, trip.seconds, 0.1)
     }
 
+    @Test fun dropsABestRouteThatIsNotQuickest() {
+        fun trip(seconds: Double) = Trip(seconds, emptyList(), 0.0, 0.0)
+        assertEquals(listOf(trip(90.0)), quickest(listOf(trip(100.0), trip(90.0))))
+        assertEquals(2, quickest(listOf(trip(90.0), trip(100.0))).size)
+    }
+
     @Test fun matchesTheMapsNames() {
         assertEquals("서울", Timetable.plain("서울역"))
         assertEquals("총신대입구", Timetable.plain("총신대입구(이수)"))

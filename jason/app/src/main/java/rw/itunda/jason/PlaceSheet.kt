@@ -74,7 +74,7 @@ class PlaceSheet(
                 By.entries.mapNotNull { by -> router?.route(from.first, from.second, place.lat, place.lon, by)?.let { by to it } }
             }.getOrDefault(emptyList())
             // By train only when that beats walking all the way.
-            val trips = runCatching { Transit.subway(context)?.choices(from.first, from.second, place.lat, place.lon)?.map { it.onTime(context) } }.getOrNull().orEmpty()
+            val trips = runCatching { Transit.subway(context)?.choices(from.first, from.second, place.lat, place.lon)?.onTimes(context) }.getOrNull().orEmpty()
                 .filter { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.seconds } }
             view.post { if (spot == place) offer(place, ways, trips, note, from) }
         }
