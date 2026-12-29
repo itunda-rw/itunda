@@ -31,6 +31,9 @@ layers:
     min_zoom: 14
     include_when:
       building: __any__
+    attributes:
+    - key: name
+      tag_value: name
 - id: road
   features:
   - source: osm
@@ -100,8 +103,28 @@ layers:
     min_zoom: 14
     include_when:
       amenity: [restaurant, cafe, fast_food, bank, pharmacy, hospital, clinic, dentist, school, university, library, cinema, theatre, police, post_office]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
       shop: [convenience, supermarket, mall, department_store, bakery]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: shop
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
       tourism: [attraction, museum, hotel]
     attributes:
     - key: name
       tag_value: name
+    - key: kind
+      tag_value: tourism

@@ -14,8 +14,9 @@ curl -fsSL --retry 6 --retry-all-errors --retry-delay 20 -o "$WORK/data/korea.os
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/korea.pmtiles --tmpdir=/data/tmp
-cp "$WORK/data/korea.pmtiles" "$OUT/korea.pmtiles"
+cp "$WORK/data/korea.pmtiles" "$OUT/korea-2.pmtiles"
 pip install --quiet osmium
+python3 maps/subway.py "$WORK/data/korea.osm.pbf" "$OUT/subway.geojson"
 python3 maps/index.py "$WORK/data/korea.osm.pbf" "$OUT/places.db" $SOUTH $WEST $NORTH $EAST
 python3 maps/roads.py "$WORK/data/korea.osm.pbf" "$OUT/roads.bin" $SOUTH $WEST $NORTH $EAST
 rm -rf "$WORK"
