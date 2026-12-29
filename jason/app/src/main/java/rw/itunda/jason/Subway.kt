@@ -15,10 +15,11 @@ data class Ride(val line: String, val colour: String, val stops: List<Stop>) {
 data class Trip(val seconds: Double, val rides: List<Ride>, val walkTo: Double, val walkFrom: Double)
 
 private const val WALK = 1.25 / 1.3 // metres a second, allowing for streets not being straight
-private const val TRAIN = 10.0 / 1.15
-private const val DWELL = 35.0
-private const val WAIT = 240.0
-private const val CHANGE = 240.0
+// Fitted to about two minutes a station, which is what Seoul's lines average.
+private const val TRAIN = 12.5
+private const val DWELL = 30.0
+private const val WAIT = 180.0
+private const val CHANGE = 180.0
 private const val NEAR = 2_000.0
 
 private fun apart(a: Stop, b: Stop) = PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon)

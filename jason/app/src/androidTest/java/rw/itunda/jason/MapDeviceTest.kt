@@ -168,7 +168,7 @@ class MapDeviceTest {
         val trip = Transit.subway(context)!!.route(37.4979, 127.0276, 37.5547, 126.9707)!!
         Log.i("JasonShot", "trip: ${trip.seconds / 60} min ${tripSteps(trip, true).replace('\n', '/')}")
         assertTrue(trip.rides.joinToString { it.line }, trip.rides.any { it.line == "4호선" } || trip.rides.any { it.line == "1호선" })
-        assertTrue("${trip.seconds}", trip.seconds in 15 * 60.0..50 * 60.0)
+        assertTrue("${trip.seconds}", trip.seconds in 20 * 60.0..42 * 60.0)
     }
 
     @Test fun theMapDraws() {

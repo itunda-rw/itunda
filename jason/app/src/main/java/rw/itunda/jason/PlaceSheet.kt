@@ -109,8 +109,9 @@ class PlaceSheet(
             it.background = looks.rounded(if (it === chip) looks.accent else looks.soft)
             it.setTextColor(if (it === chip) looks.onAccent else looks.text)
         }
-        fun chip(words: String) = looks.pill(words, 15f, looks.soft).apply {
+        fun chip(words: String) = looks.pill(words, 13.5f, looks.soft).apply {
             elevation = 0f
+            setPadding(looks.dp(4), looks.dp(9), looks.dp(4), looks.dp(9))
             chips.add(this)
             choices.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
         }
@@ -127,7 +128,7 @@ class PlaceSheet(
             pick
         }
         val train = trip?.let {
-            val chip = chip("🚇 " + duration(trip.seconds, true) + "\n" + if (trip.rides.size == 1) "환승 없음" else "환승 ${trip.rides.size - 1}번")
+            val chip = chip("🚇 " + duration(trip.seconds, true) + "\n" + if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번")
             val pick = {
                 chosen(chip)
                 steps.text = tripSteps(trip, true)

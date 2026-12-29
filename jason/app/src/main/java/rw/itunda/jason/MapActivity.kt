@@ -385,9 +385,11 @@ class MapActivity : Activity() {
         redraw()
         val all = rides.flatMap { ride -> ride.stops.map { LatLng(it.lat, it.lon) } }
         if (all.size < 2) return
-        map?.animateCamera(
-            CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(48), looks.dp(130), looks.dp(48), looks.dp(380)),
-        )
+        // After the card has its new height, so that the whole ride shows in what is left above it.
+        sheet.view.post {
+            val below = (sheet.view.height + looks.dp(24)).coerceAtMost(view.height * 2 / 3)
+            map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(40), looks.dp(120), looks.dp(40), below))
+        }
     }
 
     private var trains: List<Ride> = emptyList()
