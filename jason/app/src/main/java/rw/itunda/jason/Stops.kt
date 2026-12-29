@@ -55,17 +55,19 @@ private fun badges(density: Float, lines: List<Pair<String, String>>): Bitmap {
     return bitmap
 }
 
-/** "승차 모란" on a flag in the line's colour, pointing down at the station. */
-private fun tag(density: Float, words: String, hex: String): Bitmap {
+/** "승차 모란" on a flag in the line's colour, pointing at the station from above, or from [below]. */
+private fun tag(density: Float, words: String, hex: String, below: Boolean): Bitmap {
     val text = brush(Color.WHITE, 12 * density)
     val wide = text.measureText(words) + 18 * density
     val tall = 24 * density
-    val bitmap = Bitmap.createBitmap(wide.toInt(), (tall + 6 * density).toInt(), Bitmap.Config.ARGB_8888)
+    val point = 6 * density
+    val bitmap = Bitmap.createBitmap(wide.toInt(), (tall + point).toInt(), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val fill = brush(colour(hex))
-    canvas.drawRoundRect(RectF(0f, 0f, wide, tall), tall / 2, tall / 2, fill)
-    canvas.drawCircle(wide / 2, tall + 2 * density, 3 * density, fill)
-    canvas.drawText(words, wide / 2, tall / 2 - (text.ascent() + text.descent()) / 2, text)
+    val top = if (below) point else 0f
+    canvas.drawRoundRect(RectF(0f, top, wide, top + tall), tall / 2, tall / 2, fill)
+    canvas.drawCircle(wide / 2, if (below) 4 * density else tall + 2 * density, 3 * density, fill)
+    canvas.drawText(words, wide / 2, top + tall / 2 - (text.ascent() + text.descent()) / 2, text)
     return bitmap
 }
 
@@ -138,10 +140,16 @@ object Stops {
         val flags = rides.mapIndexed { i, ride -> Triple(ride.stops.first(), (if (i == 0) "승차 " else "환승 ") + ride.stops.first().name, ride.colour) } +
             Triple(rides.last().stops.last(), "하차 " + rides.last().stops.last().name, rides.last().colour)
         val flagged = flags.mapIndexed { i, (stop, words, hex) ->
-            val image = "tag-$words$hex"
-            style.addImage(image, tag(density, words, hex))
+            // Changes are often a few stops apart, so the flags take turns above and below.
+            val below = i % 2 == 1
+            val image = "tag-$words$hex$below"
+            style.addImage(image, tag(density, words, hex, below))
             // Getting on and off matter most where flags would collide.
-            feature(stop, hex).apply { addStringProperty("icon", image); addNumberProperty("rank", if (i == 0 || i == flags.lastIndex) 0 else max(1, i)) }
+            feature(stop, hex).apply {
+                addStringProperty("icon", image)
+                addStringProperty("anchor", if (below) "top" else "bottom")
+                addNumberProperty("rank", if (i == 0 || i == flags.lastIndex) 0 else max(1, i))
+            }
         }
         style.addSource(GeoJsonSource("ride-path", FeatureCollection.fromFeatures(paths)))
         style.addSource(GeoJsonSource("ride-points", FeatureCollection.fromFeatures(points)))
@@ -160,7 +168,7 @@ object Stops {
         style.addLayer(
             SymbolLayer("ride-tags", "ride-flags").withProperties(
                 PropertyFactory.iconImage(Expression.get("icon")),
-                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconAnchor(Expression.get("anchor")),
                 PropertyFactory.symbolSortKey(Expression.get("rank")),
                 PropertyFactory.iconAllowOverlap(true),
             ),
