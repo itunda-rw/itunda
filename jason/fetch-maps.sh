@@ -17,7 +17,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthego
 cp "$WORK/data/korea.pmtiles" "$OUT/korea-2.pmtiles"
 pip install --quiet osmium
 python3 maps/subway.py "$WORK/data/korea.osm.pbf" "$OUT/subway.geojson"
-python3 maps/transit.py "$WORK/data/korea.osm.pbf" "$OUT/transit.json"
+python3 maps/transit.py "$WORK/data/korea.osm.pbf" "$OUT/transit-2.json"
 python3 maps/index.py "$WORK/data/korea.osm.pbf" "$OUT/places.db" $SOUTH $WEST $NORTH $EAST
 python3 maps/roads.py "$WORK/data/korea.osm.pbf" "$OUT/roads.bin" $SOUTH $WEST $NORTH $EAST
 rm -rf "$WORK"

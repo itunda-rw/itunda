@@ -48,8 +48,12 @@ class Stations(osmium.SimpleHandler):
         super().__init__()
         self.wanted = wanted
         self.found = {}
+        self.exits = []
 
     def node(self, n):
+        ref = n.tags.get("ref") or ""
+        if n.tags.get("railway") == "subway_entrance" and ref:
+            self.exits.append([ref, round(n.location.lat, 5), round(n.location.lon, 5)])
         if n.id not in self.wanted:
             return
         name = n.tags.get("name:ko") or n.tags.get("name") or ""
@@ -71,7 +75,7 @@ for line in relations.lines:
     if len(stops) >= 2:
         out.append({"name": line["name"], "colour": line["colour"], "stops": stops})
 with open(sys.argv[2], "w", encoding="utf-8") as f:
-    json.dump({"lines": out}, f, ensure_ascii=False, separators=(",", ":"))
-print(len(out), "lines")
+    json.dump({"lines": out, "exits": stations.exits}, f, ensure_ascii=False, separators=(",", ":"))
+print(len(out), "lines", len(stations.exits), "exits")
 if len(out) < 20:
     sys.exit("far too few lines: the data is wrong")
