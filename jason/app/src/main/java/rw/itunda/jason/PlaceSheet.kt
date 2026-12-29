@@ -58,6 +58,7 @@ class PlaceSheet(
         if (place.kind == "bus_stop" || place.kind == "station") {
             view.addView(liveSection(context, looks, place), LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(8) })
         }
+        if (place.kind == "station") view.addView(nextTrains(context, looks, place.name))
         if (place.kind == "bus_stop") buses(place)
         val waiting = when {
             from != null -> Art.lead(context, "face-think", "가는 길 찾는 중…", 22)
@@ -73,7 +74,7 @@ class PlaceSheet(
                 By.entries.mapNotNull { by -> router?.route(from.first, from.second, place.lat, place.lon, by)?.let { by to it } }
             }.getOrDefault(emptyList())
             // By train only when that beats walking all the way.
-            val trips = runCatching { Transit.subway(context)?.choices(from.first, from.second, place.lat, place.lon) }.getOrNull().orEmpty()
+            val trips = runCatching { Transit.subway(context)?.choices(from.first, from.second, place.lat, place.lon)?.map { it.onTime(context) } }.getOrNull().orEmpty()
                 .filter { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.seconds } }
             view.post { if (spot == place) offer(place, ways, trips, note, from) }
         }

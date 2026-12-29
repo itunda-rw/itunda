@@ -8,7 +8,15 @@ data class TransitLine(val name: String, val colour: String, val stops: List<Sto
 data class Stop(val name: String, val lat: Double, val lon: Double)
 
 /** One train: from [stops].first() to [stops].last() without changing. */
-data class Ride(val line: String, val colour: String, val stops: List<Stop>, val seconds: Double = 0.0) {
+data class Ride(
+    val line: String,
+    val colour: String,
+    val stops: List<Stop>,
+    val seconds: Double = 0.0,
+    /** On the platform before it leaves; [scheduled] once it comes from the timetable. */
+    val wait: Double = WAIT,
+    val scheduled: Boolean = false,
+) {
     val count get() = stops.size - 1
 }
 
@@ -46,8 +54,8 @@ fun lineLabel(name: String) = name
     .trim()
 
 /**
- * The quickest way by subway. There are no timetables in the open data, so times come from distance,
- * with a fixed wait for each train and walk for each change.
+ * The quickest way by subway, chosen by distance with a fixed wait for each train and walk for each
+ * change. [Timetable.apply] then puts real departure times on the trains it knows.
  */
 class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList()) {
     private val stations = ArrayList<Stop>()

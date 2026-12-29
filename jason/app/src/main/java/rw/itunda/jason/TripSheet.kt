@@ -82,7 +82,9 @@ class TripSheet(
         list.line(TripBar(context, looks, trip), 14, 20)
         list.addView(divider(), LinearLayout.LayoutParams(-1, looks.dp(8)).apply { topMargin = looks.dp(16) })
         steps(list, trip)
-        list.line(text("시간표가 아니라 거리로 어림한 시간이야. 급행·첫차·막차는 반영 안 했어.", 12f, looks.faint), 14, 20)
+        val note = if (trip.rides.all { it.scheduled }) "지금 출발할 때의 열차 시간표 기준이야. 지연·임시 운행과 음력 공휴일은 반영 안 돼."
+        else "시간표가 없는 구간은 거리로 어림한 시간이야."
+        list.line(text(note, 12f, looks.faint), 14, 20)
         list.addView(View(context), LinearLayout.LayoutParams(-1, looks.dp(20)))
         body.addView(ScrollView(context).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -157,7 +159,7 @@ class TripSheet(
             row(list, foot("🚶"), leg.leaves) {
                 line(text("${off.name}역 하차", 17f, bold = true))
                 if (i < times.lastIndex) {
-                    line(text("${times[i + 1].ride.line}으로 환승 · 걷고 기다리기 약 ${minutes(CHANGE + WAIT)}", 14f, looks.faint), 4)
+                    line(text("${times[i + 1].ride.line}으로 환승 · 걷고 기다리기 약 ${minutes(CHANGE + times[i + 1].ride.wait)}", 14f, looks.faint), 4)
                 } else {
                     trip.exitOut?.let { line(text("${it.number}번 출구로 나가기", 14f, looks.faint), 4) }
                     line(text(metres(trip.walkFrom), 14f, looks.faint), 2)

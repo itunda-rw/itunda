@@ -131,6 +131,7 @@ class MapDeviceTest {
                 shot("$look-city")
                 // Standing at City Hall, so that the card has a way to show.
                 scenario.onActivity { it.standingAt = 37.5663 to 126.9779; it.select(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707)) }
+                Thread.sleep(3000) // The timetable is read the first time a station is opened.
                 shot("$look-place")
                 scenario.onActivity { it.standingAt = 37.4979 to 127.0276; it.select(Spot("홍대입구", "Hongik Univ.", "station", 37.5572, 126.9245)) }
                 var train = false
