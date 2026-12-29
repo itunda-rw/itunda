@@ -43,6 +43,8 @@ class PlaceSheet(
 
     fun show(place: Spot, from: Pair<Double, Double>?, allowed: Boolean) {
         spot = place
+        pickTrain = null
+        openTrip = null
         view.removeAllViews()
         view.visibility = View.VISIBLE
         val head = LinearLayout(context).apply { gravity = Gravity.TOP }
