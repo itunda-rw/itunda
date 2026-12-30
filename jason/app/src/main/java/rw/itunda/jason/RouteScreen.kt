@@ -25,6 +25,7 @@ class RouteActions(
     val showWay: (to: Spot, way: Way, by: By) -> Unit,
     val showTrip: (to: Spot, trip: Trip) -> Unit,
     val guide: (Spot, By) -> Unit,
+    val ride: (Trip) -> Unit,
 )
 
 private const val BUS = 3
@@ -44,6 +45,8 @@ class RouteScreen(
     private var ways: Map<By, Way> = emptyMap()
     private var trips: List<Trip> = emptyList()
     private var buses: List<Trip> = emptyList()
+    /** For the tests. */
+    internal val firstBus get() = buses.firstOrNull()
     private var rail: List<Journey> = emptyList()
     private var tab = 0
     private var asked = 0
@@ -315,7 +318,7 @@ class RouteScreen(
                 line(text("${trip.rides.first().stops.first().name}역 승차  ·  $changes  ·  자세히 ›", 14f, looks.faint), 12)
             }
         }
-        list.line(text(if (trips.all { trip -> trip.rides.all { it.scheduled } }) "열차 시간표 기준이야. 지연은 몰라. 버스는 빠져 있어." else "시간표가 없는 구간은 거리로 어림했어. 버스는 빠져 있어.", 12f, looks.faint), 12, 20)
+        list.line(text(if (trips.all { trip -> trip.rides.all { it.scheduled } }) "열차 시간표 기준이야. 지연은 몰라. 버스는 버스 탭에 있어." else "시간표가 없는 구간은 거리로 어림했어. 버스는 버스 탭에 있어.", 12f, looks.faint), 12, 20)
     }
 
     private fun journeyCard(card: LinearLayout, journey: Journey, place: Int) = with(card) {
@@ -357,18 +360,7 @@ class RouteScreen(
         val goal = to ?: return null
         val trip = found.getOrNull(chosen) ?: return null
         // Guidance follows the phone, so it only makes sense from where they are.
-        val walk = if (from == null) {
-            {
-                val first = trip.rides.first().stops.first()
-                val exit = trip.exitIn
-                dismiss()
-                val bus = trip.rides.first().bus
-                val name = if (bus) first.name else "${first.name}역"
-                actions.guide(Spot(name, "", if (bus) "bus_stop" else "station", exit?.lat ?: first.lat, exit?.lon ?: first.lon), By.Walk)
-            }
-        } else {
-            null
-        }
+        val walk: (() -> Unit)? = if (from == null) ({ dismiss(); actions.ride(trip) }) else null
         return TripSheet(context, looks, goal.name, found, walk, name(from), chosen) { dismiss(); actions.showTrip(goal, trip) }.also { it.show() }
     }
 

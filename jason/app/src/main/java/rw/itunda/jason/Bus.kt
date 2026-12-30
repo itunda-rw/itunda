@@ -110,6 +110,16 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
         return hours.wait(time, along(route)[index] - along(route)[if (back) route.turn else 0], back)
     }
 
+    /** What calls at the stop at a point, with each route's hours for the day and whether it can be caught [at] then. */
+    fun board(lat: Double, lon: Double, at: LocalDateTime): List<Calling> = near(lat, lon, 30.0).flatMap { stop ->
+        calling[stop].orEmpty().mapNotNull { route ->
+            val index = route.stops.indexOf(stop)
+            val ride = ride(route, index, route.stops.lastIndex) ?: return@mapNotNull null
+            val spans = route.hours?.let { if (route.turn in 1..index) it.down else it.up }
+            Calling(ride, spans != null, spans?.get(dayType(at.toLocalDate())), waiting(route, index, 0.0, at) != null)
+        }
+    }.distinctBy { it.ride.line to it.ride.stops.last().name }.sortedWith(compareBy({ !it.running }, { it.ride.line.length }, { it.ride.line }))
+
     private fun ride(route: BusRoute, on: Int, off: Int): Ride? {
         if (off <= on) return null
         val path = route.stops.subList(on, off + 1).map { stops[it] }
@@ -235,6 +245,9 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
         return trips.sortedBy { it.second.seconds }.distinctBy { it.first }.take(limit).map { it.second }
     }
 }
+
+/** A number at a stop: [known] when the route has official hours, [span] today's, [running] if catchable now. */
+data class Calling(val ride: Ride, val known: Boolean, val span: Span?, val running: Boolean)
 
 /** The colours Korean buses are painted, told apart by the shape of the number. */
 internal fun busColour(number: String): String = when {

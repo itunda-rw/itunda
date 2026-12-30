@@ -3,7 +3,6 @@ package rw.itunda.jason
 import android.content.Context
 import android.view.Gravity
 import android.view.View
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.concurrent.thread
@@ -15,6 +14,7 @@ class PlaceSheet(
     private val draw: (DoubleArray) -> Unit,
     private val guide: (Spot, By) -> Unit,
     private val rides: (List<Ride>) -> Unit,
+    private val follow: (Trip) -> Unit,
     private val closed: () -> Unit,
 ) {
     val view = LinearLayout(context).apply {
@@ -87,24 +87,16 @@ class PlaceSheet(
         view.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         thread {
             val bus = BusData.bus(context)
-            val leaving = bus?.from(place.lat, place.lon).orEmpty()
+            val calling = bus?.board(place.lat, place.lon, java.time.LocalDateTime.now()).orEmpty()
             view.post {
                 if (spot != place) return@post
                 box.removeAllViews()
                 val note = when {
                     bus == null -> "버스 자료를 못 받았어. 인터넷을 확인해줘."
-                    leaving.isEmpty() -> "이 정류장의 노선은 아직 지도 자료에 없어."
-                    else -> "누르면 여기부터의 노선이 보여 · 일부 노선은 빠졌을 수 있어"
+                    calling.isEmpty() -> "이 정류장의 노선은 아직 지도 자료에 없어."
+                    else -> "첫차·막차는 출발지 기준이야. 누르면 노선이 보여."
                 }
-                val row = LinearLayout(context)
-                for (ride in leaving) {
-                    val chip = looks.pill("${ride.line}\n${ride.stops.last().name} 방면", 13f, looks.soft, lineColour(ride))
-                    chip.elevation = 0f
-                    chip.maxLines = 2
-                    chip.setOnClickListener { rides(listOf(ride)) }
-                    row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(6) })
-                }
-                box.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+                box.addView(busRows(context, looks, calling) { rides(listOf(it)) })
                 box.addView(text(note, 12f, looks.faint).apply { setPadding(0, looks.dp(6), 0, 0) })
             }
         }
@@ -142,6 +134,7 @@ class PlaceSheet(
                 rides(trip.rides)
             },
             guide = { goal, by -> hide(); guide(goal, by) },
+            ride = { trip -> hide(); follow(trip) },
         )
         return RouteScreen(context, looks, here, to, actions).also { it.show() }
     }

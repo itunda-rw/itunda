@@ -19,6 +19,8 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 
+private const val ROUGH_RIDE = 150f // metres; worse than this cannot tell one stop from the next
+
 /** Turn-by-turn guidance on the map screen: buttons to start, a banner, his voice. Only while the map is open. */
 class Navigator(
     private val activity: Activity,
@@ -34,6 +36,7 @@ class Navigator(
     private var target: Spot? = null
     private var how = By.Walk
     private var guide: Guide? = null
+    private var riding: RideGuide? = null
     private var positions: Positions? = null
     private var heardAny = false
     private var finding = false
@@ -114,15 +117,7 @@ class Navigator(
         stop()
         target = spot
 
-        if (activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
-            ended()
-            return
-        }
-        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER) && !manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-            ended()
-            return show(if (korean) "위치를 켜고 다시 눌러줘." else "Turn location on and tap again.")
-        }
+        if (!allowed()) return
         how = by
         guide = null
         found = 0L
@@ -133,16 +128,74 @@ class Navigator(
         perspective(true)
         show(if (korean) "GPS 잡는 중…" else "Waiting for GPS…", "face-think")
         if (by == By.Drive) say(if (korean) "표지판이랑 신호를 먼저 따라줘." else "Road signs and signals come first.")
-        heardAny = false
-        val source = Positions(manager) { if (!pretending) at(it) }
-        positions = source
-        source.start()
+        val source = listen()
         // Nothing at all after a while: say what helps, and keep listening.
         root.postDelayed({
             if (positions === source && !heardAny && !pretending) {
                 show(if (korean) "위치를 못 잡고 있어. 창가나 밖으로 나가줘." else "No position yet. Try by a window or outside.")
             }
         }, 15_000)
+    }
+
+    /** Permission and location switched on; asks or says what is missing. */
+    private fun allowed(): Boolean {
+        if (activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+            ended()
+            return false
+        }
+        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER) && !manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            ended()
+            show(if (korean) "위치를 켜고 다시 눌러줘." else "Turn location on and tap again.")
+            return false
+        }
+        return true
+    }
+
+    private fun listen(): Positions {
+        heardAny = false
+        val source = Positions(manager) { if (!pretending) at(it) }
+        positions = source
+        source.start()
+        return source
+    }
+
+    /** Along a bus or train journey: what to take, how many stops are left, and a buzz before getting off. */
+    fun ride(trip: Trip) {
+        stop()
+        if (!allowed()) return
+        val guide = RideGuide(trip, System.currentTimeMillis(), korean)
+        riding = guide
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        footer.visibility = View.VISIBLE
+        arrival.text = java.text.SimpleDateFormat("a h:mm", if (korean) Locale.KOREAN else Locale.ENGLISH)
+            .format(java.util.Date(System.currentTimeMillis() + (trip.seconds * 1000).toLong())) + if (korean) " 도착 예정" else " expected"
+        rest.text = trip.rides.joinToString(" → ") { it.said }
+        say(guide.cue())
+        listen()
+        val tick = object : Runnable {
+            override fun run() {
+                if (riding !== guide) return
+                say(guide.tick(System.currentTimeMillis()))
+                root.postDelayed(this, 10_000)
+            }
+        }
+        root.postDelayed(tick, 10_000)
+    }
+
+    private fun say(cue: Cue) {
+        arrow.visibility = View.GONE
+        gap.textSize = 21f
+        gap.text = cue.title
+        road.visibility = View.VISIBLE
+        road.text = cue.detail
+        banner.visibility = View.VISIBLE
+        cue.say?.let(::say)
+        if (cue.buzz) {
+            activity.getSystemService(android.os.Vibrator::class.java)
+                ?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 500, 200, 500), -1))
+        }
+        if (cue.done) finish()
     }
 
     /** A message in the banner, when there is no turn to show. */
@@ -176,6 +229,11 @@ class Navigator(
 
     internal fun at(location: Location) {
         heardAny = true
+        riding?.let { ride ->
+            if (location.hasAccuracy() && location.accuracy > ROUGH_RIDE) return
+            map()?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), 15.5), 700)
+            return say(ride.at(location.latitude, location.longitude, System.currentTimeMillis()))
+        }
         if (location.hasAccuracy() && location.accuracy > SHARP) return rough(location)
         val current = guide ?: return find(location)
         val step = current.update(location.latitude, location.longitude)
@@ -235,6 +293,7 @@ class Navigator(
         positions?.stop()
         positions = null
         guide = null
+        riding = null
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 

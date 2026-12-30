@@ -45,10 +45,10 @@ class MapActivity : Activity() {
     private lateinit var results: LinearLayout
     private lateinit var header: LinearLayout
     private lateinit var side: LinearLayout
-    private lateinit var sheet: PlaceSheet
+    internal lateinit var sheet: PlaceSheet
     internal lateinit var nearby: NearbyPanel
         private set
-    private lateinit var navigator: Navigator
+    internal lateinit var navigator: Navigator
     @Volatile private var asked = ""
     private val scope = MainScope()
     /** What is on the map, kept so that it can be drawn again when the colours change. */
@@ -139,10 +139,14 @@ class MapActivity : Activity() {
             addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
             addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
-        sheet = PlaceSheet(this, looks, { header.visibility = View.VISIBLE; draw(it) }, { spot, by -> guide(spot, by) }, ::drawTrains) { clearMap() }
+        sheet = PlaceSheet(this, looks, { header.visibility = View.VISIBLE; draw(it) }, { spot, by -> guide(spot, by) }, ::drawTrains, ::rideAlong) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, side, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
-        navigator = Navigator(this, root, looks, { map }, ::draw) { header.visibility = View.VISIBLE; side.visibility = View.VISIBLE }
+        navigator = Navigator(this, root, looks, { map }, ::draw) {
+            header.visibility = View.VISIBLE
+            side.visibility = View.VISIBLE
+            if (trains.isNotEmpty()) clearMap()
+        }
         setContentView(root)
         if (!MapStore.ready(this)) offerDownload(root)
     }
@@ -407,27 +411,20 @@ class MapActivity : Activity() {
         )
     }
 
-    /** For the tests: start guidance, and say where the phone is. */
-    internal fun tryGuide(spot: Spot, by: By) {
-        navigator.pretending = true
-        guide(spot, by)
-    }
-
-    internal fun stopGuide() = navigator.stop()
-
-    internal val card get() = sheet
-
-    internal fun pretend(lat: Double, lon: Double, meters: Float = 5f) =
-        navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = meters })
-
-    internal val guidance get() = navigator.words
-
-    private fun guide(spot: Spot, by: By) {
+    internal fun guide(spot: Spot, by: By) {
         nearby.hide()
         sheet.hide()
         header.visibility = View.GONE
         side.visibility = View.GONE
         navigator.start(spot, by)
+    }
+
+    /** A bus or train journey on the map, with word of when to get off. */
+    internal fun rideAlong(trip: Trip) {
+        navigator.ride(trip)
+        sheet.hide()
+        side.visibility = View.GONE
+        drawTrains(trip.rides)
     }
 
     private fun show(intent: Intent) {

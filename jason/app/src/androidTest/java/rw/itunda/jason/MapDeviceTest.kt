@@ -178,7 +178,8 @@ class MapDeviceTest {
                 scenario.onActivity { route!!.choose(3) }
                 shot("$look-bus-ways")
                 var steps: android.app.Dialog? = null
-                scenario.onActivity { steps = route!!.details(0) }
+                var journey: Trip? = null
+                scenario.onActivity { journey = route!!.firstBus; steps = route!!.details(0) }
                 if (steps != null) {
                     Thread.sleep(800)
                     shot("$look-bus-trip")
@@ -189,6 +190,21 @@ class MapDeviceTest {
                 scenario.onActivity { route!!.edit(true) }
                 shot("$look-search")
                 scenario.onActivity { route!!.dismiss() }
+                journey?.let { trip ->
+                    val leg = trip.rides.first()
+                    scenario.onActivity { it.tryRide(trip) }
+                    Thread.sleep(2500)
+                    listOf(leg.stops[0], leg.stops[leg.stops.lastIndex - 1]).forEachIndexed { i, stop ->
+                        if (i > 0) scenario.onActivity { it.pretend(leg.stops[1].lat, leg.stops[1].lon) }
+                        scenario.onActivity { it.pretend(stop.lat, stop.lon) }
+                        shot("$look-riding-$i")
+                    }
+                    var words = ""
+                    scenario.onActivity { words = it.guidance }
+                    Log.i("JasonShot", "riding says: $words")
+                    assertTrue(words, "내려" in words || "타" in words)
+                    scenario.onActivity { it.stopGuide() }
+                }
                 scenario.onActivity { it.standingAt = 37.5663 to 126.9779 }
                 scenario.onActivity { it.tryGuide(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), By.Drive) }
                 Thread.sleep(1500)
