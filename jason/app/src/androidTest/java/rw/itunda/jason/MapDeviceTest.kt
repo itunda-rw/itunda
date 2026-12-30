@@ -292,11 +292,11 @@ class MapDeviceTest {
         across.forEach { trip -> Log.i("JasonShot", "bus to 서울역: ${trip.seconds / 60} min ${trip.rides.joinToString { "${it.line} ${it.stops.first().name}-${it.stops.last().name}" }}") }
         Log.i("JasonShot", "bus search ${System.currentTimeMillis() - started} ms")
         assertTrue("no bus way to 서울역", across.isNotEmpty())
-        val ride = across.first().rides.first()
+        val leg = across.first().rides.first()
         val began = System.currentTimeMillis()
-        val road = Directions.router(context)!!.along(ride.stops)
-        Log.i("JasonShot", "bus road: ${ride.stops.size} stops, ${road.size / 2} points, ${System.currentTimeMillis() - began} ms")
-        assertTrue("the bus line does not follow roads", road.size / 2 > ride.stops.size)
+        val road = Directions.router(context)!!.along(leg.stops)
+        Log.i("JasonShot", "bus road: ${leg.stops.size} stops, ${road.size / 2} points, ${System.currentTimeMillis() - began} ms")
+        assertTrue("the bus line does not follow roads", road.size / 2 > leg.stops.size)
     }
 
     @Test fun theMapDraws() {
