@@ -30,9 +30,9 @@ class TripSheet(
     private val walk: (() -> Unit)?,
     private val from: String = "현재 위치",
     first: Int = 0,
-    private val onMap: () -> Unit = {},
     /** The moment the trips were timed from; the tests fix it. */
     private val opened: LocalDateTime = LocalDateTime.now(),
+    private val onMap: () -> Unit = {},
 ) : Dialog(context, android.R.style.Theme_Material_Light_NoActionBar) {
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val setOff = opened.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
