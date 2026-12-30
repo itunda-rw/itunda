@@ -100,7 +100,7 @@ class RouteScreen(
             }.getOrDefault(emptyMap())
             val long = runCatching { Trains.journeys(context, start.first, start.second, goal.lat, goal.lon) }.getOrDefault(emptyList())
             val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
-            val bus = runCatching { BusData.bus(context)?.journeys(start.first, start.second, goal.lat, goal.lon) { runsAt(it, java.time.LocalTime.now()) } }.getOrNull().orEmpty()
+            val bus = runCatching { BusData.bus(context)?.journeys(start.first, start.second, goal.lat, goal.lon, java.time.LocalDateTime.now())  }.getOrNull().orEmpty()
             body.post {
                 if (mine != asked) return@post
                 buses = bus
@@ -325,7 +325,7 @@ class RouteScreen(
     private fun byBus(list: LinearLayout) {
         val goal = to ?: return
         val night = nightHours(java.time.LocalTime.now())
-        if (night) list.line(text("지금은 심야라 N번 버스만 보여줘.", 14f, looks.faint), 12, 20)
+        if (night) list.line(text("심야라 지금 다니는 버스만 보여줘.", 14f, looks.faint), 12, 20)
         if (buses.isEmpty()) {
             if (night) return list.line(text("지금 갈 수 있는 심야버스를 못 찾았어.", 15f, looks.faint), 16, 20)
             return list.line(text("버스로 가는 길을 못 찾았어. 서울·경기 밖은 빠진 노선이 많아.", 15f, looks.faint), 16, 20)
@@ -339,12 +339,12 @@ class RouteScreen(
                 val changes = if (trip.rides.size == 1) "직통" else "환승 1번"
                 line(text("${clock.format(Date())} – ${arrives(trip.seconds)}  ·  $changes", 14f, looks.faint))
                 trip.rides.forEach { ride ->
-                    line(text("${ride.line}번  ${ride.stops.first().name} 승차 → ${ride.stops.last().name} 하차 (${ride.count}정거장)", 14f), 8)
+                    line(text("${ride.line}번  ${ride.stops.first().name} 승차 → ${ride.stops.last().name} 하차 (${ride.count}정거장, 대기 약 ${(ride.wait / 60).toInt()}분)", 14f), 8)
                 }
                 line(text("도보 ${MapActivity.distance(trip.walkTo + trip.walkFrom)}  ·  지도에서 보기 ›", 14f, looks.faint), 4)
             }
         }
-        list.line(text("서울·경기는 공식 노선 자료(경기는 주로 2023년)야. 배차·교통은 몰라서 시간은 어림이야.", 12f, looks.faint), 12, 20)
+        list.line(text("서울·성남은 공식 배차·첫차·막차 기준, 다른 곳 대기는 어림이야. 교통은 반영 못 해.", 12f, looks.faint), 12, 20)
     }
 
     private fun details(chosen: Int) {

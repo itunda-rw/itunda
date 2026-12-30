@@ -20,6 +20,13 @@ private const val HOLIDAY = 4
 /** Holidays on the same date every year. The lunar ones and make-up days are not known here. */
 private val HOLIDAYS = setOf("1-1", "3-1", "5-5", "6-6", "8-15", "10-3", "10-9", "12-25")
 
+/** 0 a weekday, 1 a Saturday, 2 a Sunday or fixed holiday. */
+internal fun dayType(date: LocalDate) = when {
+    date.dayOfWeek == DayOfWeek.SUNDAY || "${date.monthValue}-${date.dayOfMonth}" in HOLIDAYS -> 2
+    date.dayOfWeek == DayOfWeek.SATURDAY -> 1
+    else -> 0
+}
+
 /**
  * The published train timetables (Seoul Metro lines 1-9 and Korail's lines around them), packed into the
  * app by tools/timetable.py. Scheduled times only: it knows nothing of delays.
@@ -55,11 +62,7 @@ class Timetable(data: InputStream) {
         return dayOf(date) to minute
     }
 
-    private fun dayOf(date: LocalDate) = when {
-        date.dayOfWeek == DayOfWeek.SUNDAY || "${date.monthValue}-${date.dayOfMonth}" in HOLIDAYS -> HOLIDAY
-        date.dayOfWeek == DayOfWeek.SATURDAY -> SATURDAY
-        else -> 1
-    }
+    private fun dayOf(date: LocalDate) = listOf(1, SATURDAY, HOLIDAY)[dayType(date)]
 
     /**
      * The first arrival at [to] by a train of [line] leaving [from] at [now] or later: minutes from now until

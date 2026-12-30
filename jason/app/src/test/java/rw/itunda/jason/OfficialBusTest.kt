@@ -46,7 +46,30 @@ class OfficialBusTest {
         assertTrue(!runsAt(day, at3) && runsAt(night, at3) && runsAt(day, noon))
         val stops = listOf(Stop("가", 37.0, 127.0), Stop("나", 37.05, 127.0))
         val small = Bus(stops, listOf(day))
-        assertTrue(small.journeys(37.0, 127.0, 37.05, 127.0) { runsAt(it, at3) }.isEmpty())
-        assertTrue(small.journeys(37.0, 127.0, 37.05, 127.0) { runsAt(it, noon) }.isNotEmpty())
+        val date = java.time.LocalDate.of(2026, 12, 30)
+        assertTrue(small.journeys(37.0, 127.0, 37.05, 127.0, date.atTime(at3)).isEmpty())
+        assertTrue(small.journeys(37.0, 127.0, 37.05, 127.0, date.atTime(noon)).isNotEmpty())
+    }
+
+    @Test fun waitsByTheRoutesOwnHours() {
+        // A weekday route every 20 minutes, 10 in rush hour, 05:00 to 00:30; none at weekends.
+        val hours = Hours(spans("20,10,300,30;;"), spans("20,10,300,30;;"))
+        val wednesday = java.time.LocalDate.of(2026, 12, 30)
+        fun at(hour: Int, minute: Int, along: Double = 0.0) = hours.wait(wednesday.atTime(hour, minute), along, false)
+        assertEquals(600.0, at(12, 0)!!, 0.0)
+        assertEquals(300.0, at(8, 0)!!, 0.0)
+        assertEquals(1200.0, at(4, 40)!!, 0.0) // the first bus
+        assertEquals(null, at(3, 0))
+        assertEquals(600.0, at(0, 20)!!, 0.0) // Tuesday's last buses, past midnight
+        assertEquals(null, at(0, 45))
+        assertEquals(600.0, at(0, 45, along = 1800.0)!!, 0.0) // half an hour down the line it has not passed yet
+        assertEquals(null, hours.wait(java.time.LocalDate.of(2027, 1, 2).atTime(12, 0), 0.0, false))
+    }
+
+    @Test fun carriesTheOfficialHours() {
+        val seoul = bus.routes.first { it.number == "0017" }
+        assertEquals(Span(13, 0, 300, 1395), seoul.hours!!.up[0])
+        // Seongnam's route 240: every 9 minutes on a weekday, 7 in rush hour, 05:00 to 23:00 from its start.
+        assertTrue(bus.routes.any { it.number == "240" && it.hours?.up?.get(0) == Span(9, 7, 300, 1380) })
     }
 }
