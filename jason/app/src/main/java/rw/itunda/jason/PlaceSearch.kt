@@ -55,6 +55,13 @@ object PlaceSearch {
         return closest(found, kinds, lat, lon, limit)
     }
 
+    /** Everything named within a few hundred metres of a point. Call off the main thread. */
+    fun nearest(context: Context, lat: Double, lon: Double): List<Spot> = query(
+        context,
+        "lat BETWEEN CAST(? AS REAL) AND CAST(? AS REAL) AND lon BETWEEN CAST(? AS REAL) AND CAST(? AS REAL)",
+        arrayOf(lat - 0.003, lat + 0.003, lon - 0.004, lon + 0.004).map { it.toString() }.toTypedArray(),
+    )
+
     fun closest(list: List<Spot>, kinds: Set<String>, lat: Double, lon: Double, limit: Int = 5): List<Spot> =
         list.asSequence().filter { it.kind in kinds }.map { it to meters(lat, lon, it.lat, it.lon) }
             .filter { it.second <= 3_000 }.sortedBy { it.second }.map { it.first }

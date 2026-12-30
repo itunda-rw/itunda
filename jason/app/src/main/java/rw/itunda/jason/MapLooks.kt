@@ -68,6 +68,7 @@ class MapLooks(private val context: Context, val dark: Boolean) {
 
 /** What a kind of place from the map data is called. */
 fun kindName(kind: String): String = when (kind) {
+    "pin" -> "선택한 위치"
     "cafe" -> "카페"
     "restaurant" -> "음식점"
     "fast_food" -> "패스트푸드"

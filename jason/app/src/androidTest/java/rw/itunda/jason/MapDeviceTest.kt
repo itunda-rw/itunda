@@ -292,6 +292,10 @@ class MapDeviceTest {
                 Thread.sleep(1000)
                 scenario.onActivity { it.nearby.moved() }
                 shot("$look-cafes")
+                // A long press names the spot after what is beside it.
+                scenario.onActivity { it.standingAt = 37.4979 to 127.0276; it.pinned(37.4340, 127.1300) }
+                Thread.sleep(3000)
+                shot("$look-pin")
             }
         }
     }

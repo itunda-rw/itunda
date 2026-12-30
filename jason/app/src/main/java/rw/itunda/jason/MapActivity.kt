@@ -83,7 +83,7 @@ class MapActivity : Activity() {
                 .zoom(if (here == null) 11.0 else 15.5).build()
             loaded.addOnMapClickListener { tapped(it) }
             loaded.addOnCameraIdleListener { if (ready) BusStops.show(this, loaded, ::onMain) }
-            loaded.addOnMapLongClickListener { select(Spot("선택한 위치", "", "", it.latitude, it.longitude)); true }
+            loaded.addOnMapLongClickListener { pinned(it.latitude, it.longitude); true }
             loaded.setOnMarkerClickListener { marker ->
                 marked.firstOrNull { it.lat == marker.position.latitude && it.lon == marker.position.longitude }?.let(::open)
                 true

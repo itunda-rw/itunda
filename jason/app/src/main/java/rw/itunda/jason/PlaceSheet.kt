@@ -67,6 +67,10 @@ class PlaceSheet(
         }
         val note = text(waiting, 14f, looks.faint).apply { setPadding(0, looks.dp(10), 0, 0) }
         view.addView(note)
+        // Until a way is found, the two ends can still be chosen.
+        val ends = LinearLayout(context)
+        endButtons(ends, place, from)
+        view.addView(ends, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         if (from == null) return
         thread {
             val ways = runCatching {
@@ -76,8 +80,22 @@ class PlaceSheet(
             // By train only when that beats walking all the way.
             val trips = runCatching { Transit.subway(context)?.ways(context, from.first, from.second, place.lat, place.lon) }.getOrNull().orEmpty()
                 .filter { trip -> ways.none { it.first == By.Walk && it.second.seconds <= trip.door } }
-            view.post { if (spot == place) offer(place, ways, trips, note, from) }
+            view.post { if (spot == place) offer(place, ways, trips, note, ends, from) }
         }
+    }
+
+    /** 출발 and 도착, as Korean map apps have them: a way from this place, or to it. */
+    private fun endButtons(row: LinearLayout, place: Spot, here: Pair<Double, Double>?) {
+        fun add(words: String, tap: () -> Unit) {
+            val pill = looks.pill(words, 16f, looks.soft).apply {
+                elevation = 0f
+                setPadding(looks.dp(16), looks.dp(13), looks.dp(16), looks.dp(13))
+                setOnClickListener { tap() }
+            }
+            row.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(6) })
+        }
+        add("출발") { directions(null, here, place) }
+        add("도착") { directions(place, here) }
     }
 
     /** The numbers that call at this stop; tapping one draws where it goes from here. */
@@ -122,7 +140,7 @@ class PlaceSheet(
     }
 
     /** The 길찾기 screen, towards [to] when a place is already chosen. */
-    fun directions(to: Spot?, here: Pair<Double, Double>?): RouteScreen {
+    fun directions(to: Spot?, here: Pair<Double, Double>?, start: Spot? = null): RouteScreen {
         val actions = RouteActions(
             showWay = { goal, way, by ->
                 draw(way.line)
@@ -136,7 +154,7 @@ class PlaceSheet(
             guide = { goal, by -> hide(); guide(goal, by) },
             ride = { trip -> hide(); follow(trip) },
         )
-        return RouteScreen(context, looks, here, to, actions).also { it.show() }
+        return RouteScreen(context, looks, here, to, actions, start).also { it.show() }
     }
 
     /** A small card under a way drawn on the map: what it is, back to 길찾기, or close. */
@@ -163,7 +181,7 @@ class PlaceSheet(
     internal fun tripAt(trips: List<Trip>, now: java.time.LocalDateTime): android.app.Dialog =
         TripSheet(context, looks, "서울역", trips, null, opened = now).also { it.show() }
 
-    private fun offer(place: Spot, ways: List<Pair<By, Way>>, trips: List<Trip>, note: TextView, from: Pair<Double, Double>) {
+    private fun offer(place: Spot, ways: List<Pair<By, Way>>, trips: List<Trip>, note: TextView, ends: View, from: Pair<Double, Double>) {
         val trip = trips.firstOrNull()
         pickTrain = null
         openTrip = null
@@ -173,6 +191,7 @@ class PlaceSheet(
         }
         // The caveats are on the trip's own page; here they would only be noise.
         note.visibility = View.GONE
+        ends.visibility = View.GONE
         val choices = LinearLayout(context)
         val steps = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         val start = looks.pill("안내 시작", 17f, looks.accent, looks.onAccent).apply { setPadding(0, looks.dp(13), 0, looks.dp(13)) }
@@ -226,7 +245,7 @@ class PlaceSheet(
                 steps.setOnClickListener { details() }
                 steps.visibility = View.VISIBLE
                 rides(trip.rides)
-                start.text = "${trip.rides.first().stops.first().name}역까지 걷기 안내"
+                start.text = "${trip.rides.first().stops.first().name}역 걷기 안내"
                 start.setOnClickListener { walkToStation() }
             }
             chip.setOnClickListener { pick() }
@@ -237,10 +256,8 @@ class PlaceSheet(
         view.addView(choices, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         view.addView(steps, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(10) })
         val bottom = LinearLayout(context)
-        val route = looks.pill("길찾기", 17f, looks.soft).apply { elevation = 0f; setPadding(looks.dp(18), looks.dp(13), looks.dp(18), looks.dp(13)) }
-        route.setOnClickListener { directions(place, from) }
-        bottom.addView(route)
-        bottom.addView(start, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = looks.dp(8) })
+        endButtons(bottom, place, from)
+        bottom.addView(start, LinearLayout.LayoutParams(0, -2, 1f))
         view.addView(bottom, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(12) })
         // Walking when it is a short stroll, otherwise the car.
         val walk = shown.indexOfFirst { it.first == By.Walk && it.second.seconds <= 20 * 60 }

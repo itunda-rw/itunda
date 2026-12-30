@@ -41,8 +41,10 @@ class RouteScreen(
     private val here: Pair<Double, Double>?,
     private var to: Spot?,
     private val actions: RouteActions,
+    /** A start already chosen, from a place's 출발 button. */
+    start: Spot? = null,
 ) : Dialog(context, android.R.style.Theme_Material_Light_NoActionBar) {
-    private var from: Spot? = null
+    private var from: Spot? = start
     private var ways: Map<By, Way> = emptyMap()
     private var trips: List<Trip> = emptyList()
     private var buses: List<Trip> = emptyList()
