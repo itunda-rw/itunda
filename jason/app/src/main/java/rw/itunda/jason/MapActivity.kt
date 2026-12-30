@@ -390,8 +390,10 @@ class MapActivity : Activity() {
         if (all.size < 2) return
         // After the card has its new height, so that the whole ride shows in what is left above it.
         sheet.view.post {
-            val below = (sheet.view.height + looks.dp(24)).coerceAtMost(view.height * 4 / 5)
-            map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(40), looks.dp(48), looks.dp(40), below))
+            // Guidance has a banner above and a bar below in place of the card.
+            val above = looks.dp(if (sheet.shown) 48 else 190)
+            val below = if (sheet.shown) (sheet.view.height + looks.dp(24)).coerceAtMost(view.height * 4 / 5) else looks.dp(150)
+            map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(56), above, looks.dp(56), below))
         }
     }
 
