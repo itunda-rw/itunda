@@ -129,6 +129,11 @@ def style(look):
               {"icon-image": icon, "icon-padding": 8, "text-field": ["get", "name"], "text-font": FONT, "text-size": 11.5,
                "text-offset": [0, 1.0], "text-anchor": "top", "text-max-width": 8, "text-optional": True},
               {"text-color": look["text"], "text-halo-color": look["halo"], "text-halo-width": 1.6}, minzoom=12.5, maxzoom=15),
+        # Businesses OpenStreetMap does not have, from Overture.
+        {"id": "more-dot", "type": "symbol", "source": "more", "minzoom": 15,
+         "layout": {"icon-image": icon, "icon-padding": 4, "text-field": ["step", ["zoom"], "", 16, ["get", "name"]], "text-font": FONT,
+                    "text-size": 11.5, "text-offset": [0, 1.0], "text-anchor": "top", "text-max-width": 8, "text-optional": True},
+         "paint": {"text-color": look["text"], "text-halo-color": look["halo"], "text-halo-width": 1.6}},
         words("water-name", "water_name", 13, look["lake"], look, minzoom=9),
         words("peak-name", "peak", 11.5, look["faint"], look, minzoom=11),
         words("place-name", "place", 16, look["place"], look, minzoom=9, maxzoom=16.5),
@@ -138,6 +143,7 @@ def style(look):
         "glyphs": "asset://map/fonts/{fontstack}/{range}.pbf",
         "sources": {
             "itunda": {"type": "vector", "url": "pmtiles://asset://map/rwanda.pmtiles"},
+            "more": {"type": "geojson", "data": "asset://map/more.geojson"},
             "terrain": {"type": "raster-dem", "url": "pmtiles://asset://map/terrain.pmtiles", "encoding": "terrarium", "tileSize": 256},
         },
         "layers": layers,
