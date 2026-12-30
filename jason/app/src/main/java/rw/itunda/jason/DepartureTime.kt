@@ -57,6 +57,6 @@ fun departureRow(context: Context, looks: MapLooks, time: LocalDateTime?, arrivi
     fun add(view: View) = row.addView(view, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
     add(chip("${departureWords(time, LocalDateTime.now(), arriving)}  ⌄") { pick(arriving) })
     add(chip(if (arriving) "출발 시간" else "도착 시간") { pick(!arriving) })
-    if (time != null) add(chip("지금으로") { set(null, false) })
+    if (time != null) add(chip("지금") { set(null, false) })
     return row
 }
