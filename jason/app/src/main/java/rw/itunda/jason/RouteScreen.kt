@@ -50,6 +50,7 @@ class RouteScreen(
     internal val firstBus get() = buses.firstOrNull()
     private var rail: List<Journey> = emptyList()
     private var tab = 0
+    private var order = TripOrder.Best
     /** The time they chose; null for now. It is when to set off, or with [arriving] when to be there. */
     private var leaving: java.time.LocalDateTime? = null
     private var arriving = false
@@ -104,6 +105,7 @@ class RouteScreen(
         val mine = ++asked
         draw()
         if (start == null) return
+        SavedPlaces.routed(context, from, goal)
         val chosen = leaving
         if (arriving && chosen != null) return arriveBy(goal, start, chosen, mine)
         val time = chosen ?: java.time.LocalDateTime.now()
@@ -286,6 +288,11 @@ class RouteScreen(
         fun remembered() {
             results.removeAllViews()
             if (origin && here != null) row(Art.lead(context, "line-pin", "현재 위치"), "") { done(null, true) }
+            if (!origin) {
+                SavedPlaces.routes(context).forEach { route ->
+                    row(Art.lead(context, "line-compass", "${name(route.from)} → ${route.to.name}"), "최근 경로") { again(route) }
+                }
+            }
             SavedPlaces.all(context).forEach { (tag, spot) -> row(Art.lead(context, SavedPlaces.art(tag), spot.name), kindName(spot.kind)) { done(spot, true) } }
             SavedPlaces.recent(context).forEach { spot -> row(Art.lead(context, "clock", spot.name), kindName(spot.kind)) { done(spot, true) } }
         }
@@ -312,6 +319,15 @@ class RouteScreen(
         })
         input.requestFocus()
         input.post { context.getSystemService(InputMethodManager::class.java).showSoftInput(input, 0) }
+    }
+
+    /** A way looked up before, both ends at once. */
+    private fun again(route: SavedPlaces.Route) {
+        editing = null
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(body.windowToken, 0)
+        from = route.from
+        to = route.to
+        work()
     }
 
     /** Leaves the search, keeping [spot] when one was [picked]. */
@@ -390,12 +406,22 @@ class RouteScreen(
             if (night) return list.line(text("지금 갈 수 있는 심야버스를 못 찾았어.", 15f, looks.faint), 16, 20)
             return list.line(text("버스로 가는 길을 못 찾았어. 서울·경기 밖은 빠진 노선이 많아.", 15f, looks.faint), 16, 20)
         }
-        buses.forEachIndexed { i, trip ->
+        val orders = LinearLayout(context)
+        TripOrder.entries.forEach { each ->
+            orders.addView(
+                looks.pill(each.words, 13f, if (each == order) looks.accent else looks.soft, if (each == order) looks.onAccent else looks.text)
+                    .apply { elevation = 0f; setOnClickListener { order = each; draw() } },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) },
+            )
+        }
+        list.line(orders, 0, 12)
+        val shown = order.sorted(buses)
+        shown.forEachIndexed { i, trip ->
             card(list) {
-                setOnClickListener { details(i, buses) }
+                setOnClickListener { details(i, shown) }
                 val mix = trip.rides.any { !it.bus }
                 val kind = if (mix) "버스+지하철" else if (trip.rides.size == 1) "직통" else "다른 길"
-                line(text(if (i == 0) "최적" + if (mix) "  ·  버스+지하철" else "" else kind, 13f, looks.accent, true))
+                line(text(if (i == 0) order.words + if (mix) "  ·  버스+지하철" else "" else kind, 13f, looks.accent, true))
                 line(text(duration(trip.door, true), 28f, bold = true), 2)
                 val changes = if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번"
                 line(text("${arrives(trip.hold)} – ${arrives(trip.seconds)}  ·  $changes", 14f, looks.faint))

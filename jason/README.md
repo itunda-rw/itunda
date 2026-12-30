@@ -49,3 +49,4 @@ Seoul bus riding times are the measured ones for the hour and kind of day (data.
 The route screen also takes an arrival time and shows when to set out for each way of going.
 The chat answers the same question: "3시까지 서울역 가려면 언제 나가?"
 He then offers to call you ten minutes before it is time to go.
+The route screen keeps the last few ways looked up, and sorts bus ways by time, changes or walking.

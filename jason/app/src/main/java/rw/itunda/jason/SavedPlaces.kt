@@ -60,6 +60,22 @@ object SavedPlaces {
 
     fun recent(context: Context): List<Spot> = read(context, "recent").map { it.spot }
 
+    /** A way they looked up: [from] is null for wherever they were. */
+    data class Route(val from: Spot?, val to: Spot)
+
+    fun routes(context: Context): List<Route> = read(context, "routes").let { list ->
+        list.indices.filter { list[it].tag == "to" }.map { i -> Route(list.getOrNull(i - 1)?.takeIf { it.tag == "from" }?.spot, list[i].spot) }
+    }
+
+    fun routed(context: Context, from: Spot?, to: Spot) {
+        if (to.name == "현재 위치" || to.name == "선택한 위치" || from?.name == "선택한 위치") return
+        val kept = (listOf(Route(from, to)) + routes(context).filterNot { sameRoute(it, Route(from, to)) }).take(RECENT / 2)
+        write(context, "routes", kept.flatMap { listOfNotNull(it.from?.let { spot -> Saved("from", spot) }, Saved("to", it.to)) })
+    }
+
+    private fun sameRoute(a: Route, b: Route) = same(a.to, b.to) &&
+        (a.from == null && b.from == null || a.from != null && b.from != null && same(a.from, b.from))
+
     fun looked(context: Context, spot: Spot) {
         if (spot.name == "선택한 위치") return
         write(context, "recent", (listOf(Saved("", spot)) + read(context, "recent").filterNot { same(it.spot, spot) }).take(RECENT))
