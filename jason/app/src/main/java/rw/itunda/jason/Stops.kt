@@ -134,7 +134,8 @@ object Stops {
             addStringProperty("name", stop.name)
         }
         val paths = rides.map { ride ->
-            Feature.fromGeometry(LineString.fromLngLats(ride.stops.map(::at))).apply { addStringProperty("colour", ride.colour) }
+            val road = ride.path?.let { p -> (0 until p.size / 2).map { Point.fromLngLat(p[it * 2 + 1], p[it * 2]) } }
+            Feature.fromGeometry(LineString.fromLngLats(road ?: ride.stops.map(::at))).apply { addStringProperty("colour", ride.colour) }
         }
         val points = rides.flatMap { ride -> ride.stops.map { feature(it, ride.colour) } }
         val flags = rides.mapIndexed { i, ride -> Triple(ride.stops.first(), (if (i == 0) "승차 " else "환승 ") + ride.stops.first().name, ride.colour) } +

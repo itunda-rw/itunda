@@ -19,6 +19,8 @@ data class Ride(
     /** Walking over from the train before; unused on the first. */
     val change: Double = CHANGE,
     val bus: Boolean = false,
+    /** The line to draw along the roads, as lat, lon pairs; straight from stop to stop without it. */
+    val path: DoubleArray? = null,
 ) {
     val count get() = stops.size - 1
 }

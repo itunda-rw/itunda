@@ -377,6 +377,11 @@ class MapActivity : Activity() {
         trains = rides
         line = null
         redraw()
+        // Straight lines at once; the buses' roads follow when worked out, if this ride is still shown.
+        if (rides.any { it.bus }) thread {
+            val followed = onRoads(applicationContext, rides)
+            runOnUiThread { if (trains === rides) { trains = followed; redraw() } }
+        }
         val all = rides.flatMap { ride -> ride.stops.map { LatLng(it.lat, it.lon) } }
         if (all.size < 2) return
         // After the card has its new height, so that the whole ride shows in what is left above it.

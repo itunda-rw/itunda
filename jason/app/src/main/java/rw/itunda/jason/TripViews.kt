@@ -96,12 +96,13 @@ class Rail(context: Context, private val colour: Int, private val dotted: Boolea
     }
 }
 
-/** A bus journey's legs at a glance: each number with where to board it, then where to get off. */
+/** A journey's legs at a glance: each line or number with where to board it, then where to get off. */
 class BusLegs(context: Context, looks: MapLooks, trip: Trip) : LinearLayout(context) {
     init {
         orientation = VERTICAL
-        trip.rides.forEach { row(looks, it.said, lineColour(it), "${it.stops.first().name}  ·  대기 약 ${minutes(it.wait)}") }
-        row(looks, "하차", looks.faint, trip.rides.last().stops.last().name)
+        fun stop(ride: Ride, name: String) = if (ride.bus) name else "${name}역"
+        trip.rides.forEach { row(looks, it.said, lineColour(it), "${stop(it, it.stops.first().name)}  ·  대기 약 ${minutes(it.wait)}") }
+        row(looks, "하차", looks.faint, stop(trip.rides.last(), trip.rides.last().stops.last().name))
     }
 
     private fun row(looks: MapLooks, mark: String, colour: Int, words: String) {
