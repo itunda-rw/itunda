@@ -29,6 +29,8 @@ curl -fsSL --retry 5 --retry-all-errors -o "$WORK/villages.zip" https://datacata
 unzip -q "$WORK/villages.zip" -d "$WORK/villages"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-3.db" "$(find "$WORK/villages" -name '*.shp' | head -1)" "$WORK/overture.geojson" "$OUT/more-1.geojson"
 python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
-python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-1.json.gz"
+python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
+curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"
+PYTHONDONTWRITEBYTECODE=1 python3 -I maps/gtfs.py "$OUT/bus-2.json.gz" "$WORK/kigali-gtfs.zip"
 rm -rf "$WORK"
 ls -l "$OUT"

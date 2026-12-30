@@ -16,9 +16,9 @@ import java.util.zip.GZIPInputStream
  */
 object MapStore {
     private const val FROM = "https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/"
-    private val FILES = listOf("rwanda-3.pmtiles", "places-3.db", "roads-2.bin", "bus-1.json.gz", "terrain-1.pmtiles", "more-1.geojson")
+    private val FILES = listOf("rwanda-3.pmtiles", "places-3.db", "roads-2.bin", "bus-2.json.gz", "terrain-1.pmtiles", "more-1.geojson")
     /** Map files of earlier versions, removed once the new ones are here. */
-    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db")
+    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db", "bus-1.json.gz")
 
     sealed interface State {
         data object Missing : State
@@ -60,7 +60,7 @@ object MapStore {
             (0 until routes.length()).map { i ->
                 val route = routes.getJSONArray(i)
                 val at = route.getJSONArray(2)
-                BusLine(route.getString(0), List(at.length()) { at.getInt(it) })
+                BusLine(route.getString(0), List(at.length()) { at.getInt(it) }, route.optString(3))
             },
         ).also { buses = it }
     }

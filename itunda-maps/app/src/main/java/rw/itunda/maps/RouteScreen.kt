@@ -288,6 +288,9 @@ class RouteScreen(
             add(t("Walk ${distance(trip.walkFrom)} to the end", "Genda ${distance(trip.walkFrom)} usoza"))
         }
         words.forEach { bottom.addView(text(it, 14f), below(6)) }
+        trip.legs.filter { it.year.isNotEmpty() }.forEach { leg ->
+            bottom.addView(text(t("Bus ${leg.number} is from a ${leg.year} survey and may have changed.", "Bisi ${leg.number}: amakuru yo muri ${leg.year}."), 13f, looks.faint), below(6))
+        }
         if (trip.legs.all { leg -> leg.stops.all { Fares.inKigali(it.lat, it.lon) } }) {
             val fare = trip.legs.sumOf { Fares.kigaliBus(it.meters) }
             bottom.addView(text(t("Fare about RWF $fare  ·  RURA April 2026", "Igiciro hafi RWF $fare  ·  RURA 2026"), 14f), below(8))

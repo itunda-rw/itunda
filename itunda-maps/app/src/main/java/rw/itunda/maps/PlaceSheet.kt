@@ -103,7 +103,8 @@ class PlaceSheet(
                 val ahead = text("", 13f, looks.faint).apply { maxLines = 4 }
                 legs.forEach { leg ->
                     numbers.addView(button(leg.number) {
-                        ahead.text = "${leg.number} → " + leg.stops.drop(1).joinToString(", ") { it.name }
+                        val old = if (leg.year.isEmpty()) "" else " (${leg.year})"
+                        ahead.text = "${leg.number}$old → " + leg.stops.drop(1).joinToString(", ") { it.name }
                         thread {
                             val way = followed(runCatching { MapStore.router(context) }.getOrNull(), leg.stops)
                             view.post { if (spot == place) line(way) }

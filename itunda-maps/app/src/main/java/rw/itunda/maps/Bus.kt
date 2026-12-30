@@ -7,10 +7,11 @@ fun followed(router: Router?, stops: List<BusStop>): DoubleArray =
 class BusStop(val name: String, val lat: Double, val lon: Double)
 
 /** One direction of one number: the stops it calls at, in order. */
-class BusLine(val number: String, val stops: List<Int>)
+/** [year] is set when the route comes from an old survey and not from today's map. */
+class BusLine(val number: String, val stops: List<Int>, val year: String = "")
 
 /** One ride: which number, and the stops passed from getting on to getting off. */
-class Leg(val number: String, val stops: List<BusStop>) {
+class Leg(val number: String, val stops: List<BusStop>, val year: String = "") {
     val meters = stops.zipWithNext().sumOf { (a, b) -> PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon) * ROAD }
 }
 
@@ -49,7 +50,7 @@ class Bus(val stops: List<BusStop>, val lines: List<BusLine>) {
         val starts = near(fromLat, fromLon, NEAR)
         val ends = near(toLat, toLon, NEAR)
         if (starts.isEmpty() || ends.isEmpty()) return emptyList()
-        fun leg(line: BusLine, on: Int, off: Int) = Leg(line.number, line.stops.subList(on, off + 1).map { stops[it] })
+        fun leg(line: BusLine, on: Int, off: Int) = Leg(line.number, line.stops.subList(on, off + 1).map { stops[it] }, line.year)
         val found = ArrayList<BusTrip>()
         for (line in lines) {
             var best: BusTrip? = null
