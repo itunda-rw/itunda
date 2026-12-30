@@ -27,4 +27,4 @@ jobs:
           gh release view itunda-maps-data >/dev/null 2>&1 || gh release create itunda-maps-data --prerelease --target "$GITHUB_SHA" \
             --title "itunda Maps: the map of Rwanda" \
             --notes "Downloaded by the itunda Maps app. Map data © OpenStreetMap contributors, available under the Open Database License (ODbL)."
-          gh release upload itunda-maps-data rwanda.pmtiles places.db roads.bin --clobber
+          gh release upload itunda-maps-data rwanda-2.pmtiles places-2.db roads-2.bin bus-1.json.gz --clobber

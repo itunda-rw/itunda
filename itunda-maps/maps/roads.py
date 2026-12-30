@@ -3,6 +3,7 @@
 Format "JRD3", big-endian and laid out so the app can read it straight from the file without loading it:
 header: magic, junctions N, stretches E, names K, banned turns B, shape points P
 N junctions: lat, lon (millionths of a degree)
+Stretch flags: 1 walk, 2 drive forward, 4 drive backward, 8 unpaved
 N flags: 1 on the main walking network, 2 on the main driving network
 E stretches: from, to (int), metres (float), name (int, -1 for none), first shape point (int),
     driving km/h (byte, 0 for no cars), flags (byte: 1 walk, 2 drive forward, 4 drive backward)
@@ -46,6 +47,7 @@ def modes(tags):
     walk = kind not in NO_FOOT and foot not in CLOSED and (not shut or foot in ("yes", "designated"))
     drive = kind in DRIVE and car not in CLOSED and (not shut or car == "yes")
     flags = 1 if walk else 0
+    rough = 8 if tags.get("surface") in UNPAVED or kind == "track" else 0
     if drive:
         one = tags.get("oneway")
         implied = kind == "motorway" or tags.get("junction") == "roundabout"
@@ -55,7 +57,7 @@ def modes(tags):
             flags |= 2
         else:
             flags |= 6
-    return (speed(kind, tags.get("surface")) if drive else 0, flags) if flags else None
+    return (speed(kind, tags.get("surface")) if drive else 0, flags | rough) if flags else None
 
 
 def metres(a, b):

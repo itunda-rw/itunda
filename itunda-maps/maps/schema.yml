@@ -15,6 +15,75 @@ layers:
     include_when:
       natural: water
       waterway: riverbank
+- id: water_name
+  features:
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 9
+    include_when:
+      natural: water
+    attributes:
+    - key: name
+      tag_value: name
+- id: area
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 12
+    include_when:
+      amenity: [school, university, college, hospital, marketplace]
+      landuse: [industrial, commercial, retail]
+      aeroway: aerodrome
+    attributes:
+    - key: class
+      tag_value: amenity
+    - key: aeroway
+      tag_value: aeroway
+- id: runway
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 11
+    include_when:
+      aeroway: [runway, taxiway]
+- id: boundary
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 7
+    include_when:
+      boundary: administrative
+    attributes:
+    - key: level
+      tag_value: admin_level
+- id: house
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      addr:housenumber: __any__
+    attributes:
+    - key: number
+      tag_value: addr:housenumber
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      addr:housenumber: __any__
+    attributes:
+    - key: number
+      tag_value: addr:housenumber
+- id: peak
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 11
+    include_when:
+      natural: [peak, volcano]
+    attributes:
+    - key: name
+      tag_value: name
 - id: green
   features:
   - source: osm
@@ -50,6 +119,8 @@ layers:
       tag_value: name
     - key: surface
       tag_value: surface
+    - key: oneway
+      tag_value: oneway
   - source: osm
     geometry: line
     min_zoom: 8
@@ -62,6 +133,8 @@ layers:
       tag_value: name
     - key: surface
       tag_value: surface
+    - key: oneway
+      tag_value: oneway
 - id: rail
   features:
   - source: osm
@@ -107,7 +180,9 @@ layers:
     geometry: point
     min_zoom: 14
     include_when:
-      amenity: [restaurant, cafe, fast_food, bank, pharmacy, hospital, clinic, dentist, school, university, library, cinema, theatre, police, post_office, fuel, marketplace, motorcycle_taxi]
+      amenity: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
     attributes:
     - key: name
       tag_value: name
@@ -117,7 +192,9 @@ layers:
     geometry: point
     min_zoom: 14
     include_when:
-      shop: [convenience, supermarket, mall, department_store, bakery]
+      shop: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
     attributes:
     - key: name
       tag_value: name
@@ -127,9 +204,119 @@ layers:
     geometry: point
     min_zoom: 14
     include_when:
-      tourism: [attraction, museum, hotel]
+      tourism: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
     attributes:
     - key: name
       tag_value: name
     - key: kind
       tag_value: tourism
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      office: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: office
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      healthcare: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: healthcare
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      leisure: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      amenity: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      shop: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: shop
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      tourism: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      office: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: office
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      healthcare: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: healthcare
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      leisure: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure

@@ -25,12 +25,69 @@
    }
   },
   {
+   "id": "area",
+   "type": "fill",
+   "source": "itunda",
+   "source-layer": "area",
+   "paint": {
+    "fill-color": [
+     "case",
+     [
+      "has",
+      "aeroway"
+     ],
+     "#2a2a3a",
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "school",
+       "university",
+       "college"
+      ],
+      "#26242c",
+      "hospital",
+      "#2f2130",
+      "#232130"
+     ]
+    ]
+   }
+  },
+  {
    "id": "water",
    "type": "fill",
    "source": "itunda",
    "source-layer": "water",
    "paint": {
     "fill-color": "#1d3254"
+   }
+  },
+  {
+   "id": "runway",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "runway",
+   "paint": {
+    "line-color": "#14131c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.5,
+     14,
+     6,
+     18,
+     30
+    ]
    }
   },
   {
@@ -537,6 +594,62 @@
    }
   },
   {
+   "id": "boundary",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "boundary",
+   "filter": [
+    "match",
+    [
+     "get",
+     "level"
+    ],
+    [
+     "2",
+     "4",
+     "6"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "line-color": "#6f67a6",
+    "line-width": 1.2,
+    "line-dasharray": [
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "id": "oneway",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "==",
+    [
+     "get",
+     "oneway"
+    ],
+    "yes"
+   ],
+   "minzoom": 16,
+   "layout": {
+    "symbol-placement": "line",
+    "symbol-spacing": 90,
+    "text-field": ">",
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 15,
+    "text-keep-upright": false
+   },
+   "paint": {
+    "text-color": "#a5a1bd"
+   }
+  },
+  {
    "id": "road-name",
    "type": "symbol",
    "source": "itunda",
@@ -586,7 +699,7 @@
    "type": "symbol",
    "source": "itunda",
    "source-layer": "poi",
-   "minzoom": 16,
+   "minzoom": 15,
    "layout": {
     "icon-image": [
      "match",
@@ -596,7 +709,10 @@
      ],
      [
       "restaurant",
-      "fast_food"
+      "fast_food",
+      "bar",
+      "pub",
+      "food_court"
      ],
      "poi-food",
      [
@@ -614,7 +730,10 @@
      [
       "hospital",
       "clinic",
-      "dentist"
+      "dentist",
+      "doctors",
+      "veterinary",
+      "health_post"
      ],
      "poi-medical",
      [
@@ -622,13 +741,19 @@
      ],
      "poi-pharmacy",
      [
-      "bank"
+      "bank",
+      "atm",
+      "bureau_de_change",
+      "money_transfer",
+      "mobile_money_agent"
      ],
      "poi-bank",
      [
       "school",
       "university",
-      "library"
+      "library",
+      "college",
+      "kindergarten"
      ],
      "poi-school",
      [
@@ -639,7 +764,10 @@
      ],
      "poi-sight",
      [
-      "hotel"
+      "hotel",
+      "guest_house",
+      "motel",
+      "hostel"
      ],
      "poi-hotel",
      [
@@ -656,14 +784,14 @@
      "poi-moto",
      "poi-office"
     ],
-    "icon-padding": 14,
+    "icon-padding": 4,
     "text-field": [
      "step",
      [
       "zoom"
      ],
      "",
-     17,
+     15.5,
      [
       "get",
       "name"
@@ -734,6 +862,72 @@
    },
    "paint": {
     "text-color": "#8f89ff",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "house-number",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "house",
+   "minzoom": 17.5,
+   "layout": {
+    "text-field": [
+     "get",
+     "number"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 10
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "water-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "water_name",
+   "minzoom": 9,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 13
+   },
+   "paint": {
+    "text-color": "#7fa8dc",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "peak-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "peak",
+   "minzoom": 11,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
     "text-halo-color": "#13121b",
     "text-halo-width": 1.6
    }
