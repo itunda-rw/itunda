@@ -103,10 +103,15 @@ class PlaceSheet(
         }
         if (by !in result) by = result.keys.first()
         val way = result.getValue(by)
-        val choices = result.entries.map { (kind, one) ->
-            button("${byName(kind)}  ${duration(one.seconds)}", kind == by) { by = kind; offer(place, result, into, fromName) }
+        // Three share the width, the name over the time, so that none is ever squeezed.
+        val choices = LinearLayout(context)
+        result.forEach { (kind, one) ->
+            val choice = button("${byName(kind)}\n${duration(one.seconds)}", kind == by) { by = kind; offer(place, result, into, fromName) }
+            choice.gravity = Gravity.CENTER
+            choice.setPadding(looks.dp(6), looks.dp(10), looks.dp(6), looks.dp(10))
+            choices.addView(choice, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = looks.dp(6) })
         }
-        into.addView(row(*choices.toTypedArray()))
+        into.addView(choices)
         val start = fromName?.let { t("from $it", "uvuye $it") } ?: t("from where you are", "uvuye aho uri")
         into.addView(text("${distance(way.meters)} $start · ${t("estimate, without traffic", "ni ukugereranya, nta mbogamizi zo mu muhanda")}", 13f, looks.faint), after(8))
         // Guidance follows the phone, so it is only offered from where the phone is.
