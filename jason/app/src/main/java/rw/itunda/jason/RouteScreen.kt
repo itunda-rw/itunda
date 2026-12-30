@@ -146,9 +146,12 @@ class RouteScreen(
                 text = if (icon.isEmpty()) "버스 $words" else Art.lead(context, icon, words, 15)
                 textSize = 11.5f
                 maxLines = 1
-                setPadding(looks.dp(1), looks.dp(10), looks.dp(1), looks.dp(10))
+                setPadding(looks.dp(4), looks.dp(10), looks.dp(4), looks.dp(10))
+                minWidth = 0
+                minimumWidth = 0
             }
-            tabs.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(5) })
+            // As wide as its words, then the spare room shared, so a long time is not cut short.
+            tabs.addView(chip, LinearLayout.LayoutParams(-2, -2, 1f).apply { marginEnd = looks.dp(4) })
         }
         body.line(tabs, 12, 12)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
