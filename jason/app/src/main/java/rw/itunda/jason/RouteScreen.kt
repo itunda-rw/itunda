@@ -49,9 +49,12 @@ class RouteScreen(
     internal val firstBus get() = buses.firstOrNull()
     private var rail: List<Journey> = emptyList()
     private var tab = 0
-    /** When they will set off; null for now. */
+    /** The time they chose; null for now. It is when to set off, or with [arriving] when to be there. */
     private var leaving: java.time.LocalDateTime? = null
-    private fun setOff() = leaving ?: java.time.LocalDateTime.now()
+    private var arriving = false
+    /** With an arrival time, when each tab's way has to set off; a tab is missing if it can no longer make it. */
+    private var departs: Map<Int, java.time.LocalDateTime> = emptyMap()
+    private fun setOff() = departs[tab] ?: leaving?.takeUnless { arriving } ?: java.time.LocalDateTime.now()
     private var asked = 0
     /** The tab to come back to once the ways are worked out again. */
     private var keep: Int? = null
@@ -95,11 +98,14 @@ class RouteScreen(
         trips = emptyList()
         buses = emptyList()
         rail = emptyList()
+        departs = emptyMap()
         worked = false
         val mine = ++asked
         draw()
         if (start == null) return
-        val time = setOff()
+        val chosen = leaving
+        if (arriving && chosen != null) return arriveBy(goal, start, chosen, mine)
+        val time = chosen ?: java.time.LocalDateTime.now()
         thread {
             val found = runCatching {
                 val router = Directions.router(context)
@@ -115,22 +121,79 @@ class RouteScreen(
             }.getOrDefault(emptyList())
             body.post {
                 if (mine != asked) return@post
-                buses = (bus + mixed).sortedBy { it.door }
-                ways = found
-                rail = long
-                trips = metro.filter { trip -> found[By.Walk]?.let { it.seconds > trip.door } ?: true }
-                worked = true
-                val walk = found[By.Walk]
-                tab = keep ?: if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty() || rail.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
-                keep = null
-                draw()
+                show(found, long, metro, bus + mixed)
             }
         }
     }
 
-    internal fun leaveAt(time: java.time.LocalDateTime?) {
+    private fun show(found: Map<By, Way>, long: List<Journey>, metro: List<Trip>, bus: List<Trip>) {
+        buses = bus.sortedBy { it.door }
+        ways = found
+        rail = long
+        trips = metro.filter { trip -> found[By.Walk]?.let { it.seconds > trip.door } ?: true }
+        worked = true
+        val walk = found[By.Walk]
+        tab = keep ?: if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty() || rail.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
+        keep = null
+        draw()
+    }
+
+    /** Every way there by [by], each setting off as late as it can; one that cannot make it is timed from now. */
+    private fun arriveBy(goal: Spot, start: Pair<Double, Double>, by: java.time.LocalDateTime, mine: Int) {
+        thread {
+            val now = java.time.LocalDateTime.now()
+            val off = HashMap<Int, java.time.LocalDateTime>()
+            val found = runCatching {
+                val router = Directions.router(context)
+                By.entries.mapNotNull { how ->
+                    var way = router?.route(start.first, start.second, goal.lat, goal.lon, how) ?: return@mapNotNull null
+                    if (how == By.Drive) way = Traffic.slowed(context, way, start, by.minusSeconds(way.seconds.toLong()))
+                    val at = by.minusSeconds(way.seconds.toLong())
+                    if (at >= now) off[if (how == By.Drive) 1 else 2] = at
+                    how to way
+                }.toMap()
+            }.getOrDefault(emptyMap())
+            val long = runCatching { listOfNotNull(Trains.arrivingBy(context, start.first, start.second, goal.lat, goal.lon, by, now)) }.getOrDefault(emptyList())
+            val metro = runCatching {
+                fun ways(at: java.time.LocalDateTime) = Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon, at).orEmpty()
+                val at = latestStart(by, now) { t -> ways(t).filterNot { trainsOver(it) }.minOfOrNull { it.door } }
+                if (at != null) off[0] = at
+                ways(at ?: now)
+            }.getOrDefault(emptyList())
+            long.firstOrNull()?.let { off[0] = it.leave }
+            val bus = runCatching {
+                val lines = BusData.bus(context)!!
+                fun ways(at: java.time.LocalDateTime) = lines.journeys(start.first, start.second, goal.lat, goal.lon, at)
+                val at = latestStart(by, now) { t -> ways(t).minOfOrNull { it.door } }
+                if (at != null) off[BUS] = at
+                val from = at ?: now
+                val buses = ways(from)
+                val mixed = runCatching {
+                    val alone = (metro + buses).minOfOrNull { it.door } ?: Double.MAX_VALUE
+                    Mixed.find(lines, Transit.subway(context)!!, Timetable.of(context), start.first, start.second, goal.lat, goal.lon, from, alone)
+                }.getOrDefault(emptyList())
+                buses + mixed
+            }.getOrDefault(emptyList())
+            body.post {
+                if (mine != asked) return@post
+                departs = off
+                show(found, long, metro, bus)
+            }
+        }
+    }
+
+    /** "To be there by 15:00, leave at 13:54", or that it is too late for that. */
+    private fun whenToLeave(): String? {
+        val by = leaving?.takeIf { arriving } ?: return null
+        val hour = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+        val at = departs[tab] ?: return "${by.format(hour)}까지는 늦어. 지금 출발하는 길을 보여줄게."
+        return "${by.format(hour)}까지 가려면 ${at.format(hour)}에 출발해."
+    }
+
+    internal fun leaveAt(time: java.time.LocalDateTime?, arrival: Boolean = false) {
         keep = tab
         leaving = time
+        arriving = arrival && time != null
         work()
     }
 
@@ -178,7 +241,9 @@ class RouteScreen(
         }
         body.line(tabs, 12, 12)
         // Walkers take as long at any hour, so only the other ways offer the choice.
-        if (tab != 2) body.line(departureRow(context, looks, leaving, ::leaveAt), 8, 12)
+        // Walking takes as long at any hour, but when to set off still depends on the arrival.
+        body.line(departureRow(context, looks, leaving, arriving, ::leaveAt), 8, 12)
+        whenToLeave()?.let { body.line(text(it, 16f, looks.accent, true), 10, 20) }
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         when (tab) {
             0 -> byTrain(list)

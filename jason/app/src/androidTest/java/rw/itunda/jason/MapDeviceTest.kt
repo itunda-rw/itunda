@@ -223,6 +223,14 @@ class MapDeviceTest {
                 }
                 assertTrue("no ways worked out for tomorrow", worked)
                 shot("$look-planned")
+                scenario.onActivity { route!!.choose(0); route!!.leaveAt(java.time.LocalDate.now().plusDays(1).atTime(15, 0), true) }
+                for (i in 1..150) {
+                    scenario.onActivity { worked = route!!.worked }
+                    if (worked) break
+                    Thread.sleep(200)
+                }
+                assertTrue("no ways worked out to arrive by", worked)
+                shot("$look-arrive")
                 scenario.onActivity { route!!.leaveAt(null) }
                 Thread.sleep(3000)
                 scenario.onActivity { route!!.choose(1) }
