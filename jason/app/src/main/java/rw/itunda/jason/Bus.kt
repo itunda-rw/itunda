@@ -140,7 +140,8 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
     private fun ride(route: BusRoute, on: Int, off: Int, leaving: LocalDateTime?): Ride? {
         if (off <= on) return null
         val path = route.stops.subList(on, off + 1).map { stops[it] }
-        val seconds = riding(route, on, off, leaving).last()?        return Ride(route.number, route.colour.ifEmpty { busColour(route.number) }, path, seconds, wait = BUS_WAIT, change = 0.0, bus = true)
+        val seconds = riding(route, on, off, leaving).last()
+        return Ride(route.number, route.colour.ifEmpty { busColour(route.number) }, path, seconds, wait = BUS_WAIT, change = 0.0, bus = true)
     }
 
     /**
