@@ -264,7 +264,7 @@ class Router(private val file: ByteBuffer) {
             before?.let { earlier ->
                 if (first(junction + 1) - first(junction) > 2) {
                     turnKind(bearing(earlier[earlier.size - 2], earlier.last()), bearing(points[0], points[1]))?.let {
-                        turns.add(Turn(it, meters, name(street(e))))
+                        turns.add(Turn(it, meters, name(street(e)), points[0].first / 1e6, points[0].second / 1e6))
                     }
                 }
             }

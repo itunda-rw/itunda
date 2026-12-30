@@ -79,6 +79,11 @@ class MapDeviceTest {
             }
             assertTrue("no way to Kimironko", ways > 0)
             shot("route")
+            var corners = 0
+            scenario.onActivity { corners = it.routes.ways.values.sumOf { way -> way.turns.count { turn -> turn.by.isNotEmpty() } } }
+            assertTrue("no corner was named after anything", corners > 0)
+            scenario.onActivity { it.routes.stepsForTest() }
+            shot("steps")
             scenario.onActivity { it.routes.close() }
             val street = PlaceSearch.find(context, "KN 4 Ave", -1.9441 to 30.0619)
             assertTrue("streets are not searchable", street.any { it.kind == "street" })
@@ -105,6 +110,17 @@ class MapDeviceTest {
             }
             Thread.sleep(8_000)
             shot("guide")
+            scenario.onActivity {
+                it.navigator.stop()
+                it.getSharedPreferences("map", 0).edit().putBoolean("dark", true).commit()
+            }
+            scenario.recreate()
+            Thread.sleep(8_000)
+            scenario.onActivity { it.move(-2.0300, 30.1500, 15.3) }
+            shot("village-dark")
+            scenario.onActivity { it.tabs.bar.getChildAt(3).performClick() }
+            shot("settings-dark")
+            context.getSharedPreferences("map", 0).edit().remove("dark").commit()
         }
     }
 }

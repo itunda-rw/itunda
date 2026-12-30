@@ -222,7 +222,7 @@ class Navigator(
         finding = true
         val by = how
         thread {
-            val way = runCatching { MapStore.router(activity.applicationContext)?.route(from.latitude, from.longitude, to.lat, to.lon, by, prefer) }.getOrNull()
+            val way = runCatching { MapStore.router(activity.applicationContext)?.route(from.latitude, from.longitude, to.lat, to.lon, by, prefer)?.withLandmarks(activity.applicationContext) }.getOrNull()
             activity.runOnUiThread {
                 finding = false
                 found = System.currentTimeMillis()

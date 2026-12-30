@@ -67,6 +67,14 @@ object PlaceSearch {
         arrayOf(lat - 0.003, lat + 0.003, lon - 0.004, lon + 0.004).map { it.toString() }.toTypedArray(),
     )
 
+    /** What OpenStreetMap itself has around a point, without the listings added from elsewhere. */
+    fun surveyed(context: Context, lat: Double, lon: Double): List<Spot> = query(
+        context,
+        "lat BETWEEN CAST(? AS REAL) AND CAST(? AS REAL) AND lon BETWEEN CAST(? AS REAL) AND CAST(? AS REAL) " +
+            "AND rowid NOT IN (SELECT id FROM added)",
+        arrayOf(lat - 0.001, lat + 0.001, lon - 0.001, lon + 0.001).map { it.toString() }.toTypedArray(),
+    )
+
     fun closest(list: List<Spot>, kinds: Set<String>, lat: Double, lon: Double, limit: Int = 5, within: Double = 3_000.0): List<Spot> =
         list.asSequence().filter { it.kind in kinds }.map { it to meters(lat, lon, it.lat, it.lon) }
             .filter { it.second <= within }.sortedBy { it.second }.map { it.first }

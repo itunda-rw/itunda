@@ -65,4 +65,17 @@ class MapsTest {
         assertEquals(400, Fares.moto(800.0))
         assertEquals(751, Fares.moto(5_000.0))
     }
+
+    @Test
+    fun `a corner is named after what stands on it`() {
+        val around = listOf(
+            Spot("Corner Hotel", "", "hotel", -1.95000, 30.06000),
+            Spot("SP Fuel", "", "fuel", -1.95020, 30.06000),
+            Spot("Far Market", "", "marketplace", -1.95100, 30.06000),
+        )
+        assertEquals("SP Fuel", landmark(around, -1.95, 30.06))
+        assertEquals("", landmark(around, -1.96, 30.06))
+        val turn = Turn(Turning.Right, 100.0, "KN 4 Ave", by = "SP Fuel")
+        assertEquals("turn right by SP Fuel onto KN 4 Ave", turnWords(turn, false))
+    }
 }

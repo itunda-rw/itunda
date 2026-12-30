@@ -8,8 +8,11 @@ import kotlin.math.roundToInt
 
 enum class Turning { Left, Right, BackLeft, BackRight, Around }
 
-/** Turn [at] so many metres along the way, onto [onto] (empty when the road has no name). */
-data class Turn(val kind: Turning, val at: Double, val onto: String)
+/**
+ * Turn [at] so many metres along the way, onto [onto] (empty when the road has no name). [lat] and [lon] are the
+ * junction, and [by] is something standing there that says which one it is.
+ */
+data class Turn(val kind: Turning, val at: Double, val onto: String, val lat: Double = 0.0, val lon: Double = 0.0, val by: String = "")
 
 /** Compass bearing in degrees from one point to the next, both as lat, lon millionths. */
 internal fun bearing(a: Pair<Int, Int>, b: Pair<Int, Int>): Double =
@@ -34,7 +37,8 @@ fun turnWords(turn: Turn, rw: Boolean): String {
         Turning.BackRight -> if (rw) "kata cyane iburyo" else "turn sharp right"
         Turning.Around -> if (rw) "hindukira" else "turn around"
     }
-    return if (turn.onto.isEmpty()) what else if (rw) "$what, ${turn.onto}" else "$what onto ${turn.onto}"
+    val where = if (turn.by.isEmpty()) what else if (rw) "$what hafi ya ${turn.by}" else "$what by ${turn.by}"
+    return if (turn.onto.isEmpty()) where else if (rw) "$where, ${turn.onto}" else "$where onto ${turn.onto}"
 }
 
 /** Metres rounded the way a person says them. */

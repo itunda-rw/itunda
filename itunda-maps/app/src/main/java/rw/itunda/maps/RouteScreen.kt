@@ -59,6 +59,11 @@ class RouteScreen(
         root.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(looks.dp(8), 0, looks.dp(8), looks.dp(8)) })
     }
 
+    internal fun stepsForTest() {
+        steps = true
+        offer()
+    }
+
     internal fun busForTest() {
         mode = Mode.Bus
         head()
@@ -221,7 +226,7 @@ class RouteScreen(
                 // On foot there is nothing to prefer: paved or not, the shortest way is the way.
                 val wanted = if (by == By.Walk) listOf(Prefer.Fastest) else Prefer.entries
                 val result = wanted.mapNotNull { p ->
-                    runCatching { router?.route(start.first, start.second, end.lat, end.lon, by, p) }.getOrNull()?.let { p to it }
+                    runCatching { router?.route(start.first, start.second, end.lat, end.lon, by, p)?.withLandmarks(app) }.getOrNull()?.let { p to it }
                 }.toMap()
                 bottom.post { if (mine == asked) { ways = result; offer() } }
             }
