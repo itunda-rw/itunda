@@ -297,7 +297,7 @@ class RouteScreen(
         if (trips.isEmpty()) return list.line(text("지하철로 가는 길이 없어. 버스는 아직 못 찾아.", 15f, looks.faint), 16, 20)
         trips.forEachIndexed { i, trip ->
             card(list) {
-                val open = View.OnClickListener { details(i) }
+                val open = View.OnClickListener { details(i, trips) }
                 setOnClickListener(open)
                 line(text(if (i == 0) "최적" else "최소환승", 13f, looks.accent, true))
                 line(text(duration(trip.door, true), 28f, bold = true), 2)
@@ -330,38 +330,39 @@ class RouteScreen(
             if (night) return list.line(text("지금 갈 수 있는 심야버스를 못 찾았어.", 15f, looks.faint), 16, 20)
             return list.line(text("버스로 가는 길을 못 찾았어. 서울·경기 밖은 빠진 노선이 많아.", 15f, looks.faint), 16, 20)
         }
-        buses.forEach { trip ->
+        buses.forEachIndexed { i, trip ->
             card(list) {
-                setOnClickListener { dismiss(); actions.showTrip(goal, trip) }
-                val first = trip.rides.first()
-                line(text(trip.rides.joinToString("  →  ") { "${it.line}번" }, 15f, lineColour(first), true))
+                setOnClickListener { details(i, buses) }
+                line(text(if (i == 0) "최적" else if (trip.rides.size == 1) "직통" else "다른 길", 13f, looks.accent, true))
                 line(text(duration(trip.seconds, true), 28f, bold = true), 2)
                 val changes = if (trip.rides.size == 1) "직통" else "환승 1번"
                 line(text("${clock.format(Date())} – ${arrives(trip.seconds)}  ·  $changes", 14f, looks.faint))
-                trip.rides.forEach { ride ->
-                    line(text("${ride.line}번  ${ride.stops.first().name} 승차 → ${ride.stops.last().name} 하차 (${ride.count}정거장, 대기 약 ${(ride.wait / 60).toInt()}분)", 14f), 8)
-                }
-                line(text("도보 ${MapActivity.distance(trip.walkTo + trip.walkFrom)}  ·  지도에서 보기 ›", 14f, looks.faint), 4)
+                line(TripBar(context, looks, trip), 12)
+                line(BusLegs(context, looks, trip), 8)
+                line(text("도보 ${MapActivity.distance(trip.walkTo + trip.walkFrom)}  ·  자세히 ›", 14f, looks.faint), 10)
             }
         }
         list.line(text("서울·성남은 공식 배차·첫차·막차 기준, 다른 곳 대기는 어림이야. 교통은 반영 못 해.", 12f, looks.faint), 12, 20)
     }
 
-    private fun details(chosen: Int) {
-        val goal = to ?: return
-        val trip = trips[chosen]
+    /** The steps of one of [found], by train or bus. Also for the tests. */
+    internal fun details(chosen: Int, found: List<Trip> = buses): android.app.Dialog? {
+        val goal = to ?: return null
+        val trip = found.getOrNull(chosen) ?: return null
         // Guidance follows the phone, so it only makes sense from where they are.
         val walk = if (from == null) {
             {
                 val first = trip.rides.first().stops.first()
                 val exit = trip.exitIn
                 dismiss()
-                actions.guide(Spot("${first.name}역", "", "station", exit?.lat ?: first.lat, exit?.lon ?: first.lon), By.Walk)
+                val bus = trip.rides.first().bus
+                val name = if (bus) first.name else "${first.name}역"
+                actions.guide(Spot(name, "", if (bus) "bus_stop" else "station", exit?.lat ?: first.lat, exit?.lon ?: first.lon), By.Walk)
             }
         } else {
             null
         }
-        TripSheet(context, looks, goal.name, trips, walk, name(from), chosen) { dismiss(); actions.showTrip(goal, trip) }.show()
+        return TripSheet(context, looks, goal.name, found, walk, name(from), chosen) { dismiss(); actions.showTrip(goal, trip) }.also { it.show() }
     }
 
     private fun byRoad(list: LinearLayout, by: By, caveat: String) {

@@ -177,6 +177,13 @@ class MapDeviceTest {
                 shot("$look-route")
                 scenario.onActivity { route!!.choose(3) }
                 shot("$look-bus-ways")
+                var steps: android.app.Dialog? = null
+                scenario.onActivity { steps = route!!.details(0) }
+                if (steps != null) {
+                    Thread.sleep(800)
+                    shot("$look-bus-trip")
+                    scenario.onActivity { steps!!.dismiss() }
+                }
                 scenario.onActivity { route!!.choose(1) }
                 shot("$look-car")
                 scenario.onActivity { route!!.edit(true) }

@@ -15,6 +15,9 @@ fun timed(trip: Trip): List<Timed> {
     }
 }
 
+/** A bus goes by its number. */
+val Ride.said get() = if (bus) "${line}번" else line
+
 /** Walking at either end and each train; waiting and changing are what lies between them. */
 fun stretches(trip: Trip): List<Stretch> =
     listOf(Stretch(trip.walkTo / WALK, null)) + trip.rides.map { Stretch(it.seconds, it) } + Stretch(trip.walkFrom / WALK, null)
@@ -37,7 +40,7 @@ fun fare(trip: Trip): Int? {
 }
 
 /** A line the timetable covers has no train left for one of the legs, so the way shown cannot be taken now. */
-fun trainsOver(trip: Trip) = trip.rides.any { !it.scheduled && Timetable.key(it.line) != null }
+fun trainsOver(trip: Trip) = trip.rides.any { !it.bus && !it.scheduled && Timetable.key(it.line) != null }
 
 internal const val OVER = "지금은 열차가 끊긴 구간이 있어. 첫차 시간을 확인해줘."
 

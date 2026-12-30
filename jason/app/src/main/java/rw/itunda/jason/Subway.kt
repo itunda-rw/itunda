@@ -18,6 +18,7 @@ data class Ride(
     val scheduled: Boolean = false,
     /** Walking over from the train before; unused on the first. */
     val change: Double = CHANGE,
+    val bus: Boolean = false,
 ) {
     val count get() = stops.size - 1
 }

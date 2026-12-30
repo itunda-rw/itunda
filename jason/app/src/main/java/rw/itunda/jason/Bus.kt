@@ -114,7 +114,7 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
         if (off <= on) return null
         val path = route.stops.subList(on, off + 1).map { stops[it] }
         val seconds = path.zipWithNext().sumOf { (a, b) -> PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon) / SPEED + AT_STOP }
-        return Ride(route.number, route.colour.ifEmpty { busColour(route.number) }, path, seconds, wait = BUS_WAIT, change = 0.0)
+        return Ride(route.number, route.colour.ifEmpty { busColour(route.number) }, path, seconds, wait = BUS_WAIT, change = 0.0, bus = true)
     }
 
     /**
