@@ -8,18 +8,24 @@ import java.util.zip.GZIPInputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The bus file beside the map, fetched the first time it is wanted. */
+/** The buses: official Seoul and Gyeonggi routes packed with the app, plus the map file for elsewhere. */
 object BusData {
     private const val FROM = "https://github.com/itunda-rw/itunda/releases/download/jason-map/bus-1.json.gz"
     @Volatile private var loaded: Bus? = null
 
-    /** Null without the file and no way to get it now. Call off the main thread. */
+    /** Without the map file and no way to get it now, only the official routes. Call off the main thread. */
     fun bus(context: Context): Bus? = loaded ?: synchronized(this) {
-        loaded ?: runCatching {
-            val file = File(MapStore.tiles(context).parentFile, "bus-1.json.gz")
-            if (!file.exists()) fetch(file)
-            read(JSONObject(GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() })).also { loaded = it }
-        }.getOrNull()
+        loaded ?: run {
+            val official = runCatching { context.assets.open("buses.bin").use { officialBuses(it) } }.getOrNull()
+            val map = runCatching {
+                val file = File(MapStore.tiles(context).parentFile, "bus-1.json.gz")
+                if (!file.exists()) fetch(file)
+                read(JSONObject(GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() }))
+            }.getOrNull()
+            val all = if (official != null && map != null) withOthers(official, map) else official ?: map
+            // Keep it only when complete, so that a failed download is tried again.
+            all?.also { if (map != null) loaded = it }
+        }
     }
 
     private fun fetch(file: File) {

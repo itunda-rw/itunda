@@ -100,7 +100,7 @@ class RouteScreen(
             }.getOrDefault(emptyMap())
             val long = runCatching { Trains.journeys(context, start.first, start.second, goal.lat, goal.lon) }.getOrDefault(emptyList())
             val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
-            val bus = runCatching { BusData.bus(context)?.direct(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
+            val bus = runCatching { BusData.bus(context)?.journeys(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             body.post {
                 if (mine != asked) return@post
                 buses = bus
@@ -325,20 +325,23 @@ class RouteScreen(
     private fun byBus(list: LinearLayout) {
         val goal = to ?: return
         if (buses.isEmpty()) {
-            return list.line(text("한 번에 가는 버스를 못 찾았어. 지도 자료에 없는 노선도 많아.", 15f, looks.faint), 16, 20)
+            return list.line(text("버스로 가는 길을 못 찾았어. 서울·경기 밖은 빠진 노선이 많아.", 15f, looks.faint), 16, 20)
         }
         buses.forEach { trip ->
-            val ride = trip.rides.single()
             card(list) {
                 setOnClickListener { dismiss(); actions.showTrip(goal, trip) }
-                line(text("${ride.line}번", 15f, lineColour(ride), true))
+                val first = trip.rides.first()
+                line(text(trip.rides.joinToString("  →  ") { "${it.line}번" }, 15f, lineColour(first), true))
                 line(text(duration(trip.seconds, true), 28f, bold = true), 2)
-                line(text("${clock.format(Date())} – ${arrives(trip.seconds)}  ·  ${ride.count}정거장", 14f, looks.faint))
-                line(text("${ride.stops.first().name} 승차  →  ${ride.stops.last().name} 하차", 14f), 8)
+                val changes = if (trip.rides.size == 1) "직통" else "환승 1번"
+                line(text("${clock.format(Date())} – ${arrives(trip.seconds)}  ·  $changes", 14f, looks.faint))
+                trip.rides.forEach { ride ->
+                    line(text("${ride.line}번  ${ride.stops.first().name} 승차 → ${ride.stops.last().name} 하차 (${ride.count}정거장)", 14f), 8)
+                }
                 line(text("도보 ${MapActivity.distance(trip.walkTo + trip.walkFrom)}  ·  지도에서 보기 ›", 14f, looks.faint), 4)
             }
         }
-        list.line(text("배차 시간은 몰라서 대기 7분으로 어림했어. 갈아타는 길은 아직 없어.", 12f, looks.faint), 12, 20)
+        list.line(text("서울·경기는 공식 노선 자료(경기는 주로 2023년)야. 배차·교통은 몰라서 시간은 어림이야.", 12f, looks.faint), 12, 20)
     }
 
     private fun details(chosen: Int) {

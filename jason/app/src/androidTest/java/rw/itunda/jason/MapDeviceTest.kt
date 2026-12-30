@@ -280,6 +280,11 @@ class MapDeviceTest {
         val end = ride.stops[minOf(8, ride.count)]
         val start = ride.stops.first()
         assertTrue(bus.direct(start.lat, start.lon, end.lat, end.lon).isNotEmpty())
+        val started = System.currentTimeMillis()
+        val across = bus.journeys(37.4340, 127.1300, 37.5547, 126.9707)
+        across.forEach { trip -> Log.i("JasonShot", "bus to 서울역: ${trip.seconds / 60} min ${trip.rides.joinToString { "${it.line} ${it.stops.first().name}-${it.stops.last().name}" }}") }
+        Log.i("JasonShot", "bus search ${System.currentTimeMillis() - started} ms")
+        assertTrue("no bus way to 서울역", across.isNotEmpty())
     }
 
     @Test fun theMapDraws() {
