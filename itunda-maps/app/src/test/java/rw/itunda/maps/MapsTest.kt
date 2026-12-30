@@ -40,4 +40,20 @@ class MapsTest {
         assertEquals("1.5 km", distance(1500.0))
         assertTrue(onTheMap(-1.94, 30.06))
     }
+
+    @Test fun findsABusStraightThroughOrWithOneChange() {
+        fun stop(i: Int, j: Int) = BusStop("S$i$j", -1.95 + i * 0.01, 30.06 + j * 0.01)
+        val stops = listOf(stop(0, 0), stop(0, 2), stop(0, 4), stop(2, 4), stop(4, 4))
+        val bus = Bus(stops, listOf(BusLine("101", listOf(0, 1, 2)), BusLine("202", listOf(2, 3, 4))))
+        assertEquals(listOf("101"), bus.trips(-1.95, 30.06, -1.95, 30.08).first().legs.map { it.number })
+        assertEquals(listOf("101", "202"), bus.trips(-1.95, 30.06, -1.91, 30.10).first().legs.map { it.number })
+        assertTrue(bus.trips(-1.91, 30.10, -1.95, 30.06).isEmpty())
+        assertEquals("202", bus.calling(-1.95, 30.10).single().number)
+    }
+
+    @Test fun takesThePavedWayRoundWhenAsked() {
+        val way = router.route(-1.95, 30.06, -1.948, 30.062, By.Drive, Prefer.Shortest)!!
+        assertEquals(445.0, way.meters, 10.0)
+        assertEquals(0.0, way.unpaved, 0.0)
+    }
 }

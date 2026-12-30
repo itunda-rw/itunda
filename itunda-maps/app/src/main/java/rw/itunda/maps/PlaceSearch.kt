@@ -8,9 +8,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** A named spot on the map. */
-data class Spot(val name: String, val english: String, val kind: String, val lat: Double, val lon: Double)
+data class Spot(
+    val name: String, val english: String, val kind: String, val lat: Double, val lon: Double,
+    val phone: String = "", val hours: String = "", val website: String = "", val street: String = "",
+)
 
-private val TOWNS = setOf("city", "town", "suburb", "village")
+private val TOWNS = setOf("city", "town", "suburb", "village", "district", "sector", "cell")
 
 /** The places of the map, searched on the phone. */
 object PlaceSearch {
@@ -27,8 +30,12 @@ object PlaceSearch {
     private fun query(context: Context, where: String, args: Array<String>): List<Spot> {
         if (!available(context)) return emptyList()
         val open = db ?: SQLiteDatabase.openDatabase(MapStore.places(context).path, null, SQLiteDatabase.OPEN_READONLY).also { db = it }
-        return open.rawQuery("SELECT name, english, kind, lat, lon FROM places WHERE $where", args).use { c ->
-            generateSequence { if (c.moveToNext()) Spot(c.getString(0), c.getString(1), c.getString(2), c.getDouble(3), c.getDouble(4)) else null }.toList()
+        return open.rawQuery("SELECT name, english, kind, lat, lon, phone, hours, website, street FROM places WHERE $where", args).use { c ->
+            generateSequence { if (c.moveToNext()) Spot(
+                // Some things worth finding, a fuel station or a moto stand, have no name of their own.
+                c.getString(0).ifEmpty { kindName(c.getString(2)) }, c.getString(1), c.getString(2), c.getDouble(3), c.getDouble(4),
+                c.getString(5), c.getString(6), c.getString(7), c.getString(8),
+            ) else null }.toList()
         }
     }
 

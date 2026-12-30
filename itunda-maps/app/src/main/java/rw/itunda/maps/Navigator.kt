@@ -31,6 +31,7 @@ class Navigator(
     private var speaker: Voice? = null
     private var target: Spot? = null
     private var how = By.Walk
+    private var prefer = Prefer.Fastest
     private var guide: Guide? = null
     private var positions: Positions? = null
     private var heardAny = false
@@ -108,12 +109,13 @@ class Navigator(
         loaded.animateCamera(CameraUpdateFactory.newCameraPosition(ahead.build()), 900)
     }
 
-    fun start(spot: Spot, by: By) {
+    fun start(spot: Spot, by: By, wanted: Prefer = Prefer.Fastest) {
         stop()
         target = spot
 
         if (!allowed()) return
         how = by
+        prefer = wanted
         guide = null
         found = 0L
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -220,7 +222,7 @@ class Navigator(
         finding = true
         val by = how
         thread {
-            val way = runCatching { MapStore.router(activity.applicationContext)?.route(from.latitude, from.longitude, to.lat, to.lon, by) }.getOrNull()
+            val way = runCatching { MapStore.router(activity.applicationContext)?.route(from.latitude, from.longitude, to.lat, to.lon, by, prefer) }.getOrNull()
             activity.runOnUiThread {
                 finding = false
                 found = System.currentTimeMillis()

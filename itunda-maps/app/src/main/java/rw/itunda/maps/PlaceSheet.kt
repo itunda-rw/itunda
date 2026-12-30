@@ -2,21 +2,20 @@ package rw.itunda.maps
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.concurrent.thread
 
-private fun byName(by: By) = when (by) { By.Moto -> t("Moto", "Moto"); By.Drive -> t("Car", "Imodoka"); By.Walk -> t("Walk", "Amaguru") }
-
-/** The card for one place: what it is, how long it takes by moto, car and foot, and a button to be guided there. */
+/** The card for one place: what it is, how to reach it by phone or web, and From and To for directions. */
 class PlaceSheet(
     private val context: Context,
     private val looks: MapLooks,
-    private val draw: (DoubleArray?) -> Unit,
-    private val guide: (Spot, By) -> Unit,
-    private val startFrom: (Spot) -> Unit,
+    private val directions: (Spot?, Spot?) -> Unit,
+    private val line: (DoubleArray?) -> Unit,
     private val closed: () -> Unit,
 ) {
     val view = LinearLayout(context).apply {
@@ -28,13 +27,8 @@ class PlaceSheet(
         isClickable = true
     }
     private var spot: Spot? = null
-    private var by = By.Moto
 
     val shown get() = view.visibility == View.VISIBLE
-
-    /** For the tests: the ways found for the place on the card. */
-    internal var found: Map<By, Way> = emptyMap()
-        private set
 
     private fun text(words: CharSequence, size: Float, color: Int) = TextView(context).apply {
         text = words
@@ -42,9 +36,8 @@ class PlaceSheet(
         setTextColor(color)
     }
 
-    private fun button(words: CharSequence, main: Boolean = false, tap: () -> Unit) =
-        looks.pill("", 15f, if (main) looks.accent else looks.soft, if (main) looks.onAccent else looks.text).apply {
-            text = words
+    private fun button(words: String, main: Boolean = false, tap: () -> Unit) =
+        looks.pill(words, 15f, if (main) looks.accent else looks.soft, if (main) looks.onAccent else looks.text).apply {
             elevation = 0f
             setPadding(looks.dp(16), looks.dp(12), looks.dp(16), looks.dp(12))
             setOnClickListener { tap() }
@@ -52,19 +45,13 @@ class PlaceSheet(
 
     private fun after(top: Int) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(top) }
 
-    private fun row(vararg views: View) = LinearLayout(context).apply {
-        views.forEach { addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) }) }
-    }
-
     fun hide() {
         spot = null
         view.visibility = View.GONE
     }
 
-    /** [from] is where the way starts; [fromName] is set when that is a chosen place rather than the phone. */
-    fun show(place: Spot, from: Pair<Double, Double>?, fromName: String?) {
+    fun show(place: Spot, from: Pair<Double, Double>?) {
         spot = place
-        found = emptyMap()
         view.removeAllViews()
         view.visibility = View.VISIBLE
         val head = LinearLayout(context).apply { gravity = Gravity.TOP }
@@ -73,56 +60,58 @@ class PlaceSheet(
         view.addView(head)
         val far = from?.let { distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.ifEmpty { null }, far).joinToString(" · "), 14f, looks.faint))
-        view.addView(saveRow(place), after(10))
-        val ways = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        ways.addView(
-            text(
-                if (from == null) t("Allow location, or choose a starting place.", "Emera location, cyangwa uhitemo aho uhera.")
-                else Art.lead(context, "face-think", t("Finding the way…", "Ndashaka inzira…"), 22),
-                14f, looks.faint,
-            ),
-        )
-        view.addView(ways, after(10))
-        view.addView(row(button(t("Start from here", "Hera hano")) { startFrom(place) }, button(t("Share", "Sangiza")) { share(place) }), after(10))
-        if (from == null) return
-        thread {
-            val result = runCatching {
-                val router = MapStore.router(context)
-                By.entries.mapNotNull { by -> router?.route(from.first, from.second, place.lat, place.lon, by)?.let { by to it } }.toMap()
-            }.getOrDefault(emptyMap())
-            view.post { if (spot == place) offer(place, result, ways, fromName) }
+        if (place.street.isNotEmpty()) detail(place.street, looks.text) {}
+        if (place.hours.isNotEmpty()) detail(t("Hours", "Amasaha") + ": " + place.hours, looks.text) {}
+        if (place.phone.isNotEmpty()) detail(t("Call", "Hamagara") + " " + place.phone, looks.accent) {
+            open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
+        if (place.website.startsWith("http")) detail(place.website, looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
+        view.addView(saveRow(place), after(10))
+        if (place.kind == "bus_stop") buses(place)
+        val ends = LinearLayout(context)
+        listOf(
+            button(t("From here", "Uve hano")) { directions(place, null) },
+            button(t("To here", "Ujye hano"), main = true) { directions(null, place) },
+            button(t("Share", "Sangiza")) { share(place) },
+        ).forEach { ends.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) }) }
+        view.addView(ends, after(12))
     }
 
-    private fun offer(place: Spot, result: Map<By, Way>, into: LinearLayout, fromName: String?) {
-        found = result
-        into.removeAllViews()
-        if (result.isEmpty()) {
-            into.addView(text(Art.lead(context, "face-sad", t("No way found on the map.", "Nta nzira ibonetse ku ikarita."), 22), 14f, looks.faint))
-            return
+    private fun detail(words: String, color: Int, tap: () -> Unit) {
+        view.addView(text(words, 14f, color).apply { setOnClickListener { tap() } }, after(6))
+    }
+
+    private fun open(intent: Intent) {
+        runCatching { context.startActivity(intent) }
+    }
+
+    /** The numbers that call at this stop; tapping one draws the rest of its way. */
+    private fun buses(place: Spot) {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        view.addView(box, after(10))
+        thread {
+            val legs = runCatching { MapStore.bus(context)?.calling(place.lat, place.lon) }.getOrNull().orEmpty()
+            view.post {
+                if (spot != place) return@post
+                if (legs.isEmpty()) return@post box.addView(text(t("No bus numbers on the map for this stop.", "Nta nimero za bisi kuri iki cyapa."), 13f, looks.faint))
+                val numbers = LinearLayout(context)
+                val ahead = text("", 13f, looks.faint).apply { maxLines = 4 }
+                legs.forEach { leg ->
+                    numbers.addView(button(leg.number) {
+                        ahead.text = "${leg.number} → " + leg.stops.drop(1).joinToString(", ") { it.name }
+                        line(leg.stops.flatMap { listOf(it.lat, it.lon) }.toDoubleArray())
+                    }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(6) })
+                }
+                box.addView(HorizontalScrollView(context).apply { addView(numbers) })
+                box.addView(ahead, after(6))
+            }
         }
-        if (by !in result) by = result.keys.first()
-        val way = result.getValue(by)
-        // Three share the width, the name over the time, so that none is ever squeezed.
-        val choices = LinearLayout(context)
-        result.forEach { (kind, one) ->
-            val choice = button("${byName(kind)}\n${duration(one.seconds)}", kind == by) { by = kind; offer(place, result, into, fromName) }
-            choice.gravity = Gravity.CENTER
-            choice.setPadding(looks.dp(6), looks.dp(10), looks.dp(6), looks.dp(10))
-            choices.addView(choice, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = looks.dp(6) })
-        }
-        into.addView(choices)
-        val start = fromName?.let { t("from $it", "uvuye $it") } ?: t("from where you are", "uvuye aho uri")
-        into.addView(text("${distance(way.meters)} $start · ${t("estimate, without traffic", "ni ukugereranya, nta mbogamizi zo mu muhanda")}", 13f, looks.faint), after(8))
-        // Guidance follows the phone, so it is only offered from where the phone is.
-        if (fromName == null) into.addView(button(t("Start guidance", "Tangira"), main = true) { guide(place, by) }.apply { gravity = Gravity.CENTER }, after(10))
-        draw(way.line)
     }
 
     private fun share(place: Spot) {
         val link = "https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=18/${place.lat}/${place.lon}"
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${place.name}\n$link")
-        context.startActivity(Intent.createChooser(send, t("Share", "Sangiza")))
+        open(Intent.createChooser(send, t("Share", "Sangiza")))
     }
 
     private fun saveRow(place: Spot): LinearLayout {

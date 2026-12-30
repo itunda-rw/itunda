@@ -65,13 +65,32 @@ class MapDeviceTest {
             val found = PlaceSearch.find(context, "kimironko", -1.9441 to 30.0619)
             assertTrue("Kimironko not found", found.isNotEmpty())
             scenario.onActivity { it.select(found.first()) }
-            var ways = emptySet<By>()
-            repeat(60) {
+            shot("card")
+            scenario.onActivity { it.directions(null, found.first()) }
+            var ways = 0
+            repeat(120) {
                 Thread.sleep(500)
-                scenario.onActivity { ways = it.sheet.found.keys }
+                scenario.onActivity { ways = it.routes.ways.size }
             }
-            assertTrue("no way to Kimironko: $ways", By.Moto in ways)
-            shot("way")
+            assertTrue("no way to Kimironko", ways > 0)
+            shot("route")
+            scenario.onActivity { it.routes.close() }
+            val street = PlaceSearch.find(context, "KN 4 Ave", -1.9441 to 30.0619)
+            assertTrue("streets are not searchable", street.any { it.kind == "street" })
+            val bus = MapStore.bus(context)!!
+            assertTrue("no bus lines", bus.lines.size > 30)
+            // The two ends of a real line, so that there is certainly a bus between them.
+            val line = bus.lines.maxBy { it.stops.size }
+            val start = bus.stops[line.stops.first()]
+            val end = bus.stops[line.stops.last()]
+            assertTrue("no bus trip", bus.trips(start.lat, start.lon, end.lat, end.lon).isNotEmpty())
+            scenario.onActivity { it.directions(Spot(start.name, "", "bus_stop", start.lat, start.lon), Spot(end.name, "", "bus_stop", end.lat, end.lon)) }
+            scenario.onActivity { it.routes.busForTest() }
+            shot("bus")
+            scenario.onActivity { it.routes.close() }
+            scenario.onActivity { it.move(-1.9500, 30.0590, 16.2) }
+            shot("street")
+            scenario.onActivity { it.select(found.first()) }
 
             scenario.onActivity { it.navigator.pretending = true; it.guide(found.first(), By.Moto) }
             scenario.onActivity {

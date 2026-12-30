@@ -4,9 +4,11 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import android.os.StatFs
+import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
+import java.util.zip.GZIPInputStream
 
 /**
  * The map of Rwanda, downloaded once from this project's own release and then used offline.
@@ -14,7 +16,7 @@ import java.nio.channels.FileChannel
  */
 object MapStore {
     private const val FROM = "https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/"
-    private val FILES = listOf("rwanda.pmtiles", "places.db", "roads.bin")
+    private val FILES = listOf("rwanda-2.pmtiles", "places-2.db", "roads-2.bin", "bus-1.json.gz")
 
     sealed interface State {
         data object Missing : State
@@ -37,6 +39,23 @@ object MapStore {
     @Synchronized
     fun router(context: Context): Router? = loaded ?: File(dir(context), FILES[2]).takeIf { it.exists() }?.let { file ->
         RandomAccessFile(file, "r").use { Router(it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length())) }.also { loaded = it }
+    }
+
+    private var buses: Bus? = null
+
+    @Synchronized
+    fun bus(context: Context): Bus? = buses ?: File(dir(context), FILES[3]).takeIf { it.exists() }?.let { file ->
+        val all = JSONObject(GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() })
+        val stops = all.getJSONArray("stops")
+        val routes = all.getJSONArray("routes")
+        Bus(
+            (0 until stops.length()).map { stops.getJSONArray(it).let { s -> BusStop(s.getString(0), s.getDouble(1), s.getDouble(2)) } },
+            (0 until routes.length()).map { i ->
+                val route = routes.getJSONArray(i)
+                val at = route.getJSONArray(2)
+                BusLine(route.getString(0), List(at.length()) { at.getInt(it) })
+            },
+        ).also { buses = it }
     }
 
     /** Starts or restarts whatever is not there yet. False when the phone is too full. */

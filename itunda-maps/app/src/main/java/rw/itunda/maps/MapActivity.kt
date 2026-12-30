@@ -44,7 +44,8 @@ class MapActivity : Activity() {
     private lateinit var results: LinearLayout
     private lateinit var header: LinearLayout
     private lateinit var side: LinearLayout
-    private lateinit var starting: TextView
+    internal lateinit var routes: RouteScreen
+        private set
     internal lateinit var sheet: PlaceSheet
     internal lateinit var nearby: NearbyPanel
         private set
@@ -52,9 +53,6 @@ class MapActivity : Activity() {
     @Volatile private var asked = ""
     private var marked: List<Spot> = emptyList()
     private var line: DoubleArray? = null
-    /** A chosen starting place, when the way is not to start from where the phone is. */
-    private var origin: Spot? = null
-    private var current: Spot? = null
 
     /** Set once the map has drawn, for the tests. */
     @Volatile var ready = false
@@ -113,16 +111,11 @@ class MapActivity : Activity() {
             })
         }
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        starting = looks.pill("", 14f, looks.accent, looks.onAccent).apply {
-            visibility = android.view.View.GONE
-            setOnClickListener { startFrom(null) }
-        }
         header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipToPadding = false
             addView(search, LinearLayout.LayoutParams(-1, -2))
             addView(HorizontalScrollView(this@MapActivity).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; addView(chips()) })
-            addView(starting, LinearLayout.LayoutParams(-2, -2))
             addView(results, LinearLayout.LayoutParams(-1, -2))
         }
         side = LinearLayout(this).apply {
@@ -142,9 +135,10 @@ class MapActivity : Activity() {
             addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
             addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
-        sheet = PlaceSheet(this, looks, ::draw, ::guide, ::startFrom) { current = null; clearMap() }
+        sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
+        routes = RouteScreen(this, looks, root, ::here, ::drawRoute, ::guide) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
             header.visibility = android.view.View.VISIBLE
             side.visibility = android.view.View.VISIBLE
@@ -164,6 +158,7 @@ class MapActivity : Activity() {
             setOnClickListener { tap() }
             addView(this, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
         }
+        chip(Art.lead(this@MapActivity, "line-compass", t("Directions", "Inzira"))) { directions(null, null) }
         CATEGORIES.forEach { category -> chip(Art.lead(this@MapActivity, category.art, t(category.english, category.rw), 17)) { around(category) } }
         chip(if (Lang.rw) "English" else "Kinyarwanda") { Lang.swap(this@MapActivity); recreate() }
         chip(if (looks.dark) t("Light map", "Ikarita yera") else t("Dark map", "Ikarita yijimye")) {
@@ -249,6 +244,10 @@ class MapActivity : Activity() {
         map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.first, here.second), 16.0), 300)
     }
 
+    internal fun move(lat: Double, lon: Double, zoom: Double) {
+        map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), zoom))
+    }
+
     private fun hideKeyboard() {
         search.clearFocus()
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
@@ -299,17 +298,24 @@ class MapActivity : Activity() {
         val point = loaded.projection.toScreenLocation(at)
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
+        if (routes.shown) return false
         val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "place-name").firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             nearby.hide()
             sheet.hide()
-            current = null
             clearMap()
             return false
         }
         val kind = if (hit.hasProperty("kind")) hit.getStringProperty("kind") else ""
         val where = hit.geometry() as? org.maplibre.geojson.Point
-        select(Spot(hit.getStringProperty("name"), "", kind, where?.latitude() ?: at.latitude, where?.longitude() ?: at.longitude))
+        val name = hit.getStringProperty("name")
+        val lat = where?.latitude() ?: at.latitude
+        val lon = where?.longitude() ?: at.longitude
+        // The search database knows the phone number and hours that the drawing does not.
+        thread {
+            val known = runCatching { PlaceSearch.nearest(applicationContext, lat, lon).firstOrNull { it.name == name } }.getOrNull()
+            runOnUiThread { select(known ?: Spot(name, "", kind, lat, lon)) }
+        }
         return true
     }
 
@@ -335,38 +341,35 @@ class MapActivity : Activity() {
 
     private fun open(spot: Spot) {
         asked = ""
-        current = spot
         nearby.hide()
         results.removeAllViews()
         hideKeyboard()
         redraw()
-        val from = origin
-        sheet.show(spot, from?.let { it.lat to it.lon } ?: here(), from?.name)
+        sheet.show(spot, here())
     }
 
-    /** Ways start from [place] from now on; null goes back to where the phone is. */
-    private fun startFrom(place: Spot?) {
-        origin = place
-        starting.visibility = if (place == null) android.view.View.GONE else android.view.View.VISIBLE
-        starting.text = place?.let { t("From ${it.name}  ✕", "Uvuye ${it.name}  ✕") }.orEmpty()
-        if (place != null) {
-            sheet.hide()
-            current = null
-            clearMap()
-            search.requestFocus()
-        } else current?.let(::open)
+    /** The directions screen takes over from the search box and the card. */
+    internal fun directions(from: Spot?, to: Spot?) {
+        hideKeyboard()
+        results.removeAllViews()
+        search.setText("")
+        sheet.hide()
+        nearby.hide()
+        header.visibility = android.view.View.GONE
+        side.visibility = android.view.View.GONE
+        routes.open(from, to)
     }
 
     internal fun around(category: Category) {
         hideKeyboard()
         results.removeAllViews()
         sheet.hide()
-        current = null
         nearby.search(category)
     }
 
     private fun clearMap() {
         header.visibility = android.view.View.VISIBLE
+        side.visibility = android.view.View.VISIBLE
         nearby.hide()
         marked = emptyList()
         line = null
@@ -386,35 +389,47 @@ class MapActivity : Activity() {
         marked.forEach { loaded.addMarker(MarkerOptions().position(LatLng(it.lat, it.lon)).title(it.name).icon(pin)) }
     }
 
-    /** The way there, with all of it in view above the card. */
+    /** A bus number's way, drawn from the card of a stop. */
     private fun draw(points: DoubleArray?) {
         nearby.hide()
         line = points
         redraw()
-        if (points == null || points.size < 4 || !sheet.shown) return
-        val all = (0 until points.size / 2).map { LatLng(points[it * 2], points[it * 2 + 1]) }
-        sheet.view.post {
-            val below = (sheet.view.height + looks.dp(24)).coerceAtMost(view.height * 3 / 5)
-            map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(48), looks.dp(130), looks.dp(48), below), 300)
-        }
+        if (points != null && sheet.shown) sheet.view.post { fit(points, looks.dp(130), (sheet.view.height + looks.dp(24)).coerceAtMost(view.height * 3 / 5)) }
     }
 
-    internal fun guide(spot: Spot, by: By) {
+    /** A way on the directions screen, fitted between its two panels. */
+    private fun drawRoute(points: DoubleArray?, above: Int, below: Int) {
+        line = points
+        marked = emptyList()
+        redraw()
+        if (points != null) fit(points, above, below)
+    }
+
+    private fun fit(points: DoubleArray, above: Int, below: Int) {
+        if (points.size < 4) return
+        val all = (0 until points.size / 2).map { LatLng(points[it * 2], points[it * 2 + 1]) }
+        // Panels that leave no map between them would be refused, so some is always kept.
+        val room = view.height - looks.dp(120)
+        val under = below.coerceAtMost(room - above.coerceAtMost(room / 2))
+        map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(48), above.coerceAtMost(room / 2), looks.dp(48), under), 300)
+    }
+
+    internal fun guide(spot: Spot, by: By, prefer: Prefer = Prefer.Fastest) {
         nearby.hide()
         sheet.hide()
         header.visibility = android.view.View.GONE
         side.visibility = android.view.View.GONE
-        navigator.start(spot, by)
+        navigator.start(spot, by, prefer)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
             navigator.stop() -> Unit
-            sheet.shown -> { sheet.hide(); current = null; clearMap() }
+            routes.shown -> routes.close()
+            sheet.shown -> { sheet.hide(); clearMap() }
             nearby.shown -> clearMap()
             results.childCount > 0 -> search.setText("").also { results.removeAllViews() }
-            origin != null -> startFrom(null)
             else -> super.onBackPressed()
         }
     }

@@ -6,12 +6,16 @@ import kotlin.math.cos
 
 enum class By { Moto, Drive, Walk }
 
+/** What matters most about a way: time, staying off dirt roads, or distance. */
+enum class Prefer { Fastest, Paved, Shortest }
+
 /** A way there: how far, how long, the line to draw as lat, lon pairs, and where to turn. */
-class Way(val meters: Double, val seconds: Double, val line: DoubleArray, val turns: List<Turn> = emptyList())
+class Way(val meters: Double, val seconds: Double, val line: DoubleArray, val turns: List<Turn> = emptyList(), val unpaved: Double = 0.0)
 
 private const val WALK_SPEED = 1.25 // metres a second
 private const val FASTEST = 60 / 3.6
 private const val MOTO = 1.1
+private const val UNPAVED = 8
 /** Bytes for one stretch in the file. */
 private const val EDGE = 22
 /** Nobody is walked farther than this, in a straight line. */
@@ -107,7 +111,7 @@ class Router(private val file: ByteBuffer) {
      * stretches in a direction (edge * 2, plus 1 when driven backwards), so that a banned turn can be refused.
      */
     @Synchronized
-    fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, how: By): Way? {
+    fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, how: By, prefer: Prefer = Prefer.Fastest): Way? {
         if (how == By.Walk && PlaceSearch.meters(fromLat, fromLon, toLat, toLon) > LONGEST_WALK) return null
         val start = nearest(fromLat, fromLon, how) ?: return null
         val end = nearest(toLat, toLon, how) ?: return null
@@ -118,7 +122,9 @@ class Router(private val file: ByteBuffer) {
         // A long trip searched exactly takes far too long on a phone, so it leans harder towards the goal and may
         // settle for a way slightly slower than the best.
         val long = PlaceSearch.meters(fromLat, fromLon, toLat, toLon) > LONG_TRIP
-        val top = if (how == By.Walk) WALK_SPEED else if (long) FASTEST / 1.6 else FASTEST * MOTO
+        // For the shortest way the cost is metres; otherwise it is seconds.
+        val short = prefer == Prefer.Shortest
+        val top = if (short) 1.0 else if (how == By.Walk) WALK_SPEED else if (long) FASTEST / 1.6 else FASTEST * MOTO
         val endLat = lat(end) / 1e6
         val endLon = lon(end) / 1e6
         val open = PriorityQueue<Pair<Double, Int>>(64) { a, b -> a.first.compareTo(b.first) }
@@ -131,7 +137,8 @@ class Router(private val file: ByteBuffer) {
                 if (how != By.Walk && arrivedBy >= 0 && (e == arrivedBy shr 1 || pair(arrivedBy shr 1, e) in banned)) continue
                 // A moto gets past the queues a car sits in, on the same roads.
                 val speed = if (how == By.Walk) WALK_SPEED else kmh(e) / 3.6 * if (how == By.Moto) MOTO else 1.0
-                val total = (sofar + length(e) / speed).toFloat()
+                val rough = if (prefer == Prefer.Paved && flags(e) and UNPAVED != 0) 3.0 else 1.0
+                val total = (sofar + if (short) length(e).toDouble() else length(e) / speed * rough).toFloat()
                 val state = e * 2 + if (forward) 0 else 1
                 if (total < cost[state]) {
                     cost[state] = total
@@ -146,7 +153,7 @@ class Router(private val file: ByteBuffer) {
             if (done[state]) continue
             done[state] = true
             val head = if (state and 1 == 0) to(state shr 1) else from(state shr 1)
-            if (head == end) return way(state, came, cost[state].toDouble())
+            if (head == end) return way(state, came, how)
             leave(head, state, cost[state].toDouble())
         }
         return null
@@ -163,11 +170,13 @@ class Router(private val file: ByteBuffer) {
         return list
     }
 
-    private fun way(last: Int, came: IntArray, seconds: Double): Way {
+    private fun way(last: Int, came: IntArray, how: By): Way {
         val path = generateSequence(last) { came[it].takeIf { before -> before >= 0 } }.toList().asReversed()
         val line = ArrayList<Double>()
         val turns = ArrayList<Turn>()
         var meters = 0.0
+        var seconds = 0.0
+        var unpaved = 0.0
         var before: List<Pair<Int, Int>>? = null
         for (state in path) {
             val points = points(state)
@@ -186,8 +195,10 @@ class Router(private val file: ByteBuffer) {
                 line.add(points[i].second / 1e6)
             }
             meters += length(e)
+            seconds += length(e) / if (how == By.Walk) WALK_SPEED else kmh(e) / 3.6 * if (how == By.Moto) MOTO else 1.0
+            if (flags(e) and UNPAVED != 0) unpaved += length(e)
             before = points
         }
-        return Way(meters, seconds, line.toDoubleArray(), turns)
+        return Way(meters, seconds, line.toDoubleArray(), turns, unpaved)
     }
 }
