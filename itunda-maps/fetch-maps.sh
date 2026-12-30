@@ -28,9 +28,9 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthego
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/rwanda.pmtiles --tmpdir=/data/tmp
 cp "$WORK/data/rwanda.pmtiles" "$OUT/rwanda-4.pmtiles"
 python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
-python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-3.db" $SOUTH $WEST $NORTH $EAST
+python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-4.db" $SOUTH $WEST $NORTH $EAST
 overturemaps download --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojson --type=place -o "$WORK/overture.geojson"
-PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-3.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-2.geojson"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-4.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-2.geojson"
 python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"

@@ -106,6 +106,8 @@ def merge(db, villages, overture, target):
     for rowid, key, lat, lon, phone, website in db.execute("SELECT rowid, key, lat, lon, phone, website FROM places"):
         known[key].append((rowid, lat, lon, phone, website))
     drawn, added, merged, categories = [], 0, 0, Counter()
+    # Which rows are not OpenStreetMap's, so that directions can leave them out.
+    db.execute("CREATE TABLE added (id INTEGER PRIMARY KEY)")
     for feature in overture:
         p = feature["properties"]
         name = ((p.get("names") or {}).get("primary") or "").strip()
@@ -129,6 +131,7 @@ def merge(db, villages, overture, target):
         street = ((p.get("addresses") or [{}])[0] or {}).get("freeform") or ""
         cursor = db.execute("INSERT INTO places VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (name, "", kind, round(lat, 5), round(lon, 5), plain(name), "", phone, "", website, street))
+        db.execute("INSERT INTO added VALUES (?)", (cursor.lastrowid,))
         known[plain(name)].append((cursor.lastrowid, lat, lon, phone, website))
         added += 1
         drawn.append({"type": "Feature", "properties": {"name": name, "kind": kind},
