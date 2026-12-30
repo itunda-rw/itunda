@@ -105,7 +105,7 @@ class RouteScreen(
         thread {
             val found = runCatching {
                 val router = Directions.router(context)
-                By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to it } }.toMap()
+                By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to if (by == By.Drive) Traffic.slowed(context, it, start, time) else it } }.toMap()
             }.getOrDefault(emptyMap())
             val long = runCatching { Trains.journeys(context, start.first, start.second, goal.lat, goal.lon, time) }.getOrDefault(emptyList())
             val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon, time) }.getOrNull().orEmpty()
@@ -179,13 +179,13 @@ class RouteScreen(
             tabs.addView(chip, LinearLayout.LayoutParams(-2, -2, 1f).apply { marginEnd = looks.dp(4) })
         }
         body.line(tabs, 12, 12)
-        // Cars and walkers take as long at any hour here, so only the timed ways offer the choice.
-        if (tab == 0 || tab == BUS) body.line(departureRow(context, looks, leaving, ::leaveAt), 8, 12)
+        // Walkers take as long at any hour, so only the other ways offer the choice.
+        if (tab != 2) body.line(departureRow(context, looks, leaving, ::leaveAt), 8, 12)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         when (tab) {
             0 -> byTrain(list)
             BUS -> byBus(list)
-            1 -> byRoad(list, By.Drive, "교통 상황·신호는 반영 안 했어.")
+            1 -> byRoad(list, By.Drive, "서울·성남은 그 시간대 평소 교통을 반영했어. 실시간 상황은 몰라.")
             else -> byRoad(list, By.Walk, "걷는 속도로 어림한 시간이야.")
         }
         body.addView(ScrollView(context).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = looks.dp(10) })
@@ -370,7 +370,7 @@ class RouteScreen(
                 line(text("도보 ${MapActivity.distance(trip.walkTo + trip.walkFrom)}  ·  자세히 ›", 14f, looks.faint), 10)
             }
         }
-        list.line(text("서울·성남은 공식 배차·첫차·막차 기준, 다른 곳 대기는 어림이야. 교통은 반영 못 해.", 12f, looks.faint), 12, 20)
+        list.line(text("서울·성남은 공식 배차·첫차·막차 기준, 다른 곳 대기는 어림이야. 달리는 시간은 서울에서 잰 시간대별 기록을 써.", 12f, looks.faint), 12, 20)
     }
 
     private fun withEnds(goal: Spot, trip: Trip): Trip {

@@ -166,7 +166,9 @@ class Leaving(private val context: Context) {
             val boards = if (first.bus) "${first.stops.first().name}에서 ${first.said}" else "${first.stops.first().name}역 ${first.line}"
             return Going(best.door, boards)
         }
-        return allow(at, road(By.Walk, "걸어서"), ::transit) { road(By.Drive, "차로") }
+        fun drive() = router.route(start.first, start.second, goal.lat, goal.lon, By.Drive)
+            ?.let { Going(Traffic.slowed(context, it, start, at.minusSeconds(it.seconds.toLong())).seconds, "차로") }
+        return allow(at, road(By.Walk, "걸어서"), ::transit, ::drive)
     }
 
     /** Opens the map at the event's place, with the ways there. */

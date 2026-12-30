@@ -63,8 +63,8 @@ fun routeText(name: String, walk: Way?, drive: Way?, korean: Boolean, trip: Trip
         walk?.let { (if (korean) "걸어서 " else "walking ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
         drive?.let { (if (korean) "차로 " else "driving ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
     )
-    return if (korean) "${name}까지 ${parts.joinToString(", ")} 정도야. 교통 상황, 열차 시간표, 버스는 빼고 계산한 거야."
-    else "To $name it's about ${parts.joinToString(", ")}. That leaves out traffic, train timetables and buses."
+    return if (korean) "${name}까지 ${parts.joinToString(", ")} 정도야. 열차 시간표와 버스는 빼고, 차는 이 시간대 평소 교통으로 계산했어."
+    else "To $name it's about ${parts.joinToString(", ")}. Cars allow for usual traffic at this hour, not live; train timetables and buses are left out."
 }
 
 /** Walking and driving directions, worked out on the phone. */
@@ -138,6 +138,7 @@ object Directions {
             val (walk, drive) = withContext(Dispatchers.Default) {
                 val router = router(context)
                 fun go(how: By) = router?.route(start.first, start.second, target.lat, target.lon, how)
+                    ?.let { if (how == By.Drive) Traffic.slowed(context, it, start, java.time.LocalDateTime.now()) else it }
                 (if (ask.mode != By.Drive) go(By.Walk) else null) to (if (ask.mode != By.Walk) go(By.Drive) else null)
             }
             if (walk == null && drive == null && trip == null) {

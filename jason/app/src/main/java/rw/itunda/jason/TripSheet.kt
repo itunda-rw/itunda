@@ -96,7 +96,7 @@ class TripSheet(
         list.line(TripBar(context, looks, trip), 14, 20)
         list.addView(divider(), LinearLayout.LayoutParams(-1, looks.dp(8)).apply { topMargin = looks.dp(16) })
         steps(list, trip)
-        val note = if (trip.rides.any { it.bus }) "배차간격과 거리로 어림한 시간이야. 교통과 실시간 위치는 몰라."
+        val note = if (trip.rides.any { it.bus }) "배차간격과 그 시간대 평소 기록으로 어림했어. 실시간 위치는 몰라."
         else if (trip.rides.all { it.scheduled }) "열차 시간표 기준이야. 지연·임시 운행과 음력 공휴일은 반영 안 돼."
         else "시간표가 없거나 막차가 지난 구간은 거리로 어림했어."
         list.line(text(note, 12f, looks.faint), 14, 20)

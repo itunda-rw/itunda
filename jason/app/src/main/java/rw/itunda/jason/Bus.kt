@@ -10,6 +10,8 @@ data class BusRoute(
     val hours: Hours? = null,
     /** Where in [stops] it turns back, for hours that differ by direction; 0 if unknown. */
     val turn: Int = 0,
+    /** Measured times for its hops, where there are any. Null away from Seoul and Gyeonggi. */
+    val times: RouteTimes? = null,
 )
 
 private const val CELL = 0.005 // about half a kilometre
@@ -21,17 +23,19 @@ private const val WORTH_CHANGING = 420.0
 internal const val BUS_WAIT = 420.0
 
 /** The official routes from tools/busroutes.py, read from their packed text. */
-internal fun officialBuses(packed: java.io.InputStream): Bus {
+internal fun officialBuses(packed: java.io.InputStream, measured: java.io.InputStream? = null): Bus {
+    val times = measured?.let(::BusTimes)
     val lines = java.util.zip.GZIPInputStream(packed).bufferedReader().readLines()
     val count = lines.first().toInt()
     val stops = lines.subList(1, count + 1).map { line ->
         val (name, lat, lon) = line.split('|')
         Stop(name, lat.toInt() / 1e5, lon.toInt() / 1e5)
     }
-    val routes = lines.drop(count + 1).filter { it.isNotEmpty() }.map { line ->
+    val routes = lines.drop(count + 1).filter { it.isNotEmpty() }.mapIndexed { place, line ->
         val part = line.split('|')
         val hours = if (part.size < 5) null else Hours(spans(part[3]), spans(part[4]))
-        BusRoute(part[0], "", part[1].split(' ').map(String::toInt), hours, part.getOrNull(2)?.toInt() ?: 0)
+        val calls = part[1].split(' ').map(String::toInt)
+        BusRoute(part[0], "", calls, hours, part.getOrNull(2)?.toInt() ?: 0, times?.route(place, calls.size - 1))
     }
     return Bus(stops, routes)
 }
@@ -93,7 +97,7 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
      * end of its line.
      */
     fun from(lat: Double, lon: Double): List<Ride> = near(lat, lon, 30.0).flatMap { stop ->
-        calling[stop].orEmpty().mapNotNull { route -> ride(route, route.stops.indexOf(stop), route.stops.lastIndex) }
+        calling[stop].orEmpty().mapNotNull { route -> ride(route, route.stops.indexOf(stop), route.stops.lastIndex, null) }
     }.distinctBy { it.line to it.stops.last().name }.sortedWith(compareBy({ it.line.length }, { it.line }))
 
     /** Seconds of riding from the start of the route to each of its stops. */
@@ -114,16 +118,20 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
     fun board(lat: Double, lon: Double, at: LocalDateTime): List<Calling> = near(lat, lon, 30.0).flatMap { stop ->
         calling[stop].orEmpty().mapNotNull { route ->
             val index = route.stops.indexOf(stop)
-            val ride = ride(route, index, route.stops.lastIndex) ?: return@mapNotNull null
+            val ride = ride(route, index, route.stops.lastIndex, at) ?: return@mapNotNull null
             val spans = route.hours?.let { if (route.turn in 1..index) it.down else it.up }
             Calling(ride, spans != null, spans?.get(dayType(at.toLocalDate())), waiting(route, index, 0.0, at) != null)
         }
     }.distinctBy { it.ride.line to it.ride.stops.last().name }.sortedWith(compareBy({ !it.running }, { it.ride.line.length }, { it.ride.line }))
 
-    private fun ride(route: BusRoute, on: Int, off: Int): Ride? {
+    /** Riding from stop [on] to stop [off], boarding at [leaving] if the hour is known. */
+    private fun ride(route: BusRoute, on: Int, off: Int, leaving: LocalDateTime?): Ride? {
         if (off <= on) return null
         val path = route.stops.subList(on, off + 1).map { stops[it] }
-        val seconds = path.zipWithNext().sumOf { (a, b) -> PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon) / SPEED + AT_STOP }
+        val day = leaving?.let { dayType(it.toLocalDate()) } ?: 0
+        val from = leaving?.toLocalTime()?.toSecondOfDay()
+        var seconds = 0.0
+        for (i in on until off) seconds += hopAt(route, i, day, from?.let { ((it + seconds) / 3600).toInt() % 24 })
         return Ride(route.number, route.colour.ifEmpty { busColour(route.number) }, path, seconds, wait = BUS_WAIT, change = 0.0, bus = true)
     }
 
@@ -138,6 +146,9 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
         val boarding = near(fromLat, fromLon).toSet()
         val alighting = near(toLat, toLon).toSet()
         if (boarding.isEmpty() || alighting.isEmpty()) return emptyList()
+        val day = at?.let { dayType(it.toLocalDate()) } ?: 0
+        val start = at?.toLocalTime()?.toSecondOfDay()
+        fun hour(after: Double) = start?.let { ((it + after) / 3600).toInt() % 24 }
 
         // The soonest each stop can be reached on one bus.
         val reach = HashMap<Int, First>()
@@ -147,7 +158,7 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
             var waited = 0.0
             for (i in route.stops.indices) {
                 if (on >= 0) {
-                    sofar += hop(route.stops[i - 1], route.stops[i])
+                    sofar += hopAt(route, i - 1, day, hour(sofar))
                     if (sofar < (reach[route.stops[i]]?.cost ?: Double.MAX_VALUE)) reach[route.stops[i]] = First(sofar, route, on, i, waited)
                 }
                 if (route.stops[i] in boarding) {
@@ -171,7 +182,8 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
             var chosen: Trip? = null
             for (i in route.stops.indices.reversed()) {
                 val stop = route.stops[i]
-                if (i < route.stops.lastIndex && off >= 0) after += hop(stop, route.stops[i + 1])
+                // Its hour is not yet known going backwards, so half an hour after setting out stands for it.
+                if (i < route.stops.lastIndex && off >= 0) after += hopAt(route, i, day, hour(1800.0))
                 if (off >= 0) {
                     for (other in walks.getOrPut(stop) { near(stops[stop].lat, stops[stop].lon, CHANGE_WALK, 12) }) {
                         val first = reach[other] ?: continue
@@ -180,10 +192,12 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
                         val there = first.cost + walk / WALK
                         if (there + after >= best) continue
                         val wait = waiting(route, i, there, at) ?: continue
-                        val total = there + wait + after
+                        if (there + wait + after >= best) continue
+                        val boards = at?.plusSeconds((first.wait + away(first.route.stops[first.on], fromLat, fromLon) / WALK).toLong())
+                        val one = ride(first.route, first.on, first.off, boards) ?: continue
+                        val two = ride(route, i, off, at?.plusSeconds((there + wait).toLong())) ?: continue
+                        val total = there + wait + two.seconds
                         if (total >= best) continue
-                        val one = ride(first.route, first.on, first.off) ?: continue
-                        val two = ride(route, i, off) ?: continue
                         best = total
                         chosen = Trip(
                             total,
@@ -204,6 +218,13 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
             chosen
         }
         return found.sortedBy { it.seconds }.distinctBy { it.rides.first().line }.take(limit)
+    }
+
+    /** From stop [i] of the route to the next: as measured in that hour, else from distance and the hour's traffic. */
+    private fun hopAt(route: BusRoute, i: Int, day: Int, hour: Int?): Double {
+        val guess = hop(route.stops[i], route.stops[i + 1])
+        val times = route.times
+        return if (times == null || hour == null) guess else times.seconds(i, day, hour) ?: (guess * times.slow(day, hour))
     }
 
     private fun hop(a: Int, b: Int) = PlaceSearch.meters(stops[a].lat, stops[a].lon, stops[b].lat, stops[b].lon) / SPEED + AT_STOP
@@ -232,10 +253,10 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
                 if (stop !in boarding) continue
                 for (off in on + 1 until route.stops.size) {
                     if (route.stops[off] !in alighting) continue
-                    val ride = ride(route, on, off) ?: continue
                     val walkTo = away(stop, fromLat, fromLon)
                     val walkFrom = away(route.stops[off], toLat, toLon)
                     val wait = waiting(route, on, walkTo / WALK, at) ?: continue
+                    val ride = ride(route, on, off, at?.plusSeconds((walkTo / WALK + wait).toLong())) ?: continue
                     val seconds = walkTo / WALK + wait + ride.seconds + walkFrom / WALK
                     if (seconds < (best?.seconds ?: Double.MAX_VALUE)) best = Trip(seconds, listOf(ride.copy(wait = wait)), walkTo, walkFrom)
                 }

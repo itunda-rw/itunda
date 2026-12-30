@@ -16,7 +16,7 @@ object BusData {
     /** Without the map file and no way to get it now, only the official routes. Call off the main thread. */
     fun bus(context: Context): Bus? = loaded ?: synchronized(this) {
         loaded ?: run {
-            val official = runCatching { context.assets.open("buses.bin").use { officialBuses(it) } }.getOrNull()
+            val official = runCatching { context.assets.open("buses.bin").use { buses -> context.assets.open("bustimes.bin").use { officialBuses(buses, it) } } }.getOrNull()
             val map = runCatching {
                 val file = File(MapStore.tiles(context).parentFile, "bus-1.json.gz")
                 if (!file.exists()) fetch(file)
