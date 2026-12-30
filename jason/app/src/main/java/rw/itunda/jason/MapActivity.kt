@@ -132,8 +132,7 @@ class MapActivity : Activity() {
             setPadding(dp(8), dp(3), dp(8), dp(3))
         }
         val root = FrameLayout(this).apply {
-            fitsSystemWindows = true
-            setBackgroundColor(if (looks.dark) 0xFF1A1924.toInt() else 0xFFF4F2ED.toInt())
+            setBackgroundColor(ground())
             addView(view)
             addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
             addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
@@ -148,8 +147,11 @@ class MapActivity : Activity() {
             if (trains.isNotEmpty()) clearMap()
         }
         setContentView(root)
+        keepClearOfBars(window, root, ground(), !looks.dark)
         if (!MapStore.ready(this)) offerDownload(root)
     }
+
+    private fun ground() = if (looks.dark) 0xFF1A1924.toInt() else 0xFFF4F2ED.toInt()
 
     private fun drawMap(then: () -> Unit = {}) {
         val style = runCatching { style() }.getOrNull()

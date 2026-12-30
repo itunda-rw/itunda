@@ -118,9 +118,8 @@ class CallActivity : Activity() {
         }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(px(20), px(48), px(20), px(40))
+            setPadding(px(20), px(24), px(20), px(20))
             setBackgroundColor(0xFF100F17.toInt())
-            fitsSystemWindows = true
             addView(TextView(context).apply { this.text = "Jason"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(0xFFF9F8FF.toInt()) })
             addView(face, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(ScrollView(context).apply { isFillViewport = false; addView(words) }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -128,6 +127,7 @@ class CallActivity : Activity() {
         }
         page.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         setContentView(page)
+        keepClearOfBars(window, page, 0xFF100F17.toInt(), false)
     }
 
     override fun onDestroy() {

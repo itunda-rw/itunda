@@ -45,11 +45,8 @@ class TripSheet(
     init {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         window?.setBackgroundDrawable(ColorDrawable(looks.card or 0xFF000000.toInt()))
-        window?.statusBarColor = looks.card or 0xFF000000.toInt()
         setContentView(body)
-        // Dark icons in the status bar when the page behind them is light.
-        @Suppress("DEPRECATION")
-        if (!looks.dark) window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window?.let { keepClearOfBars(it, body, looks.card or 0xFF000000.toInt(), !looks.dark) }
         fill(first)
     }
 

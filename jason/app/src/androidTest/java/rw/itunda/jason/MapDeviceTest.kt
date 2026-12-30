@@ -110,6 +110,10 @@ class MapDeviceTest {
         Thread.sleep(500)
     }
 
+    @Test fun picturesOfTheChat() {
+        ActivityScenario.launch(MainActivity::class.java).use { shot("chat") }
+    }
+
     @Test fun picturesOfTheMap() {
         val prefs = context.getSharedPreferences("map", Context.MODE_PRIVATE)
         for (dark in listOf(false, true)) {

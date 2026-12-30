@@ -66,11 +66,9 @@ class RouteScreen(
     init {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         window?.setBackgroundDrawable(ColorDrawable(paper))
-        window?.statusBarColor = paper
         window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         setContentView(body)
-        @Suppress("DEPRECATION")
-        if (!looks.dark) window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window?.let { keepClearOfBars(it, body, paper, !looks.dark) }
         if (to == null) edit(false) else work()
     }
 

@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowInsets
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -75,17 +74,10 @@ class MainActivity : ComponentActivity() {
         }
         val root = FrameLayout(this).apply {
             addView(web)
-            setOnApplyWindowInsetsListener { view, insets ->
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                    WindowInsets.CONSUMED
-                } else insets
-            }
-            fitsSystemWindows = Build.VERSION.SDK_INT < 30
             setBackgroundColor(0xFF100F17.toInt())
         }
         setContentView(root)
+        keepClearOfBars(window, root, 0xFF100F17.toInt(), false)
         camera = CallCamera(this, root, { brain.call.noticed(it) }, { brain.waitingForAnswer }, { brain.busy || brain.call.speaking })
         lifecycleScope.launch {
             brain.call.kind.collect { kind ->
