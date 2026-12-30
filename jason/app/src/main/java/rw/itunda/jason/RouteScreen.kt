@@ -49,7 +49,12 @@ class RouteScreen(
     internal val firstBus get() = buses.firstOrNull()
     private var rail: List<Journey> = emptyList()
     private var tab = 0
+    /** When they will set off; null for now. */
+    private var leaving: java.time.LocalDateTime? = null
+    private fun setOff() = leaving ?: java.time.LocalDateTime.now()
     private var asked = 0
+    /** The tab to come back to once the ways are worked out again. */
+    private var keep: Int? = null
     private var editing: Boolean? = null
     private val paper = looks.card or 0xFF000000.toInt()
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(paper) }
@@ -96,18 +101,19 @@ class RouteScreen(
         val mine = ++asked
         draw()
         if (start == null) return
+        val time = setOff()
         thread {
             val found = runCatching {
                 val router = Directions.router(context)
                 By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to it } }.toMap()
             }.getOrDefault(emptyMap())
-            val long = runCatching { Trains.journeys(context, start.first, start.second, goal.lat, goal.lon) }.getOrDefault(emptyList())
-            val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
-            val bus = runCatching { BusData.bus(context)?.journeys(start.first, start.second, goal.lat, goal.lon, java.time.LocalDateTime.now())  }.getOrNull().orEmpty()
+            val long = runCatching { Trains.journeys(context, start.first, start.second, goal.lat, goal.lon, time) }.getOrDefault(emptyList())
+            val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon, time) }.getOrNull().orEmpty()
+            val bus = runCatching { BusData.bus(context)?.journeys(start.first, start.second, goal.lat, goal.lon, time) }.getOrNull().orEmpty()
             val mixed = runCatching {
                 val lines = BusData.bus(context)!!
                 val alone = (metro + bus).minOfOrNull { it.door } ?: Double.MAX_VALUE
-                Mixed.find(lines, Transit.subway(context)!!, Timetable.of(context), start.first, start.second, goal.lat, goal.lon, java.time.LocalDateTime.now(), alone)
+                Mixed.find(lines, Transit.subway(context)!!, Timetable.of(context), start.first, start.second, goal.lat, goal.lon, time, alone)
             }.getOrDefault(emptyList())
             body.post {
                 if (mine != asked) return@post
@@ -117,10 +123,17 @@ class RouteScreen(
                 trips = metro.filter { trip -> found[By.Walk]?.let { it.seconds > trip.door } ?: true }
                 worked = true
                 val walk = found[By.Walk]
-                tab = if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty() || rail.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
+                tab = keep ?: if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty() || rail.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
+                keep = null
                 draw()
             }
         }
+    }
+
+    internal fun leaveAt(time: java.time.LocalDateTime?) {
+        keep = tab
+        leaving = time
+        work()
     }
 
     internal fun choose(chosen: Int) {
@@ -166,6 +179,8 @@ class RouteScreen(
             tabs.addView(chip, LinearLayout.LayoutParams(-2, -2, 1f).apply { marginEnd = looks.dp(4) })
         }
         body.line(tabs, 12, 12)
+        // Cars and walkers take as long at any hour here, so only the timed ways offer the choice.
+        if (tab == 0 || tab == BUS) body.line(departureRow(context, looks, leaving, ::leaveAt), 8, 12)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         when (tab) {
             0 -> byTrain(list)
@@ -295,7 +310,10 @@ class RouteScreen(
         list.line(card, 8, 12)
     }
 
-    private fun arrives(seconds: Double) = clock.format(Date(System.currentTimeMillis() + (seconds * 1000).toLong()))
+    private fun arrives(seconds: Double): String {
+        val from = setOff().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return clock.format(Date(from + (seconds * 1000).toLong()))
+    }
 
     private fun byTrain(list: LinearLayout) {
         val goal = to ?: return
@@ -312,7 +330,7 @@ class RouteScreen(
                 val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
                 line(text("${arrives(trip.hold)} – ${arrives(trip.seconds)}$cost", 14f, looks.faint))
                 if (trainsOver(trip)) line(text(OVER, 13f, Color.rgb(229, 72, 77), true), 2)
-                else if (trip.hold >= 60) line(text(leaveWords(trip), 13f, looks.accent), 2)
+                else if (trip.hold >= 60 && leaving == null) line(text(leaveWords(trip), 13f, looks.accent), 2)
                 line(TripBar(context, looks, trip), 12)
                 val changes = if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번"
                 line(text("${trip.rides.first().stops.first().name}역 승차  ·  $changes  ·  자세히 ›", 14f, looks.faint), 12)
@@ -332,7 +350,7 @@ class RouteScreen(
 
     private fun byBus(list: LinearLayout) {
         val goal = to ?: return
-        val night = nightHours(java.time.LocalTime.now())
+        val night = nightHours(setOff().toLocalTime())
         if (night) list.line(text("심야라 지금 다니는 버스만 보여줘.", 14f, looks.faint), 12, 20)
         if (buses.isEmpty()) {
             if (night) return list.line(text("지금 갈 수 있는 심야버스를 못 찾았어.", 15f, looks.faint), 16, 20)
@@ -365,8 +383,8 @@ class RouteScreen(
         val goal = to ?: return null
         val trip = found.getOrNull(chosen) ?: return null
         // Guidance follows the phone, so it only makes sense from where they are.
-        val walk: (() -> Unit)? = if (from == null) ({ dismiss(); actions.ride(withEnds(goal, trip)) }) else null
-        return TripSheet(context, looks, goal.name, found, walk, name(from), chosen) { dismiss(); actions.showTrip(goal, withEnds(goal, trip)) }.also { it.show() }
+        val walk: (() -> Unit)? = if (from == null && leaving == null) ({ dismiss(); actions.ride(withEnds(goal, trip)) }) else null
+        return TripSheet(context, looks, goal.name, found, walk, name(from), chosen, setOff(), leaving != null) { dismiss(); actions.showTrip(goal, withEnds(goal, trip)) }.also { it.show() }
     }
 
     private fun byRoad(list: LinearLayout, by: By, caveat: String) {

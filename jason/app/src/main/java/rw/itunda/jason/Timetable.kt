@@ -190,6 +190,8 @@ class Timetable(data: InputStream) {
 }
 
 /** The ways by subway, picked by the timetable as of now. */
-fun Subway.ways(context: Context, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): List<Trip> =
-    Timetable.of(context)?.choose(candidates(fromLat, fromLon, toLat, toLon), LocalDateTime.now())
+fun Subway.ways(
+    context: Context, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: LocalDateTime = LocalDateTime.now(),
+): List<Trip> =
+    Timetable.of(context)?.choose(candidates(fromLat, fromLon, toLat, toLon), at)
         ?: choices(fromLat, fromLon, toLat, toLon)

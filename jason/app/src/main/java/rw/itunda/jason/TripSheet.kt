@@ -33,6 +33,8 @@ class TripSheet(
     first: Int = 0,
     /** The moment the trips were timed from; the tests fix it. */
     private val opened: LocalDateTime = LocalDateTime.now(),
+    /** Set for a time they chose, not for now: "leave in N minutes" would mislead. */
+    private val planned: Boolean = false,
     private val onMap: () -> Unit = {},
 ) : Dialog(context, android.R.style.Theme_Material_Light_NoActionBar) {
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -90,7 +92,7 @@ class TripSheet(
         val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
         list.line(text("${clock.format(at(trip.hold))} – ${clock.format(at(trip.seconds))}$cost", 15f, looks.faint), 2, 20)
         if (trainsOver(trip)) list.line(text(OVER, 15f, android.graphics.Color.rgb(229, 72, 77), true), 6, 20)
-        else if (trip.rides.first().scheduled) list.line(text(leaveWords(trip), 14f, looks.accent, true), 6, 20)
+        else if (trip.rides.first().scheduled && !planned) list.line(text(leaveWords(trip), 14f, looks.accent, true), 6, 20)
         list.line(TripBar(context, looks, trip), 14, 20)
         list.addView(divider(), LinearLayout.LayoutParams(-1, looks.dp(8)).apply { topMargin = looks.dp(16) })
         steps(list, trip)
