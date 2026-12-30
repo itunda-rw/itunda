@@ -1,12 +1,15 @@
 # itunda Maps' tiles, built from raw OpenStreetMap data with Planetiler.
 schema_name: itunda
 schema_description: A small schema with only what itunda Maps draws
-attribution: "© OpenStreetMap contributors"
+attribution: "© OpenStreetMap contributors, Overture Maps Foundation, Google, Microsoft"
 sources:
   osm:
     type: osm
     url: geofabrik:rwanda
     local_path: /data/rwanda.osm.pbf
+  overture:
+    type: shapefile
+    local_path: /data/buildings.shp
 layers:
 - id: water
   features:
@@ -107,11 +110,9 @@ layers:
       waterway: [stream, canal]
 - id: building
   features:
-  - source: osm
+  - source: overture
     geometry: polygon
     min_zoom: 13
-    include_when:
-      building: __any__
     attributes:
     - key: name
       tag_value: name

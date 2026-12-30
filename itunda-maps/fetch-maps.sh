@@ -16,18 +16,21 @@ for url in https://download.geofabrik.de/africa/rwanda-latest.osm.pbf https://do
     if curl -fsSL --retry 4 --retry-all-errors --retry-delay 20 --connect-timeout 30 -o "$WORK/data/rwanda.osm.pbf" "$url"; then got=1; break; fi
 done
 [ -n "$got" ]
+pip install --quiet osmium pmtiles overturemaps pyshp pyproj
+curl -fsSL --retry 5 --retry-all-errors -o "$WORK/villages.zip" https://datacatalogfiles.worldbank.org/ddh-published/0041453/1/DR0051759/rwa_villages.zip
+unzip -q "$WORK/villages.zip" -d "$WORK/villages"
+SHAPES=$(find "$WORK/villages" -name '*.shp' | head -1)
+overturemaps download --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=building -o "$WORK/buildings.geojsonl"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/buildings.py "$WORK/buildings.geojsonl" "$SHAPES" "$WORK/data/buildings"
+rm "$WORK/buildings.geojsonl"
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/rwanda.pmtiles --tmpdir=/data/tmp
-cp "$WORK/data/rwanda.pmtiles" "$OUT/rwanda-3.pmtiles"
-pip install --quiet osmium pmtiles
+cp "$WORK/data/rwanda.pmtiles" "$OUT/rwanda-4.pmtiles"
 python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-3.db" $SOUTH $WEST $NORTH $EAST
-pip install --quiet overturemaps pyshp pyproj
 overturemaps download --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojson --type=place -o "$WORK/overture.geojson"
-curl -fsSL --retry 5 --retry-all-errors -o "$WORK/villages.zip" https://datacatalogfiles.worldbank.org/ddh-published/0041453/1/DR0051759/rwa_villages.zip
-unzip -q "$WORK/villages.zip" -d "$WORK/villages"
-PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-3.db" "$(find "$WORK/villages" -name '*.shp' | head -1)" "$WORK/overture.geojson" "$OUT/more-1.geojson"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-3.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-2.geojson"
 python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"

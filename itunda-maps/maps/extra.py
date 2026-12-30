@@ -147,6 +147,9 @@ def merge(db, villages, overture, target):
         db.execute("INSERT INTO places VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                    (name, "", "umudugudu", round(lat, 5), round(lon, 5), plain(name), "", "", "", "",
                     ", ".join(x for x in (sector, district) if x)))
+        # And its name on the map.
+        drawn.append({"type": "Feature", "properties": {"name": name, "kind": "umudugudu"},
+                      "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]}})
     db.commit()
     with open(target, "w", encoding="utf-8") as out:
         json.dump({"type": "FeatureCollection", "features": drawn}, out, ensure_ascii=False, separators=(",", ":"))
