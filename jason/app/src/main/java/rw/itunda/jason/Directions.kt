@@ -143,6 +143,7 @@ object Directions {
                     } else {
                         tr("About ${duration(trip.door, false)} to ${target.name} by subway, not counting timetables.", "${target.name}까지 지하철로 ${duration(trip.door, true)} 정도야. 열차 시간표는 빼고 계산했어.")
                     } +
+                        (if (korean) Timetable.of(context)?.lastLeg(trip, java.time.LocalDateTime.now())?.let { "\n" + lastWords(it) }.orEmpty() else "") +
                         "\n" + tripSteps(trip, korean),
                 )
             }

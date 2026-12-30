@@ -382,6 +382,7 @@ class RouteScreen(
                 val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
                 line(text("${arrives(trip.hold)} – ${arrives(trip.seconds)}$cost", 14f, looks.faint))
                 if (trainsOver(trip)) line(text(OVER, 13f, Color.rgb(229, 72, 77), true), 2)
+                else Timetable.of(context)?.lastLeg(trip, setOff())?.let { line(text(lastWords(it), 13f, Color.rgb(229, 72, 77), true), 2) }
                 else if (trip.hold >= 60 && leaving == null) line(text(leaveWords(trip), 13f, looks.accent), 2)
                 line(TripBar(context, looks, trip), 12)
                 val changes = if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번"

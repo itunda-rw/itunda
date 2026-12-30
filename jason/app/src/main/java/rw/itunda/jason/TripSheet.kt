@@ -90,6 +90,7 @@ class TripSheet(
         list.line(text("${clock.format(at(trip.hold))} – ${clock.format(at(trip.seconds))}$cost", 15f, looks.faint), 2, 20)
         if (trainsOver(trip)) list.line(text(OVER, 15f, android.graphics.Color.rgb(229, 72, 77), true), 6, 20)
         else if (trip.rides.first().scheduled && !planned) list.line(text(leaveWords(trip), 14f, looks.accent, true), 6, 20)
+        Timetable.of(context)?.lastLeg(trip, opened)?.let { list.line(text(lastWords(it), 14f, android.graphics.Color.rgb(229, 72, 77), true), 6, 20) }
         list.line(TripBar(context, looks, trip), 14, 20)
         list.addView(divider(), LinearLayout.LayoutParams(-1, looks.dp(8)).apply { topMargin = looks.dp(16) })
         steps(list, trip)

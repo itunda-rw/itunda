@@ -18,6 +18,22 @@ class TimetableTest {
         assertTrue(coming.all { it.time in 0..30 })
     }
 
+    @Test fun knowsTheFirstAndLastTrainAndWarnsOfTheLast() {
+        val ends = timetable.firstLast("모란역", morning)
+        assertEquals(3, ends.size)
+        assertTrue(ends.all { it.first.hour in 5..6 })
+        assertTrue(ends.all { it.last.hour >= 23 || it.last.hour <= 1 })
+        val stops = listOf("모란", "왕십리").map { Stop(it, 37.4, 127.1) }
+        val plain = Trip(0.0, listOf(Ride("수인·분당선", "#000000", stops, 100.0)), 60.0, 0.0)
+        assertNull(timetable.lastLeg(timetable.apply(plain, morning), morning))
+        // Find the last train there by trying later and later until there is none.
+        var late = morning.withHour(21).withMinute(0)
+        while (timetable.next("수인·분당선", "모란", "왕십리", late.plusMinutes(5)) != null) late = late.plusMinutes(1)
+        val warned = timetable.lastLeg(timetable.apply(plain, late), late)!!
+        assertEquals("수인·분당선", warned.first)
+        assertTrue(lastWords(warned).contains("막차"))
+    }
+
     @Test fun findsTheNextTrainToAStation() {
         val (leaves, arrives) = timetable.next("수인·분당선", "모란", "왕십리", morning)!!
         assertTrue(leaves in 0..10)

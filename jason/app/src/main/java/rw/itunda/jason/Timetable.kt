@@ -5,6 +5,8 @@ import java.io.InputStream
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.zip.GZIPInputStream
 
@@ -13,6 +15,9 @@ private class Train(val line: String, val days: Int, val express: Boolean, val s
 
 /** A scheduled departure from a station: minutes from now, where the train ends, and which way it leaves. */
 data class Departure(val line: String, val toward: String, val last: String, val time: Int, val express: Boolean)
+
+/** A direction's first and last departures of the day. */
+data class Ends(val line: String, val toward: String, val first: LocalTime, val last: LocalTime)
 
 private const val SATURDAY = 2
 private const val HOLIDAY = 4
@@ -142,6 +147,30 @@ class Timetable(data: InputStream) {
             }
     }
 
+    /** The first and last train from a station in every direction, on the service day of [now]. */
+    fun firstLast(station: String, now: LocalDateTime): List<Ends> {
+        val here = index[plain(station)] ?: return emptyList()
+        val (day, _) = serviceDay(now)
+        return calls[here].orEmpty()
+            .filter { (train, at) -> train.days and day != 0 && at + 1 < train.stops.size }
+            .groupBy({ (train, at) -> train.line to names[train.stops[at + 1]] }, { (train, at) -> train.times[at] })
+            .toSortedMap(compareBy<Pair<String, String>> { it.first }.thenBy { it.second })
+            .map { (way, times) -> Ends(way.first, way.second, clock(times.min()), clock(times.max())) }
+    }
+
+    private fun clock(minute: Int) = LocalTime.MIN.plusMinutes(minute.toLong())
+
+    /**
+     * The first leg of [trip], timed from [at], that rides the last train of its day: the line and when that
+     * train leaves. Null when every leg has a later one, or is not in the timetable.
+     */
+    fun lastLeg(trip: Trip, at: LocalDateTime): Pair<String, LocalDateTime>? = timed(trip).firstNotNullOfOrNull { leg ->
+        if (!leg.ride.scheduled) return@firstNotNullOfOrNull null
+        val boards = at.plusSeconds(leg.boards.toLong())
+        val later = next(leg.ride.line, leg.ride.stops.first().name, leg.ride.stops.last().name, boards.plusMinutes(1))
+        if (later == null) leg.ride.line to boards else null
+    }
+
     /** The trip with each train's real wait and ride from [now]; a leg it does not know keeps its estimate. */
     fun apply(trip: Trip, now: LocalDateTime): Trip {
         var clock = trip.walkTo / WALK
@@ -195,3 +224,7 @@ fun Subway.ways(
 ): List<Trip> =
     Timetable.of(context)?.choose(candidates(fromLat, fromLon, toLat, toLon), at)
         ?: choices(fromLat, fromLon, toLat, toLon)
+
+/** The warning for a trip that depends on a last train. */
+fun lastWords(leg: Pair<String, LocalDateTime>) =
+    "${leg.first} ${leg.second.format(DateTimeFormatter.ofPattern("HH:mm"))} 열차가 막차야. 놓치지 마."
