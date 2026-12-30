@@ -1,5 +1,6 @@
 package rw.itunda.maps
 
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.View
 import android.view.Window
@@ -13,6 +14,8 @@ import android.view.WindowInsetsController
  */
 @Suppress("DEPRECATION") // The bar colours still count before Android 15.
 fun keepClearOfBars(window: Window, root: View, ground: Int, light: Boolean) {
+    // Behind the bars the window itself can show through: it must be the same colour, or a dark map gets pale strips.
+    window.setBackgroundDrawable(ColorDrawable(ground))
     window.statusBarColor = ground
     window.navigationBarColor = ground
     if (Build.VERSION.SDK_INT < 30) {
