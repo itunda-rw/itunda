@@ -44,6 +44,8 @@ class MapActivity : Activity() {
     private lateinit var results: LinearLayout
     private lateinit var header: LinearLayout
     private lateinit var side: LinearLayout
+    internal lateinit var tabs: Tabs
+        private set
     internal lateinit var routes: RouteScreen
         private set
     internal lateinit var sheet: PlaceSheet
@@ -120,7 +122,11 @@ class MapActivity : Activity() {
         }
         side = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(looks.pill("◎", 22f).apply { setOnClickListener { toMe() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            fun round(sign: String, tap: () -> Unit) =
+                addView(looks.pill(sign, 22f).apply { setOnClickListener { tap() } }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { topMargin = dp(8) })
+            round("+") { map?.animateCamera(CameraUpdateFactory.zoomIn()) }
+            round("−") { map?.animateCamera(CameraUpdateFactory.zoomOut()) }
+            round("◎", ::toMe)
         }
         val credit = TextView(this).apply {
             text = "© OpenStreetMap contributors"
@@ -131,39 +137,34 @@ class MapActivity : Activity() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(ground())
             addView(view)
-            addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
-            addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(28)) })
+            addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(Tabs.BAR) })
+            addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(Tabs.BAR + 16)) })
             addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
+        // Added first, so that cards and lists lie over the bar.
+        tabs = Tabs(this, looks, root, ::around, { directions(null, null) }, ::select, ::recreate)
         sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
         routes = RouteScreen(this, looks, root, ::here, ::drawRoute, ::guide) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
-            header.visibility = android.view.View.VISIBLE
-            side.visibility = android.view.View.VISIBLE
             clearMap()
         }
         setContentView(root)
         keepClearOfBars(window, root, ground(), !looks.dark)
-        if (!MapStore.ready(this)) offerDownload(root)
+        if (!MapStore.ready(this)) offerDownload(this, looks, root) { drawMap() }
     }
 
-    /** Categories, then the language and the colours. */
+    /** The everyday categories under the search box; the rest are under Nearby. */
     private fun chips() = LinearLayout(this).apply {
         setPadding(looks.dp(2), looks.dp(8), looks.dp(2), looks.dp(6))
-        fun chip(words: CharSequence, tap: () -> Unit) = looks.pill("").apply {
-            text = words
-            elevation = looks.dp(2).toFloat()
-            setOnClickListener { tap() }
-            addView(this, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
-        }
-        chip(Art.lead(this@MapActivity, "line-compass", t("Directions", "Inzira"))) { directions(null, null) }
-        CATEGORIES.forEach { category -> chip(Art.lead(this@MapActivity, category.art, t(category.english, category.rw), 17)) { around(category) } }
-        chip(if (Lang.rw) "English" else "Kinyarwanda") { Lang.swap(this@MapActivity); recreate() }
-        chip(if (looks.dark) t("Light map", "Ikarita yera") else t("Dark map", "Ikarita yijimye")) {
-            prefs.edit().putBoolean("dark", !looks.dark).commit()
-            recreate()
+        CATEGORIES.forEach { category ->
+            val chip = looks.pill("").apply {
+                text = Art.lead(this@MapActivity, category.art, t(category.english, category.rw), 17)
+                elevation = looks.dp(2).toFloat()
+                setOnClickListener { around(category) }
+            }
+            addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
         }
     }
 
@@ -173,40 +174,14 @@ class MapActivity : Activity() {
         val style = runCatching {
             assets.open(if (looks.dark) "map-dark.json" else "map-light.json").bufferedReader().use { it.readText() }
                 .replace("asset://map/rwanda.pmtiles", "file://${MapStore.tiles(this).absolutePath}")
+                .replace("asset://map/terrain.pmtiles", "file://${MapStore.terrain(this).absolutePath}")
         }.getOrNull() ?: return
         map?.setStyle(Style.Builder().fromJson(style)) {
             PoiIcons.add(this, it, looks.dark)
+            if (!prefs.getBoolean("hills", true)) it.removeLayer("hills")
             ready = true
             showMe(it)
         }
-    }
-
-    /** One button until the map is on the phone, showing how far the download has got. */
-    private fun offerDownload(root: FrameLayout) {
-        val button = looks.pill("", 17f, looks.accent, looks.onAccent).apply { setPadding(looks.dp(24), looks.dp(16), looks.dp(24), looks.dp(16)) }
-        root.addView(button, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        val tick = object : Runnable {
-            override fun run() {
-                if (isDestroyed) return
-                when (val state = MapStore.state(this@MapActivity)) {
-                    MapStore.State.Missing -> button.text = t("Download the map of Rwanda", "Kura ikarita y'u Rwanda")
-                    MapStore.State.Failed -> button.text = t("Try again", "Ongera ugerageze")
-                    is MapStore.State.Running -> button.text = if (state.waiting) t("Waiting for internet", "Ndategereza interineti")
-                    else t("Downloading", "Biramanuka") + " ${state.done / 1_000_000} / ${state.total / 1_000_000} MB"
-                    MapStore.State.Ready -> {
-                        root.removeView(button)
-                        drawMap()
-                        return
-                    }
-                }
-                button.postDelayed(this, 1_000)
-            }
-        }
-        button.setOnClickListener {
-            if (MapStore.state(this) is MapStore.State.Running) return@setOnClickListener
-            if (!MapStore.download(this)) button.text = t("Free 600 MB first", "Banza usibe MB 600")
-        }
-        tick.run()
     }
 
     private fun allowed() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -299,7 +274,7 @@ class MapActivity : Activity() {
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
         if (routes.shown) return false
-        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "place-name").firstOrNull { it.hasProperty("name") }
+        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "major-dot", "place-name").firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             nearby.hide()
             sheet.hide()
@@ -344,6 +319,7 @@ class MapActivity : Activity() {
         nearby.hide()
         results.removeAllViews()
         hideKeyboard()
+        tabs.close()
         redraw()
         sheet.show(spot, here())
     }
@@ -355,21 +331,29 @@ class MapActivity : Activity() {
         search.setText("")
         sheet.hide()
         nearby.hide()
-        header.visibility = android.view.View.GONE
-        side.visibility = android.view.View.GONE
+        chrome(false)
         routes.open(from, to)
     }
 
     internal fun around(category: Category) {
         hideKeyboard()
+        tabs.close()
         results.removeAllViews()
         sheet.hide()
         nearby.search(category)
     }
 
+    /** The search box, corner buttons and bar, hidden while directions have the screen. */
+    private fun chrome(on: Boolean) {
+        val visible = if (on) android.view.View.VISIBLE else android.view.View.GONE
+        tabs.close()
+        header.visibility = visible
+        side.visibility = visible
+        tabs.bar.visibility = visible
+    }
+
     private fun clearMap() {
-        header.visibility = android.view.View.VISIBLE
-        side.visibility = android.view.View.VISIBLE
+        chrome(true)
         nearby.hide()
         marked = emptyList()
         line = null
@@ -417,8 +401,7 @@ class MapActivity : Activity() {
     internal fun guide(spot: Spot, by: By, prefer: Prefer = Prefer.Fastest) {
         nearby.hide()
         sheet.hide()
-        header.visibility = android.view.View.GONE
-        side.visibility = android.view.View.GONE
+        chrome(false)
         navigator.start(spot, by, prefer)
     }
 
@@ -427,6 +410,7 @@ class MapActivity : Activity() {
         when {
             navigator.stop() -> Unit
             routes.shown -> routes.close()
+            tabs.shown -> tabs.close()
             sheet.shown -> { sheet.hide(); clearMap() }
             nearby.shown -> clearMap()
             results.childCount > 0 -> search.setText("").also { results.removeAllViews() }

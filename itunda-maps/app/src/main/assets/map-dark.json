@@ -5,6 +5,12 @@
   "itunda": {
    "type": "vector",
    "url": "pmtiles://asset://map/rwanda.pmtiles"
+  },
+  "terrain": {
+   "type": "raster-dem",
+   "url": "pmtiles://asset://map/terrain.pmtiles",
+   "encoding": "terrarium",
+   "tileSize": 256
   }
  },
  "layers": [
@@ -57,12 +63,52 @@
    }
   },
   {
+   "id": "hills",
+   "type": "hillshade",
+   "source": "terrain",
+   "paint": {
+    "hillshade-shadow-color": "#000000",
+    "hillshade-highlight-color": "#4a4670",
+    "hillshade-accent-color": "#000000",
+    "hillshade-exaggeration": 0.35
+   }
+  },
+  {
    "id": "water",
    "type": "fill",
    "source": "itunda",
    "source-layer": "water",
    "paint": {
     "fill-color": "#1d3254"
+   }
+  },
+  {
+   "id": "river",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "river",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#1d3254",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.8,
+     14,
+     2.2,
+     18,
+     8
+    ]
    }
   },
   {
@@ -889,6 +935,120 @@
    }
   },
   {
+   "id": "major-dot",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "major",
+   "minzoom": 12.5,
+   "maxzoom": 15,
+   "layout": {
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "restaurant",
+      "fast_food",
+      "bar",
+      "pub",
+      "food_court"
+     ],
+     "poi-food",
+     [
+      "cafe",
+      "bakery"
+     ],
+     "poi-cafe",
+     [
+      "convenience",
+      "supermarket",
+      "mall",
+      "department_store"
+     ],
+     "poi-shop",
+     [
+      "hospital",
+      "clinic",
+      "dentist",
+      "doctors",
+      "veterinary",
+      "health_post"
+     ],
+     "poi-medical",
+     [
+      "pharmacy"
+     ],
+     "poi-pharmacy",
+     [
+      "bank",
+      "atm",
+      "bureau_de_change",
+      "money_transfer",
+      "mobile_money_agent"
+     ],
+     "poi-bank",
+     [
+      "school",
+      "university",
+      "library",
+      "college",
+      "kindergarten"
+     ],
+     "poi-school",
+     [
+      "attraction",
+      "museum",
+      "cinema",
+      "theatre"
+     ],
+     "poi-sight",
+     [
+      "hotel",
+      "guest_house",
+      "motel",
+      "hostel"
+     ],
+     "poi-hotel",
+     [
+      "fuel"
+     ],
+     "poi-fuel",
+     [
+      "marketplace"
+     ],
+     "poi-market",
+     [
+      "motorcycle_taxi"
+     ],
+     "poi-moto",
+     "poi-office"
+    ],
+    "icon-padding": 8,
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5,
+    "text-offset": [
+     0,
+     1.0
+    ],
+    "text-anchor": "top",
+    "text-max-width": 8,
+    "text-optional": true
+   },
+   "paint": {
+    "text-color": "#d3d0e6",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
    "id": "water-name",
    "type": "symbol",
    "source": "itunda",
@@ -938,7 +1098,7 @@
    "source": "itunda",
    "source-layer": "place",
    "minzoom": 9,
-   "maxzoom": 15,
+   "maxzoom": 16.5,
    "layout": {
     "text-field": [
      "get",

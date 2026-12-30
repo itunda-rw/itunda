@@ -56,6 +56,11 @@ class MapDeviceTest {
             assertTrue("map never drew", ready)
             scenario.onActivity { it.standingAt = -1.9441 to 30.0619 }
             shot("city")
+            scenario.onActivity { it.move(-1.9700, 30.1000, 13.3) }
+            shot("hills")
+            scenario.onActivity { it.tabs.bar.getChildAt(0).performClick() }
+            shot("nearby")
+            scenario.onActivity { it.tabs.close() }
             scenario.onActivity { it.around(CATEGORIES.first { c -> c.english == "Food" }) }
             shot("food")
             var count = 0

@@ -1,5 +1,9 @@
 package rw.itunda.maps
 
+/** A line through the stops along the roads, or straight between them when the roads are not there. */
+fun followed(router: Router?, stops: List<BusStop>): DoubleArray =
+    router?.along(stops) ?: stops.flatMap { listOf(it.lat, it.lon) }.toDoubleArray()
+
 class BusStop(val name: String, val lat: Double, val lon: Double)
 
 /** One direction of one number: the stops it calls at, in order. */

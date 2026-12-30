@@ -104,7 +104,10 @@ class PlaceSheet(
                 legs.forEach { leg ->
                     numbers.addView(button(leg.number) {
                         ahead.text = "${leg.number} → " + leg.stops.drop(1).joinToString(", ") { it.name }
-                        line(leg.stops.flatMap { listOf(it.lat, it.lon) }.toDoubleArray())
+                        thread {
+                            val way = followed(runCatching { MapStore.router(context) }.getOrNull(), leg.stops)
+                            view.post { if (spot == place) line(way) }
+                        }
                     }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(6) })
                 }
                 box.addView(HorizontalScrollView(context).apply { addView(numbers) })

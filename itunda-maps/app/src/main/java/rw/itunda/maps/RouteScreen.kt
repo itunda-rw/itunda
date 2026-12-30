@@ -287,7 +287,13 @@ class RouteScreen(
         words.forEach { bottom.addView(text(it, 14f), below(6)) }
         bottom.addView(text(t("Rough estimate: there is no bus timetable. Ask for the number at the stop.", "Ni ukugereranya: nta ngengabihe ya bisi."), 12f, looks.faint), below(8))
         bottom.visibility = View.VISIBLE
-        show(trip.legs.flatMap { leg -> leg.stops.flatMap { listOf(it.lat, it.lon) } }.toDoubleArray())
+        val mine = asked
+        val chosen = bus
+        thread {
+            val road = runCatching { MapStore.router(activity.applicationContext) }.getOrNull()
+            val line = followed(road, trip.legs.flatMap { it.stops })
+            bottom.post { if (mine == asked && chosen == bus) show(line) }
+        }
     }
 
     /** The line, fitted into the map left showing between the two panels. */

@@ -16,6 +16,9 @@ private const val WALK_SPEED = 1.25 // metres a second
 private const val FASTEST = 60 / 3.6
 private const val MOTO = 1.1
 private const val UNPAVED = 8
+private const val CELL = 0.004
+/** A bus stop farther than this from a junction is left on a straight line. */
+private const val SNAP = 250.0
 /** Bytes for one stretch in the file. */
 private const val EDGE = 22
 /** Nobody is walked farther than this, in a straight line. */
@@ -155,6 +158,81 @@ class Router(private val file: ByteBuffer) {
             val head = if (state and 1 == 0) to(state shr 1) else from(state shr 1)
             if (head == end) return way(state, came, how)
             leave(head, state, cost[state].toDouble())
+        }
+        return null
+    }
+
+    /**
+     * A line along the roads through [stops] in order, as lat, lon pairs: how a bus gets between them. A hop with
+     * no sensible road way stays straight. The nodes are gone through only once, however many stops there are.
+     */
+    @Synchronized
+    fun along(stops: List<BusStop>): DoubleArray {
+        fun cell(lat: Double, lon: Double) = (lat / CELL).toInt() * 100_000L + (lon / CELL).toInt()
+        val wanted = HashMap<Long, MutableList<Int>>()
+        for (stop in stops) for (a in -1..1) for (b in -1..1) wanted.getOrPut(cell(stop.lat + a * CELL, stop.lon + b * CELL)) { ArrayList() }
+        for (n in 0 until nodes) {
+            if (file.get(mainAt + n).toInt() and 2 == 0) continue
+            wanted[cell(lat(n) / 1e6, lon(n) / 1e6)]?.add(n)
+        }
+        val near = stops.map { stop -> wanted[cell(stop.lat, stop.lon)].orEmpty().plus(
+            (-1..1).flatMap { a -> (-1..1).flatMap { b -> wanted[cell(stop.lat + a * CELL, stop.lon + b * CELL)].orEmpty() } },
+        ).minByOrNull { meters(it, stop.lat, stop.lon) }?.takeIf { meters(it, stop.lat, stop.lon) <= SNAP } }
+
+        val line = ArrayList<Pair<Double, Double>>()
+        fun add(lat: Double, lon: Double) {
+            val point = lat to lon
+            if (line.lastOrNull() == point) return
+            // Out to a junction and straight back is the snapping, not the road.
+            if (line.size > 1 && line[line.size - 2] == point) line.removeAt(line.lastIndex) else line.add(point)
+        }
+        for (i in 0 until stops.lastIndex) {
+            val a = near[i]
+            val b = near[i + 1]
+            val straight = PlaceSearch.meters(stops[i].lat, stops[i].lon, stops[i + 1].lat, stops[i + 1].lon)
+            val path = if (a == null || b == null) null else hop(a, b, straight * 1.6 + 150)
+            if (path == null) {
+                add(stops[i].lat, stops[i].lon)
+                add(stops[i + 1].lat, stops[i + 1].lon)
+            } else {
+                for (state in path) for ((y, x) in points(state)) add(y / 1e6, x / 1e6)
+            }
+        }
+        return line.flatMap { listOf(it.first, it.second) }.toDoubleArray()
+    }
+
+    /** The shortest drive between two nearby junctions, as stretches in a direction; null past [limit] metres. */
+    private fun hop(start: Int, end: Int, limit: Double): List<Int>? {
+        if (start == end) return emptyList()
+        val cost = HashMap<Int, Double>()
+        val came = HashMap<Int, Int>()
+        val open = PriorityQueue<Pair<Double, Int>>(32) { a, b -> a.first.compareTo(b.first) }
+        val endLat = lat(end) / 1e6
+        val endLon = lon(end) / 1e6
+        fun leave(node: Int, arrivedBy: Int, sofar: Double) {
+            for (i in first(node) until first(node + 1)) {
+                val e = link(i)
+                val forward = from(e) == node
+                if (flags(e) and (if (forward) 2 else 4) == 0) continue
+                if (arrivedBy >= 0 && (e == arrivedBy shr 1 || pair(arrivedBy shr 1, e) in banned)) continue
+                val total = sofar + length(e)
+                val state = e * 2 + if (forward) 0 else 1
+                val guess = total + meters(if (forward) to(e) else from(e), endLat, endLon)
+                if (guess <= limit && total < (cost[state] ?: Double.MAX_VALUE)) {
+                    cost[state] = total
+                    came[state] = arrivedBy
+                    open.add(guess to state)
+                }
+            }
+        }
+        leave(start, -1, 0.0)
+        val done = HashSet<Int>()
+        while (open.isNotEmpty()) {
+            val state = open.poll()!!.second
+            if (!done.add(state)) continue
+            val head = if (state and 1 == 0) to(state shr 1) else from(state shr 1)
+            if (head == end) return generateSequence(state) { came[it]?.takeIf { before -> before >= 0 } }.toList().asReversed()
+            leave(head, state, cost.getValue(state))
         }
         return null
     }
