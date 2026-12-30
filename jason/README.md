@@ -42,3 +42,5 @@ On a video call he reacts to a few things the camera notices, and looks with Gem
 
 The APK is built by `.github/workflows/jason-apk.yml` (artifact `jason-apk`).
 Local build: `cd jason && ./fetch-voice.sh && ./fetch-maps.sh && ./gradlew :app:assembleDebug`.
+
+When an event names a place the map knows, Jason works out when to leave from where you are (or home), by walking, transit at that hour, or car, and reminds you then. A travel time you tell him takes priority.

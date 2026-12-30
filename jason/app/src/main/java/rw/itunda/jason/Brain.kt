@@ -196,7 +196,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
             is Quick.Map -> showOnMap(getApplication(), viewModelScope, request.query, korean, ::say) { ask(text) }
             is Quick.Route -> Directions.answer(getApplication(), viewModelScope, request.ask, placeFor(manager.places.all, request.ask.to)?.travel.takeIf { request.ask.from.isEmpty() }, korean, ::say)
             is Quick.Nearby -> Directions.nearby(getApplication(), viewModelScope, request.what, korean, ::say)
-            Quick.Next -> say(nextText(LocalDateTime.now(), manager.upcoming(), korean) { manager.places.forEvent(it)?.travel })
+            Quick.Next -> say(nextText(LocalDateTime.now(), manager.upcoming(), korean, manager::travelTo))
             Quick.Help -> say(help(korean))
             Quick.Speed -> say(speedText(getApplication(), free.loaded, call.timing + lastSpeed))
             is Quick.Event -> offer(Action.Event(request.title, dateFor(request.day, request.time), 60))

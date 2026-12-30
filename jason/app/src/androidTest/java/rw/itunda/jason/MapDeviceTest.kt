@@ -38,6 +38,19 @@ class MapDeviceTest {
         Log.i("JasonSmoke", "map downloaded in ${System.currentTimeMillis() - started} ms")
     }
 
+    @Test fun worksOutWhenToLeaveForAnEvent() {
+        val now = java.time.LocalDateTime.of(2026, 12, 31, 9, 0)
+        val event = Event("인터뷰", now.plusHours(5), now.plusHours(6), place = "서울역")
+        val leaving = Leaving(context)
+        leaving.stand(37.4340, 127.1300)
+        val began = System.currentTimeMillis()
+        leaving.refresh(listOf(event), now)
+        val estimate = leaving.estimate(event)
+        Log.i("JasonShot", "leave for 서울역: ${estimate?.minutes} min, ${estimate?.how}, ${System.currentTimeMillis() - began} ms")
+        assertTrue("no estimate", estimate != null)
+        assertTrue("${estimate!!.minutes}", estimate.minutes in 30..150)
+    }
+
     @Test fun findsRealPlacesInTheBuiltList() {
         for (query in listOf("강남", "서울역", "Gyeongbokgung", "해운대", "제주공항")) {
             val started = System.currentTimeMillis()

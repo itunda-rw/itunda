@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Looper
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -21,8 +22,12 @@ class Manager(private val context: Context) {
     private val store = context.getSharedPreferences("manager", Context.MODE_PRIVATE)
     private val memory = Memory(context)
     val places = Places(context)
-    private val travel: Travel = { places.forEvent(it)?.travel }
-    private fun note(event: Event) = places.note(event, korean = false)
+    private val leaving = Leaving(context)
+    /** Minutes to get to an event: what they told him, else what the map says. */
+    private val travel: Travel = { places.forEvent(it)?.travel ?: leaving.estimate(it)?.minutes }
+    fun travelTo(event: Event): Int? = travel(event)
+    private fun note(event: Event) = places.note(event, korean = false) +
+        (if (places.forEvent(event)?.travel == null) leaveNote(event, leaving.estimate(event), korean = false) else "")
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
@@ -79,8 +84,14 @@ class Manager(private val context: Context) {
         return title to store.getString("body", "")!!
     }
 
-    @Synchronized
     fun run(now: LocalDateTime = LocalDateTime.now()) {
+        // Working out the ways takes a while, so not on the main thread, and before taking the lock.
+        if (enabled && Looper.myLooper() != Looper.getMainLooper()) runCatching { leaving.refresh(upcoming(now), now) }
+        nudge(now)
+    }
+
+    @Synchronized
+    private fun nudge(now: LocalDateTime) {
         val wake = PendingIntent.getBroadcast(
             context, 0, Intent(context, ManagerReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -132,6 +143,10 @@ class Manager(private val context: Context) {
     fun canNotify() = Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+    /** The map's estimate behind a "time to leave", when they have not said how long it takes. */
+    private fun estimated(nudge: Nudge): Estimate? =
+        (nudge as? Nudge.Leave)?.event?.takeIf { places.forEvent(it)?.travel == null }?.let(leaving::estimate)
+
     private fun show(nudge: Nudge, events: List<Event>, now: LocalDateTime) {
         val day = nudge.at.toLocalDate()
         val (title, body) = when (nudge) {
@@ -140,7 +155,8 @@ class Manager(private val context: Context) {
             is Nudge.Before -> "Up next: ${nudge.event.title}" to
                 beforeText(now, nudge.event, travel(nudge.event), places.forEvent(nudge.event)?.items.orEmpty())
             is Nudge.Leave -> "Time to leave: ${nudge.event.title}" to
-                leaveText(now, nudge.event, places.forEvent(nudge.event)?.items.orEmpty())
+                leaveText(now, nudge.event, places.forEvent(nudge.event)?.items.orEmpty()) +
+                (estimated(nudge)?.let { "\n${it.how} · ${it.spot.name}. Tap for the way." } ?: "")
         }
         store.edit().putString("title", title).putString("body", body).apply()
         ChatLog(context).add(mine = false, text = "$title\n$body")
@@ -151,6 +167,8 @@ class Manager(private val context: Context) {
             context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("reminder", true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // Time to leave opens the way there.
+        val tap = estimated(nudge)?.let { leaving.map(it.spot) } ?: open
         notifications.notify(
             nudge.key.hashCode(),
             Notification.Builder(context, "manager")
@@ -159,7 +177,7 @@ class Manager(private val context: Context) {
                 .setContentTitle(title)
                 .setContentText(body.lineSequence().first())
                 .setStyle(Notification.BigTextStyle().bigText(body))
-                .setContentIntent(open)
+                .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build(),
         )
