@@ -1,0 +1,135 @@
+# itunda Maps' tiles, built from raw OpenStreetMap data with Planetiler.
+schema_name: itunda
+schema_description: A small schema with only what itunda Maps draws
+attribution: "© OpenStreetMap contributors"
+sources:
+  osm:
+    type: osm
+    url: geofabrik:rwanda
+    local_path: /data/rwanda.osm.pbf
+layers:
+- id: water
+  features:
+  - source: osm
+    geometry: polygon
+    include_when:
+      natural: water
+      waterway: riverbank
+- id: green
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 10
+    include_when:
+      leisure: [park, garden, golf_course, pitch]
+      landuse: [forest, grass, recreation_ground, cemetery, farmland]
+      natural: [wood, grassland]
+- id: building
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 14
+    include_when:
+      building: __any__
+    attributes:
+    - key: name
+      tag_value: name
+- id: road
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 13
+    include_when:
+      highway: __any__
+    exclude_when:
+      highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link, proposed, construction]
+    attributes:
+    - key: class
+      tag_value: highway
+    - key: name
+      tag_value: name
+    - key: surface
+      tag_value: surface
+  - source: osm
+    geometry: line
+    min_zoom: 8
+    include_when:
+      highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link]
+    attributes:
+    - key: class
+      tag_value: highway
+    - key: name
+      tag_value: name
+    - key: surface
+      tag_value: surface
+- id: rail
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 10
+    include_when:
+      railway: [rail, subway, light_rail]
+    attributes:
+    - key: class
+      tag_value: railway
+- id: place
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 9
+    include_when:
+      place: [city, town, suburb, quarter]
+    attributes:
+    - key: name
+      tag_value: name
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      place: [neighbourhood, village, hamlet]
+    attributes:
+    - key: name
+      tag_value: name
+- id: bus
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 13
+    include_when:
+      highway: bus_stop
+      amenity: bus_station
+    attributes:
+    - key: name
+      tag_value: name
+- id: poi
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      amenity: [restaurant, cafe, fast_food, bank, pharmacy, hospital, clinic, dentist, school, university, library, cinema, theatre, police, post_office, fuel, marketplace, motorcycle_taxi]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      shop: [convenience, supermarket, mall, department_store, bakery]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: shop
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      tourism: [attraction, museum, hotel]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism

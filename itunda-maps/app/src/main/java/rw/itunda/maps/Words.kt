@@ -1,0 +1,58 @@
+package rw.itunda.maps
+
+import android.content.Context
+import kotlin.math.roundToInt
+
+/** English or Kinyarwanda, as chosen on the map. */
+object Lang {
+    var rw = false
+        private set
+
+    private fun prefs(context: Context) = context.getSharedPreferences("map", Context.MODE_PRIVATE)
+
+    fun load(context: Context) {
+        rw = prefs(context).getBoolean("rw", context.resources.configuration.locales[0].language == "rw")
+    }
+
+    fun swap(context: Context) {
+        rw = !rw
+        prefs(context).edit().putBoolean("rw", rw).apply()
+    }
+}
+
+fun t(english: String, kinyarwanda: String) = if (Lang.rw) kinyarwanda else english
+
+fun distance(meters: Double): String = if (meters < 1000) "${meters.toInt()} m" else "%.1f km".format(meters / 1000)
+
+fun duration(seconds: Double): String {
+    val minutes = (seconds / 60).roundToInt().coerceAtLeast(1)
+    val hours = minutes / 60
+    return when {
+        hours == 0 -> t("$minutes min", "iminota $minutes")
+        minutes % 60 == 0 -> t("$hours h", "amasaha $hours")
+        else -> t("$hours h ${minutes % 60} min", "amasaha $hours n'iminota ${minutes % 60}")
+    }
+}
+
+/** What a kind of place is called; empty when there is nothing useful to say. */
+fun kindName(kind: String): String = when (kind) {
+    "pin" -> t("Dropped pin", "Aho wahisemo")
+    "city", "town" -> t("Town", "Umujyi")
+    "suburb", "neighbourhood", "quarter", "village", "hamlet" -> t("Area", "Agace")
+    "cafe" -> t("Café", "Kafe")
+    "restaurant", "fast_food" -> t("Restaurant", "Resitora")
+    "supermarket", "convenience", "mall", "department_store" -> t("Shop", "Iduka")
+    "marketplace" -> t("Market", "Isoko")
+    "pharmacy" -> t("Pharmacy", "Farumasi")
+    "hospital" -> t("Hospital", "Ibitaro")
+    "clinic", "doctors", "dentist" -> t("Clinic", "Ivuriro")
+    "bank", "atm" -> t("Bank / ATM", "Banki / ATM")
+    "money_transfer" -> t("Money agent", "Umu ajenti w'amafaranga")
+    "fuel" -> t("Fuel station", "Sitasiyo ya lisansi")
+    "bus_stop" -> t("Bus stop", "Icyapa cya bisi")
+    "motorcycle_taxi" -> t("Moto stand", "Aho abamotari bahagarara")
+    "school", "university", "college" -> t("School", "Ishuri")
+    "place_of_worship" -> t("Place of worship", "Urusengero")
+    "hotel", "guest_house" -> t("Hotel", "Hoteli")
+    else -> ""
+}

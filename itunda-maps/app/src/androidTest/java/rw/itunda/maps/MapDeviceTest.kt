@@ -1,0 +1,84 @@
+package rw.itunda.maps
+
+import android.Manifest
+import android.graphics.Bitmap
+import android.util.Base64
+import android.util.Log
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MapDeviceTest {
+    @get:Rule
+    val permissions: GrantPermissionRule =
+        GrantPermissionRule.grant(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** The real download, from the release, the way a phone does it. */
+    @Before fun getTheMap() {
+        val started = System.currentTimeMillis()
+        while (!MapStore.ready(context)) {
+            val state = MapStore.state(context)
+            // The map may still be being published on the first ever run.
+            if (state == MapStore.State.Missing || state == MapStore.State.Failed) {
+                assertTrue("no room for the map", MapStore.download(context))
+                Thread.sleep(10_000)
+            }
+            assertTrue("map download too slow: $state", System.currentTimeMillis() - started < 900_000)
+            Thread.sleep(2_000)
+        }
+    }
+
+    private fun shot(name: String) {
+        Thread.sleep(3_000)
+        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+        val small = Bitmap.createScaledBitmap(full, 420, full.height * 420 / full.width, true)
+        val bytes = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+        Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("MapsShot", "$name $i $part") }
+    }
+
+    @Test fun showsKigaliFindsAPlaceAndTheWayThere() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            var ready = false
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ready = it.ready }
+            }
+            assertTrue("map never drew", ready)
+            scenario.onActivity { it.standingAt = -1.9441 to 30.0619 }
+            shot("city")
+            scenario.onActivity { it.around(CATEGORIES.first { c -> c.english == "Food" }) }
+            shot("food")
+            var count = 0
+            scenario.onActivity { count = it.nearby.count }
+            assertTrue("no food in central Kigali", count > 0)
+
+            val found = PlaceSearch.find(context, "kimironko", -1.9441 to 30.0619)
+            assertTrue("Kimironko not found", found.isNotEmpty())
+            scenario.onActivity { it.select(found.first()) }
+            var ways = emptySet<By>()
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ways = it.sheet.found.keys }
+            }
+            assertTrue("no way to Kimironko: $ways", By.Moto in ways)
+            shot("way")
+
+            scenario.onActivity { it.navigator.pretending = true; it.guide(found.first(), By.Moto) }
+            scenario.onActivity {
+                it.navigator.at(android.location.Location("test").apply { latitude = -1.9441; longitude = 30.0619; accuracy = 5f })
+            }
+            Thread.sleep(8_000)
+            shot("guide")
+        }
+    }
+}

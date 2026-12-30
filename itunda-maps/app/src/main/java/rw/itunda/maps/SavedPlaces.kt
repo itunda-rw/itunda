@@ -1,0 +1,57 @@
+package rw.itunda.maps
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Home, work, starred places and the last ones looked at. Kept on the phone only. */
+object SavedPlaces {
+    const val HOME = "home"
+    const val WORK = "work"
+    const val STAR = "★"
+    private const val RECENT = 8
+
+    /** itunda's picture for a kind of saved place. */
+    fun art(tag: String) = when (tag) { HOME -> "line-home"; WORK -> "briefcase"; else -> "line-star" }
+
+    data class Saved(val tag: String, val spot: Spot)
+
+    private fun prefs(context: Context) = context.getSharedPreferences("places", Context.MODE_PRIVATE)
+
+    private fun read(context: Context, key: String): List<Saved> = runCatching {
+        val list = JSONArray(prefs(context).getString(key, "[]"))
+        (0 until list.length()).map { i ->
+            val o = list.getJSONObject(i)
+            Saved(o.optString("tag"), Spot(o.getString("name"), "", o.optString("kind"), o.getDouble("lat"), o.getDouble("lon")))
+        }
+    }.getOrDefault(emptyList())
+
+    private fun write(context: Context, key: String, list: List<Saved>) {
+        val out = JSONArray()
+        list.forEach { (tag, spot) ->
+            out.put(JSONObject().put("tag", tag).put("name", spot.name).put("kind", spot.kind).put("lat", spot.lat).put("lon", spot.lon))
+        }
+        prefs(context).edit().putString(key, out.toString()).apply()
+    }
+
+    private fun same(a: Spot, b: Spot) = a.name == b.name && PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon) < 30
+
+    fun all(context: Context): List<Saved> = read(context, "saved").sortedBy { listOf(HOME, WORK, STAR).indexOf(it.tag) }
+
+    fun tags(context: Context, spot: Spot): Set<String> = read(context, "saved").filter { same(it.spot, spot) }.map { it.tag }.toSet()
+
+    /** Puts the tag on the place, or takes it off if it has it. There is one home and one workplace. */
+    fun toggle(context: Context, tag: String, spot: Spot) {
+        val list = read(context, "saved")
+        val had = list.any { it.tag == tag && same(it.spot, spot) }
+        val rest = list.filterNot { it.tag == tag && (tag != STAR || same(it.spot, spot)) }
+        write(context, "saved", if (had) rest else rest + Saved(tag, spot))
+    }
+
+    fun recent(context: Context): List<Spot> = read(context, "recent").map { it.spot }
+
+    fun looked(context: Context, spot: Spot) {
+        if (spot.kind == "pin") return
+        write(context, "recent", (listOf(Saved("", spot)) + read(context, "recent").filterNot { same(it.spot, spot) }).take(RECENT))
+    }
+}

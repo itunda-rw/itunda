@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Maps" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/land</item>
+    </style>
+    <color name="land">#FFF4F2ED</color>
+</resources>

@@ -1,0 +1,6 @@
+maps/out/
+__pycache__/
+.gradle/
+build/
+app/build/
+app/src/main/assets/map/fonts/
