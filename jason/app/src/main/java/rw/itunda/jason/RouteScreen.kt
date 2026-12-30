@@ -1,5 +1,6 @@
 package rw.itunda.jason
 
+import android.graphics.Color
 import android.app.Dialog
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
@@ -143,9 +144,9 @@ class RouteScreen(
             val words = seconds?.let { duration(it, true) } ?: "–"
             val chip = button("", i == tab) { choose(i) }.apply {
                 text = if (icon.isEmpty()) "버스 $words" else Art.lead(context, icon, words, 15)
-                textSize = 12.5f
-                maxLines = 2
-                setPadding(looks.dp(2), looks.dp(10), looks.dp(2), looks.dp(10))
+                textSize = 11.5f
+                maxLines = 1
+                setPadding(looks.dp(1), looks.dp(10), looks.dp(1), looks.dp(10))
             }
             tabs.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(5) })
         }
@@ -292,7 +293,8 @@ class RouteScreen(
                 line(text(duration(trip.door, true), 28f, bold = true), 2)
                 val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
                 line(text("${arrives(trip.hold)} – ${arrives(trip.seconds)}$cost", 14f, looks.faint))
-                if (trip.hold >= 60) line(text(leaveWords(trip), 13f, looks.accent), 2)
+                if (trainsOver(trip)) line(text(OVER, 13f, Color.rgb(229, 72, 77), true), 2)
+                else if (trip.hold >= 60) line(text(leaveWords(trip), 13f, looks.accent), 2)
                 line(TripBar(context, looks, trip), 12)
                 val changes = if (trip.rides.size == 1) "직통" else "환승 ${trip.rides.size - 1}번"
                 line(text("${trip.rides.first().stops.first().name}역 승차  ·  $changes  ·  자세히 ›", 14f, looks.faint), 12)

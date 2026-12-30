@@ -36,6 +36,11 @@ fun fare(trip: Trip): Int? {
     return 1_550 + 100 * (steps(minOf(km, 50.0) - 10, 5.0) + steps(km - 50, 8.0))
 }
 
+/** A line the timetable covers has no train left for one of the legs, so the way shown cannot be taken now. */
+fun trainsOver(trip: Trip) = trip.rides.any { !it.scheduled && Timetable.key(it.line) != null }
+
+internal const val OVER = "지금은 열차가 끊긴 구간이 있어. 첫차 시간을 확인해줘."
+
 /** When to set out, for a trip timed by the timetable. */
 fun leaveWords(trip: Trip): String {
     val wait = (trip.hold / 60).toInt()

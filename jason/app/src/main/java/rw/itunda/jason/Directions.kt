@@ -116,7 +116,9 @@ object Directions {
                 if (trip == null) return@launch say(told + tr("I can't find a subway way there.", "거기는 지하철로 가는 길을 못 찾았어."))
                 if (ask.show) MapActivity.open(context, target)
                 return@launch say(
-                    told + if (trip.rides.all { it.scheduled }) {
+                    told + if (trainsOver(trip)) {
+                        "${tr("The trains have stopped for part of that way.", OVER)} "
+                    } else if (trip.rides.all { it.scheduled }) {
                         tr("About ${duration(trip.door, false)} to ${target.name} by subway, going by the timetable.", "${target.name}까지 지하철로 ${duration(trip.door, true)} 정도야. ${leaveWords(trip)}")
                     } else {
                         tr("About ${duration(trip.door, false)} to ${target.name} by subway, not counting timetables.", "${target.name}까지 지하철로 ${duration(trip.door, true)} 정도야. 열차 시간표는 빼고 계산했어.")

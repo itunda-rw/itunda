@@ -155,6 +155,13 @@ class MapDeviceTest {
                 scenario.onActivity { details = it.card.openTrip?.invoke() }
                 shot("$look-trip")
                 scenario.onActivity { details?.dismiss() }
+                // A weekday morning, whatever the hour the tests run.
+                val morning = java.time.LocalDateTime.of(2026, 12, 30, 8, 48)
+                val early = Timetable.of(context)!!.choose(Transit.subway(context)!!.candidates(37.4340, 127.1300, 37.5547, 126.9707), morning)
+                scenario.onActivity { details = it.card.tripAt(early, morning) }
+                Thread.sleep(800)
+                shot("$look-morning")
+                scenario.onActivity { details?.dismiss() }
                 scenario.onActivity { it.card.pickTrain?.invoke() }
                 Thread.sleep(1500)
                 shot("$look-ride")

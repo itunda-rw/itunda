@@ -166,6 +166,10 @@ class PlaceSheet(
     internal var pickTrain: (() -> Unit)? = null
     internal var openTrip: (() -> android.app.Dialog)? = null
 
+    /** For the tests: a trip timed from a moment they choose. */
+    internal fun tripAt(trips: List<Trip>, now: java.time.LocalDateTime): android.app.Dialog =
+        TripSheet(context, looks, "서울역", trips, null, opened = now).also { it.show() }
+
     private fun offer(place: Spot, ways: List<Pair<By, Way>>, trips: List<Trip>, note: TextView, from: Pair<Double, Double>) {
         val trip = trips.firstOrNull()
         pickTrain = null

@@ -11,6 +11,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Date
@@ -30,10 +31,11 @@ class TripSheet(
     private val from: String = "현재 위치",
     first: Int = 0,
     private val onMap: () -> Unit = {},
+    /** The moment the trips were timed from; the tests fix it. */
+    private val opened: LocalDateTime = LocalDateTime.now(),
 ) : Dialog(context, android.R.style.Theme_Material_Light_NoActionBar) {
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val setOff = System.currentTimeMillis()
-    private val opened = LocalDateTime.now()
+    private val setOff = opened.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val clock = SimpleDateFormat("a h:mm", Locale.KOREAN)
     private val short = SimpleDateFormat("H:mm", Locale.KOREAN)
 
@@ -84,7 +86,8 @@ class TripSheet(
         list.line(text(duration(trip.door, true), 30f, bold = true), 14, 20)
         val cost = fare(trip)?.let { "  ·  약 ${"%,d".format(it)}원" }.orEmpty()
         list.line(text("${clock.format(at(trip.hold))} – ${clock.format(at(trip.seconds))}$cost", 15f, looks.faint), 2, 20)
-        if (trip.rides.first().scheduled) list.line(text(leaveWords(trip), 14f, looks.accent, true), 6, 20)
+        if (trainsOver(trip)) list.line(text(OVER, 15f, android.graphics.Color.rgb(229, 72, 77), true), 6, 20)
+        else if (trip.rides.first().scheduled) list.line(text(leaveWords(trip), 14f, looks.accent, true), 6, 20)
         list.line(TripBar(context, looks, trip), 14, 20)
         list.addView(divider(), LinearLayout.LayoutParams(-1, looks.dp(8)).apply { topMargin = looks.dp(16) })
         steps(list, trip)
