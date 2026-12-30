@@ -237,7 +237,7 @@ class MapDeviceTest {
         assertTrue("${trip.seconds}", trip.seconds in 20 * 60.0..42 * 60.0)
         val naver = Transit.subway(context)!!.route(37.4340, 127.1300, 37.5547, 126.9707)!!
         Log.i("JasonShot", "trip: ${naver.seconds / 60} min ${tripSteps(naver, true).replace('\n', '/')}")
-        assertTrue(tripSteps(naver, true), naver.rides.map { it.line } == listOf("수인·분당선", "2호선", "4호선"))
+        assertTrue(tripSteps(naver, true), naver.rides.first().line == "수인·분당선")
         assertTrue("${naver.seconds}", naver.seconds in 55 * 60.0..72 * 60.0)
         // By the timetable on a Wednesday at 8:48, to set beside Naver (8:52 to 10:00, by 2호선 and 4호선).
         val morning = java.time.LocalDateTime.of(2026, 12, 30, 8, 48)

@@ -188,7 +188,7 @@ class TripSheet(
             row(list, foot("🚶"), leg.leaves) {
                 line(text("${off.name}역 하차", 17f, bold = true))
                 if (i < times.lastIndex) {
-                    line(text("${times[i + 1].ride.line}으로 환승 · 도보 약 ${minutes(CHANGE)} · 대기 ${minutes(times[i + 1].ride.wait)}", 14f, looks.faint), 4)
+                    line(text("${times[i + 1].ride.line}으로 환승 · 도보 약 ${minutes(times[i + 1].ride.change)} · 대기 ${minutes(times[i + 1].ride.wait)}", 14f, looks.faint), 4)
                 } else {
                     trip.exitOut?.let { line(text("${it.number}번 출구로 나가기", 14f, looks.faint), 4) }
                     line(text(metres(trip.walkFrom), 14f, looks.faint), 2)

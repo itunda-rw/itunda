@@ -143,7 +143,7 @@ class Timetable(data: InputStream) {
     fun apply(trip: Trip, now: LocalDateTime): Trip {
         var clock = trip.walkTo / WALK
         val rides = trip.rides.mapIndexed { i, ride ->
-            if (i > 0) clock += CHANGE
+            if (i > 0) clock += ride.change
             val there = now.plusSeconds(clock.toLong())
             // The first whole minute at or after they reach the platform.
             val ready = there.truncatedTo(ChronoUnit.MINUTES).let { if (it < there) it.plusMinutes(1) else it }

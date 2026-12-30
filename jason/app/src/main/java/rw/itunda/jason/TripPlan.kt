@@ -9,7 +9,7 @@ data class Timed(val ride: Ride, val boards: Double, val leaves: Double)
 fun timed(trip: Trip): List<Timed> {
     var clock = trip.walkTo / WALK
     return trip.rides.mapIndexed { i, ride ->
-        if (i > 0) clock += CHANGE
+        if (i > 0) clock += ride.change
         clock += ride.wait
         Timed(ride, clock, clock + ride.seconds).also { clock = it.leaves }
     }

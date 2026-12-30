@@ -16,6 +16,8 @@ data class Ride(
     /** On the platform before it leaves; [scheduled] once it comes from the timetable. */
     val wait: Double = WAIT,
     val scheduled: Boolean = false,
+    /** Walking over from the train before; unused on the first. */
+    val change: Double = CHANGE,
 ) {
     val count get() = stops.size - 1
 }
@@ -44,6 +46,8 @@ private const val TRAIN = 12.5
 private const val DWELL = 30.0
 internal const val WAIT = 120.0
 internal const val CHANGE = 120.0
+/** Stairs and finding the way, on top of the distance between the two platforms. */
+private const val STAIRS = 150.0
 /** Spare time on the platform, as walking times are only estimates. */
 internal const val MARGIN = 90.0
 /** Added when choosing, not to the time shown: people would rather not change for a minute or two. */
@@ -72,6 +76,13 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
     /** Neighbouring stations on each line, both ways. */
     private val next = HashMap<Pair<Int, String>, HashSet<Int>>()
     private val at = HashMap<Int, HashSet<String>>()
+    private val platforms = HashMap<Pair<Int, String>, Stop>()
+
+    private fun changing(station: Int, from: String, to: String): Double {
+        val a = platforms[station to from] ?: return CHANGE
+        val b = platforms[station to to] ?: return CHANGE
+        return STAIRS + apart(a, b).coerceAtMost(500.0) / WALK
+    }
 
     init {
         val named = HashMap<String, MutableList<Int>>()
@@ -87,6 +98,7 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
             val label = lineLabel(line.name)
             colours.putIfAbsent(label, line.colour)
             val ids = line.stops.map(::station)
+            ids.zip(line.stops).forEach { (id, stop) -> platforms.putIfAbsent(id to label, stop) }
             for ((a, b) in ids.zipWithNext()) {
                 if (a == b) continue
                 next.getOrPut(a to label) { HashSet() }.add(b)
@@ -195,7 +207,7 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
             for (other in next[node].orEmpty()) {
                 reach(other to line, cost + apart(stations[station], stations[other]) / TRAIN + DWELL, node)
             }
-            for (change in at[station].orEmpty()) if (change != line && change != avoid) reach(station to change, cost + CHANGE + WAIT + against, node)
+            for (change in at[station].orEmpty()) if (change != line && change != avoid) reach(station to change, cost + changing(station, line, change) + WAIT + against, node)
         }
         val last = end ?: return null
         val path = generateSequence(last) { back[it] }.toList().asReversed()
@@ -205,7 +217,9 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
             if (run.size < 2) return
             val stops = run.map { stations[it.first] }
             val seconds = stops.zipWithNext().sumOf { (a, b) -> apart(a, b) / TRAIN + DWELL }
-            rides.add(Ride(run.first().second, colours.getValue(run.first().second), stops, seconds))
+            val label = run.first().second
+            val walked = rides.lastOrNull()?.let { changing(run.first().first, it.line, label) } ?: CHANGE
+            rides.add(Ride(label, colours.getValue(label), stops, seconds, change = walked))
         }
         for (node in path.drop(1)) {
             if (node.second != run.last().second) {
@@ -225,7 +239,7 @@ class Subway(lines: List<TransitLine>, private val exits: List<Exit> = emptyList
         val walkTo = apart(exitIn?.let { Stop("", it.lat, it.lon) } ?: first, origin)
         val walkFrom = apart(exitOut?.let { Stop("", it.lat, it.lon) } ?: final, goal)
         // Counted from the legs, so that the steps add up to the total.
-        val seconds = walkTo / WALK + walkFrom / WALK + rides.sumOf { WAIT + it.seconds } + CHANGE * (rides.size - 1)
+        val seconds = walkTo / WALK + walkFrom / WALK + rides.sumOf { WAIT + it.seconds } + rides.drop(1).sumOf { it.change }
         return Trip(seconds, rides, walkTo, walkFrom, exitIn, exitOut)
     }
 }
