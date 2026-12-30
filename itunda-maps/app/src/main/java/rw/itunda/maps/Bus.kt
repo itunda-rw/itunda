@@ -41,7 +41,7 @@ class Bus(val stops: List<BusStop>, val lines: List<BusLine>) {
         val here = near(lat, lon, CHANGE)
         return lines.mapNotNull { line ->
             val on = line.stops.indexOfFirst { it in here }
-            if (on < 0 || on == line.stops.lastIndex) null else Leg(line.number, line.stops.drop(on).map { stops[it] })
+            if (on < 0 || on == line.stops.lastIndex) null else Leg(line.number, line.stops.drop(on).map { stops[it] }, line.year)
         }.distinctBy { it.number to it.stops.last().name }.sortedBy { it.number }
     }
 
@@ -83,8 +83,8 @@ class Bus(val stops: List<BusStop>, val lines: List<BusLine>) {
                     val again = (0 until off).firstOrNull { second.stops[it] in meet } ?: continue
                     val trip = BusTrip(
                         listOf(
-                            Leg(first.number, first.stops.subList(on, change + 1).map { stops[it] }),
-                            Leg(second.number, second.stops.subList(again, off + 1).map { stops[it] }),
+                            Leg(first.number, first.stops.subList(on, change + 1).map { stops[it] }, first.year),
+                            Leg(second.number, second.stops.subList(again, off + 1).map { stops[it] }, second.year),
                         ),
                         starts.getValue(first.stops[on]), ends.getValue(second.stops[off]),
                     )
