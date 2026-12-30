@@ -321,6 +321,8 @@ class MapActivity : Activity() {
         hideKeyboard()
         tabs.close()
         redraw()
+        // The card takes the bottom of the screen; the corner buttons would peek out from behind it.
+        side.visibility = android.view.View.GONE
         sheet.show(spot, here())
     }
 
