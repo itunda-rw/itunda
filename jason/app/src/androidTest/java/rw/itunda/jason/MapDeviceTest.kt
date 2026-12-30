@@ -293,9 +293,9 @@ class MapDeviceTest {
         Log.i("JasonShot", "bus search ${System.currentTimeMillis() - started} ms")
         assertTrue("no bus way to 서울역", across.isNotEmpty())
         val ride = across.first().rides.first()
-        val before = System.currentTimeMillis()
+        val began = System.currentTimeMillis()
         val road = Directions.router(context)!!.along(ride.stops)
-        Log.i("JasonShot", "bus road: ${ride.stops.size} stops, ${road.size / 2} points, ${System.currentTimeMillis() - before} ms")
+        Log.i("JasonShot", "bus road: ${ride.stops.size} stops, ${road.size / 2} points, ${System.currentTimeMillis() - began} ms")
         assertTrue("the bus line does not follow roads", road.size / 2 > ride.stops.size)
     }
 
