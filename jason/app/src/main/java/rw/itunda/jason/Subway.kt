@@ -21,6 +21,11 @@ data class Ride(
     val bus: Boolean = false,
     /** The line to draw along the roads, as lat, lon pairs; straight from stop to stop without it. */
     val path: DoubleArray? = null,
+    /** Where the walk to this ride starts, on the first; the walk away ends at [end], on the last. */
+    val start: Stop? = null,
+    val end: Stop? = null,
+    /** Those walks, and the one over from the ride before, as lat, lon pairs. */
+    val walks: List<DoubleArray> = emptyList(),
 ) {
     val count get() = stops.size - 1
 }

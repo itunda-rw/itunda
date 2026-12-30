@@ -21,7 +21,7 @@ import org.maplibre.android.maps.MapLibreMap
 
 private const val ROUGH_RIDE = 150f // metres; worse than this cannot tell one stop from the next
 
-/** Turn-by-turn guidance on the map screen: buttons to start, a banner, his voice. Only while the map is open. */
+/** Guidance on the map screen: a banner and his voice. Turns need the map open; rides carry on behind it. */
 class Navigator(
     private val activity: Activity,
     private val root: FrameLayout,
@@ -171,7 +171,9 @@ class Navigator(
         arrival.text = java.text.SimpleDateFormat("a h:mm", if (korean) Locale.KOREAN else Locale.ENGLISH)
             .format(java.util.Date(System.currentTimeMillis() + (trip.seconds * 1000).toLong())) + if (korean) " 도착 예정" else " expected"
         rest.text = trip.rides.joinToString(" → ") { it.said }
-        say(guide.cue())
+        val first = guide.cue()
+        RideService.start(activity.applicationContext, first.title, first.detail)
+        say(first)
         listen()
         val tick = object : Runnable {
             override fun run() {
@@ -191,11 +193,11 @@ class Navigator(
         road.text = cue.detail
         banner.visibility = View.VISIBLE
         cue.say?.let(::say)
-        if (cue.buzz) {
-            activity.getSystemService(android.os.Vibrator::class.java)
-                ?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 500, 200, 500), -1))
-        }
+        val app = activity.applicationContext
+        RideService.update(app, cue.title, cue.detail)
         if (cue.done) finish()
+        // After finish, which clears the ride's notifications: the last "get off" has to stay.
+        if (cue.buzz) RideService.alert(app, cue.title, cue.detail)
     }
 
     /** A message in the banner, when there is no turn to show. */
@@ -293,6 +295,7 @@ class Navigator(
         positions?.stop()
         positions = null
         guide = null
+        if (riding != null) RideService.stop(activity.applicationContext)
         riding = null
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }

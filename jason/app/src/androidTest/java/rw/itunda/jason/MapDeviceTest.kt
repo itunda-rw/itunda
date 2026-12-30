@@ -20,7 +20,7 @@ import java.io.ByteArrayOutputStream
 class MapDeviceTest {
     @get:Rule
     val permissions: GrantPermissionRule =
-        GrantPermissionRule.grant(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        GrantPermissionRule.grant(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION, "android.permission.POST_NOTIFICATIONS")
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -192,8 +192,10 @@ class MapDeviceTest {
                 scenario.onActivity { route!!.dismiss() }
                 journey?.let { trip ->
                     val leg = trip.rides.first()
-                    scenario.onActivity { it.tryRide(trip) }
-                    Thread.sleep(2500)
+                    scenario.onActivity { it.tryRide(trip.between(Stop("", 37.4340, 127.1300), Stop("", 37.5547, 126.9707))) }
+                    shot("$look-riding-map")
+                    val posted = context.getSystemService(android.app.NotificationManager::class.java).activeNotifications
+                    assertTrue("no ride notification", posted.any { it.id == 71 })
                     listOf(leg.stops[0], leg.stops[leg.stops.lastIndex - 1]).forEachIndexed { i, stop ->
                         if (i > 0) scenario.onActivity { it.pretend(leg.stops[1].lat, leg.stops[1].lon) }
                         scenario.onActivity { it.pretend(stop.lat, stop.lon) }
@@ -204,6 +206,9 @@ class MapDeviceTest {
                     Log.i("JasonShot", "riding says: $words")
                     assertTrue(words, "내려" in words || "타" in words)
                     scenario.onActivity { it.stopGuide() }
+                    Thread.sleep(1500)
+                    val left = context.getSystemService(android.app.NotificationManager::class.java).activeNotifications
+                    assertTrue("the ride notification stayed", left.none { it.id == 71 })
                 }
                 scenario.onActivity { it.standingAt = 37.5663 to 126.9779 }
                 scenario.onActivity { it.tryGuide(Spot("서울역", "Seoul Station", "station", 37.5547, 126.9707), By.Drive) }

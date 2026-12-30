@@ -24,7 +24,7 @@ import kotlin.math.max
 
 private const val STATIONS = "stops"
 private const val LINE = "ride-line"
-private val RIDE_LAYERS = listOf("ride-casing", LINE, "ride-stops", "ride-tags")
+private val RIDE_LAYERS = listOf("ride-casing", LINE, "ride-stops", "ride-tags", "ride-walk")
 private val FONT = arrayOf("Noto Sans Regular")
 
 /** The mark a line goes by on a station: its number, or the first letter of its name. */
@@ -124,7 +124,7 @@ object Stops {
     /** Draws a journey with a dot at every stop and a flag where to get on, change and get off. None clears it. */
     fun ride(context: Context, style: Style, looks: MapLooks, rides: List<Ride>) {
         RIDE_LAYERS.forEach { style.removeLayer(it) }
-        listOf("ride-path", "ride-points", "ride-flags").forEach { style.removeSource(it) }
+        listOf("ride-path", "ride-points", "ride-flags", "ride-walks").forEach { style.removeSource(it) }
         style.getLayer(STATIONS)?.setProperties(PropertyFactory.visibility(if (rides.isEmpty()) Property.VISIBLE else Property.NONE))
         if (rides.isEmpty()) return
         val density = context.resources.displayMetrics.density
@@ -136,6 +136,9 @@ object Stops {
         val paths = rides.map { ride ->
             val road = ride.path?.let { p -> (0 until p.size / 2).map { Point.fromLngLat(p[it * 2 + 1], p[it * 2]) } }
             Feature.fromGeometry(LineString.fromLngLats(road ?: ride.stops.map(::at))).apply { addStringProperty("colour", ride.colour) }
+        }
+        val walks = rides.flatMap { it.walks }.map { p ->
+            Feature.fromGeometry(LineString.fromLngLats((0 until p.size / 2).map { Point.fromLngLat(p[it * 2 + 1], p[it * 2]) }))
         }
         val points = rides.flatMap { ride -> ride.stops.map { feature(it, ride.colour) } }
         val flags = rides.mapIndexed { i, ride -> Triple(ride.stops.first(), (if (i == 0) "승차 " else "환승 ") + ride.stops.first().name, ride.colour) } +
@@ -153,11 +156,19 @@ object Stops {
             }
         }
         style.addSource(GeoJsonSource("ride-path", FeatureCollection.fromFeatures(paths)))
+        style.addSource(GeoJsonSource("ride-walks", FeatureCollection.fromFeatures(walks)))
         style.addSource(GeoJsonSource("ride-points", FeatureCollection.fromFeatures(points)))
         style.addSource(GeoJsonSource("ride-flags", FeatureCollection.fromFeatures(flagged)))
         val round = arrayOf(PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
         style.addLayer(LineLayer(RIDE_LAYERS[0], "ride-path").withProperties(*round, PropertyFactory.lineColor(looks.card), PropertyFactory.lineWidth(11f)))
         style.addLayer(LineLayer(LINE, "ride-path").withProperties(*round, PropertyFactory.lineColor(Expression.get("colour")), PropertyFactory.lineWidth(7f)))
+        // On foot: a dotted line, as map apps draw it.
+        style.addLayer(
+            LineLayer(RIDE_LAYERS[4], "ride-walks").withProperties(
+                *round, PropertyFactory.lineColor(looks.faint), PropertyFactory.lineWidth(5f),
+                PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+            ),
+        )
         style.addLayer(
             CircleLayer("ride-stops", "ride-points").withProperties(
                 PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 2.5f), Expression.stop(14, 6f))),

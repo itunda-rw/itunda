@@ -10,10 +10,26 @@ private const val KEPT = 6 // of those, asked for the trains
 private const val FIND_PLATFORM = 60.0
 private const val WORTH_IT = 420.0 // seconds a mix has to save over staying on one kind
 
-/** A bus line along the roads, where the road file is to hand. */
+/** The trip with the two places it runs between, so that the walks at its ends can be drawn. */
+fun Trip.between(from: Stop?, to: Stop?) = copy(
+    rides = rides.mapIndexed { i, ride -> ride.copy(start = from.takeIf { i == 0 }, end = to.takeIf { i == rides.lastIndex }) },
+)
+
+/** Bus lines along the roads and the walks between, where the road file is to hand. */
 fun onRoads(context: Context, rides: List<Ride>): List<Ride> {
     val router = runCatching { Directions.router(context) }.getOrNull() ?: return rides
-    return rides.map { if (it.bus) it.copy(path = router.along(it.stops)) else it }
+    fun walk(a: Stop, b: Stop): DoubleArray? {
+        if (PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon) < 30) return null
+        val way = router.route(a.lat, a.lon, b.lat, b.lon, By.Walk)?.line ?: DoubleArray(0)
+        return doubleArrayOf(a.lat, a.lon) + way + doubleArrayOf(b.lat, b.lon)
+    }
+    return rides.mapIndexed { i, ride ->
+        val over = if (i > 0) rides[i - 1].stops.last() else ride.start
+        ride.copy(
+            path = if (ride.bus) router.along(ride.stops) else null,
+            walks = listOfNotNull(over?.let { walk(it, ride.stops.first()) }, ride.end?.let { walk(ride.stops.last(), it) }),
+        )
+    }
 }
 
 /**

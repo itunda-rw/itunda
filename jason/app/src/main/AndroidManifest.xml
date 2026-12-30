@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <queries>
@@ -55,6 +57,7 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <receiver android:name=".CallReceiver" android:exported="false" />
+        <service android:name=".RideService" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".ListenService" android:exported="false" android:foregroundServiceType="microphone" />
         <receiver android:name=".ReplyReceiver" android:exported="false" />
         <receiver android:name=".ManagerReceiver" android:exported="false">

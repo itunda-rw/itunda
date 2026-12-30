@@ -355,13 +355,18 @@ class RouteScreen(
         list.line(text("서울·성남은 공식 배차·첫차·막차 기준, 다른 곳 대기는 어림이야. 교통은 반영 못 해.", 12f, looks.faint), 12, 20)
     }
 
+    private fun withEnds(goal: Spot, trip: Trip): Trip {
+        val start = from?.let { it.lat to it.lon } ?: here
+        return trip.between(start?.let { Stop("", it.first, it.second) }, Stop("", goal.lat, goal.lon))
+    }
+
     /** The steps of one of [found], by train or bus. Also for the tests. */
     internal fun details(chosen: Int, found: List<Trip> = buses): android.app.Dialog? {
         val goal = to ?: return null
         val trip = found.getOrNull(chosen) ?: return null
         // Guidance follows the phone, so it only makes sense from where they are.
-        val walk: (() -> Unit)? = if (from == null) ({ dismiss(); actions.ride(trip) }) else null
-        return TripSheet(context, looks, goal.name, found, walk, name(from), chosen) { dismiss(); actions.showTrip(goal, trip) }.also { it.show() }
+        val walk: (() -> Unit)? = if (from == null) ({ dismiss(); actions.ride(withEnds(goal, trip)) }) else null
+        return TripSheet(context, looks, goal.name, found, walk, name(from), chosen) { dismiss(); actions.showTrip(goal, withEnds(goal, trip)) }.also { it.show() }
     }
 
     private fun byRoad(list: LinearLayout, by: By, caveat: String) {

@@ -381,8 +381,8 @@ class MapActivity : Activity() {
         trains = rides
         line = null
         redraw()
-        // Straight lines at once; the buses' roads follow when worked out, if this ride is still shown.
-        if (rides.any { it.bus }) thread {
+        // Straight lines at once; roads and walks follow when worked out, if this ride is still shown.
+        thread {
             val followed = onRoads(applicationContext, rides)
             runOnUiThread { if (trains === rides) { trains = followed; redraw() } }
         }
