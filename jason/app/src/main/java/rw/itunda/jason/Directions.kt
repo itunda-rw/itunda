@@ -108,6 +108,13 @@ object Directions {
                     told + tr("I don't know where you are. Allow location on the map, or say where from.", "지금 위치를 몰라. 지도에서 위치를 허용하거나 '서울역에서 ${ask.to}까지 얼마나 걸려'처럼 말해줘."),
                 )
             }
+            val arrive = ask.arrive
+            if (arrive != null) {
+                val now = java.time.LocalDateTime.now()
+                val by = arrivalTime(arrive, ask.day, now)
+                val there = withContext(Dispatchers.IO) { arrivals(context, start, target, by, now) }
+                return@launch say(told + arrivalWords(target.name, by, now, there.options(), korean))
+            }
             if (ask.mode == null) {
                 val trains = withContext(Dispatchers.IO) {
                     runCatching { Trains.journeys(context, start.first, start.second, target.lat, target.lon) }.getOrDefault(emptyList())

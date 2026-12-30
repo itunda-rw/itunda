@@ -20,6 +20,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
+private const val BUS = 3
+
 /** What the directions screen asks the map to do once it closes. */
 class RouteActions(
     val showWay: (to: Spot, way: Way, by: By) -> Unit,
@@ -28,7 +30,6 @@ class RouteActions(
     val ride: (Trip) -> Unit,
 )
 
-private const val BUS = 3
 
 /**
  * 길찾기: a start and a destination that can be changed or swapped, and the way there by train, bus, car
@@ -138,53 +139,16 @@ class RouteScreen(
         draw()
     }
 
-    /** Every way there by [by], each setting off as late as it can; one that cannot make it is timed from now. */
     private fun arriveBy(goal: Spot, start: Pair<Double, Double>, by: java.time.LocalDateTime, mine: Int) {
         thread {
-            val now = java.time.LocalDateTime.now()
-            val off = HashMap<Int, java.time.LocalDateTime>()
-            val found = runCatching {
-                val router = Directions.router(context)
-                By.entries.mapNotNull { how ->
-                    var way = router?.route(start.first, start.second, goal.lat, goal.lon, how) ?: return@mapNotNull null
-                    if (how == By.Drive) way = Traffic.slowed(context, way, start, by.minusSeconds(way.seconds.toLong()))
-                    val at = by.minusSeconds(way.seconds.toLong())
-                    if (at >= now) off[if (how == By.Drive) 1 else 2] = at
-                    how to way
-                }.toMap()
-            }.getOrDefault(emptyMap())
-            val long = runCatching { listOfNotNull(Trains.arrivingBy(context, start.first, start.second, goal.lat, goal.lon, by, now)) }.getOrDefault(emptyList())
-            val metro = runCatching {
-                fun ways(at: java.time.LocalDateTime) = Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon, at).orEmpty()
-                val at = latestStart(by, now) { t -> ways(t).filterNot { trainsOver(it) }.minOfOrNull { it.seconds } }
-                if (at != null) off[0] = at
-                inTime(ways(at ?: now), at, by)
-            }.getOrDefault(emptyList())
-            long.firstOrNull()?.let { off[0] = it.leave }
-            val bus = runCatching {
-                val lines = BusData.bus(context)!!
-                fun ways(at: java.time.LocalDateTime) = lines.journeys(start.first, start.second, goal.lat, goal.lon, at)
-                val at = latestStart(by, now) { t -> ways(t).minOfOrNull { it.seconds } }
-                if (at != null) off[BUS] = at
-                val from = at ?: now
-                val buses = ways(from)
-                val mixed = runCatching {
-                    val alone = (metro + buses).minOfOrNull { it.door } ?: Double.MAX_VALUE
-                    Mixed.find(lines, Transit.subway(context)!!, Timetable.of(context), start.first, start.second, goal.lat, goal.lon, from, alone)
-                }.getOrDefault(emptyList())
-                inTime(buses + mixed, at, by)
-            }.getOrDefault(emptyList())
+            val there = arrivals(context, start, goal, by, java.time.LocalDateTime.now())
             body.post {
                 if (mine != asked) return@post
-                departs = off
-                show(found, long, metro, bus)
+                departs = there.departs
+                show(there.ways, there.rail, there.metro, there.buses)
             }
         }
     }
-
-    /** Only the ways that, set out on at [off], are there [by] then; all of them when none can be. */
-    private fun inTime(ways: List<Trip>, off: java.time.LocalDateTime?, by: java.time.LocalDateTime) =
-        if (off == null) ways else ways.filter { off.plusSeconds(it.seconds.toLong()) <= by }
 
     /** "To be there by 15:00, leave at 13:54", or that it is too late for that. */
     private fun whenToLeave(): String? {

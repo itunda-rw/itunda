@@ -47,3 +47,4 @@ When an event names a place the map knows, Jason works out when to leave from wh
 Far-off events use the Korail timetable (the last train that arrives in time). Jason asks to see location all the time and to run without battery limits, so the reminder is right and on time.
 Seoul bus riding times are the measured ones for the hour and kind of day (data.seoul.go.kr OA-21217, week of 2026-12-14, packed by `tools/bustimes.py`); Gyeonggi buses and cars near Seoul are scaled by the same hourly pattern. Nothing is live.
 The route screen also takes an arrival time and shows when to set out for each way of going.
+The chat answers the same question: "3시까지 서울역 가려면 언제 나가?"
