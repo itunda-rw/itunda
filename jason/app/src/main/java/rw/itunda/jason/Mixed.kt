@@ -53,7 +53,7 @@ object Mixed {
             }
 
         return (first + last)
-            .filter { !trainsOver(it) && it.door < alone - WORTH_IT }
+            .filter { (timetable == null || !trainsOver(it)) && it.door < alone - WORTH_IT }
             .sortedBy { it.door }
             .distinctBy { trip -> trip.rides.joinToString { it.line } }
             .take(2)
