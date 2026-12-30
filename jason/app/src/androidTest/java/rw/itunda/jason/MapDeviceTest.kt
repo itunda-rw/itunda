@@ -64,6 +64,16 @@ class MapDeviceTest {
         assertTrue("${estimate!!.minutes}", estimate.minutes in 180..400)
     }
 
+    @Test fun answersWhenToLeaveInTheChat() {
+        val now = java.time.LocalDateTime.of(2027, 1, 4, 9, 0)
+        val by = now.withHour(15)
+        val station = PlaceSearch.find(context, "서울역").first { it.name == "서울역" }
+        val there = arrivals(context, 37.4340 to 127.1300, station, by, now)
+        val said = arrivalWords("서울역", by, now, there.options(), true)
+        said.lines().forEach { Log.i("JasonShot", "chat-arrive $it") }
+        assertTrue(said, there.options().size >= 3 && there.options().all { it.arrive <= by && it.leave >= now })
+    }
+
     @Test fun findsRealPlacesInTheBuiltList() {
         for (query in listOf("강남", "서울역", "Gyeongbokgung", "해운대", "제주공항")) {
             val started = System.currentTimeMillis()
