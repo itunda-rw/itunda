@@ -84,10 +84,13 @@ class Manager(private val context: Context) {
         return title to store.getString("body", "")!!
     }
 
-    fun run(now: LocalDateTime = LocalDateTime.now()) {
-        // Working out the ways takes a while, so not on the main thread, and before taking the lock.
-        if (enabled && Looper.myLooper() != Looper.getMainLooper()) runCatching { leaving.refresh(upcoming(now), now) }
+    fun run(now: LocalDateTime = LocalDateTime.now(), done: () -> Unit = {}) {
+        // What is already known goes out at once. Working out the ways takes a while, so it comes after,
+        // off the main thread and outside the lock, and then the alarms are booked again.
         nudge(now)
+        done()
+        if (!enabled || Looper.myLooper() == Looper.getMainLooper()) return
+        if (runCatching { leaving.refresh(upcoming(now), now) }.getOrDefault(false)) nudge(now)
     }
 
     @Synchronized
@@ -189,12 +192,20 @@ class ManagerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
         thread {
+            var finished = false
+            fun finish() {
+                if (!finished) pending.finish()
+                finished = true
+            }
             try {
-                Manager(context.applicationContext).run()
-                // A restart or an update drops alarms, so calls are booked again.
-                if (intent.action != null) Calls(context.applicationContext).rebook()
+                // The system only waits a few seconds for a receiver, so it is let go before the slow part.
+                Manager(context.applicationContext).run {
+                    // A restart or an update drops alarms, so calls are booked again.
+                    if (intent.action != null) Calls(context.applicationContext).rebook()
+                    finish()
+                }
             } finally {
-                pending.finish()
+                finish()
             }
         }
     }

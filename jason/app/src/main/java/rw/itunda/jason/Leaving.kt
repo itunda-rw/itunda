@@ -18,6 +18,7 @@ private const val SHORT_WALK = 20 * 60.0
 private const val AHEAD = 18L // hours of events looked at
 private const val TOO_FAR = 80_000.0 // beyond this the trains need choosing by hand
 private const val SEEN_FOR = 3 * 60 * 60 * 1000L
+private const val FRESH_FOR = 20 * 60 * 1000L
 private val AFTER_NAME = Regex("(에서|으로|에|로)$")
 
 /** What an event might call where it is, likeliest first: its location, then words of its title. */
@@ -78,21 +79,27 @@ class Leaving(private val context: Context) {
         SavedPlaces.named(context, name) ?: PlaceSearch.find(context, name).firstOrNull { it.name == name }
     }
 
-    /** Works out the events of the next hours. Slow: never on the main thread. */
-    fun refresh(events: List<Event>, now: LocalDateTime) {
+    private fun fresh(event: Event) = store.getString(key(event), null)
+        ?.let { runCatching { System.currentTimeMillis() - JSONObject(it).getLong("at") < FRESH_FOR }.getOrNull() } == true
+
+    /** Works out the events of the next hours, and says whether anything changed. Slow: never on the main thread. */
+    fun refresh(events: List<Event>, now: LocalDateTime): Boolean {
         val coming = events.filter { !it.allDay && it.start > now && Duration.between(now, it.start).toHours() < AHEAD }
-        if (!MapStore.ready(context)) return
+        if (!MapStore.ready(context)) return false
         val keep = events.map(::key).toSet() + "seen"
         store.all.keys.filter { it !in keep }.forEach { store.edit().remove(it).apply() }
-        val start = from() ?: return
-        for (event in coming.take(4)) {
+        val start = from() ?: return false
+        var changed = false
+        for (event in coming.take(4).filterNot(::fresh)) {
             val goal = runCatching { destination(event) }.getOrNull() ?: continue
             if (PlaceSearch.meters(start.first, start.second, goal.lat, goal.lon) > TOO_FAR) continue
             val (minutes, how) = runCatching { plan(start, goal, event.start) }.getOrNull() ?: continue
             val o = JSONObject().put("minutes", minutes).put("how", how)
-                .put("name", goal.name).put("lat", goal.lat).put("lon", goal.lon)
+                .put("name", goal.name).put("lat", goal.lat).put("lon", goal.lon).put("at", System.currentTimeMillis())
             store.edit().putString(key(event), o.toString()).apply()
+            changed = true
         }
+        return changed
     }
 
     private fun plan(start: Pair<Double, Double>, goal: Spot, at: LocalDateTime): Pair<Int, String>? {
