@@ -36,4 +36,15 @@ class ArriveByTest {
         assertEquals("오늘 15:00까지 서울역에 가려면:\n지하철 13:56 출발 → 14:59 도착 (수인·분당선 → 4호선)\n딱 맞춘 시간이니까 조금 일찍 나가.", said)
         assertTrue(arrivalWords("서울역", by, now, emptyList(), false).startsWith("I can't get you"))
     }
+
+    @Test fun offersACallALittleBeforeItIsTimeToGo() {
+        val subway = Option("지하철", now.withHour(13).withMinute(56), now.withHour(14).withMinute(59))
+        val call = leaveCall("서울역", listOf(subway), now, true)!!
+        assertEquals(now.withHour(13).withMinute(46), call.at)
+        assertEquals("지하철로 갈 거면 13:56에 나가면 돼. 13:46에 전화해서 알려줄까?", call.question(true))
+        // Too close for a warning: ring when it is time.
+        assertEquals(subway.leave, leaveCall("서울역", listOf(subway), subway.leave.minusMinutes(5), true)!!.at)
+        assertEquals(null, leaveCall("서울역", listOf(subway), subway.leave, true))
+        assertEquals(null, leaveCall("서울역", emptyList(), now, true))
+    }
 }

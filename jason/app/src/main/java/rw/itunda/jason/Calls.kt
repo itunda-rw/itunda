@@ -187,3 +187,14 @@ class CallReceiver : BroadcastReceiver() {
         if (intent.action == "ring") calls.ring(id) else calls.missed(id)
     }
 }
+
+/** "Call me in ten minutes", "what calls have you got for me", "cancel your calls": done, and what to say. */
+internal fun callCommand(context: Context, tools: DeviceTools, request: Quick, korean: Boolean): String {
+    if (request is Quick.CallIn) {
+        val at = LocalDateTime.now().plusMinutes(request.minutes.coerceIn(1, 1440).toLong())
+        return tools.perform(Action.Alarm(at, ""), korean)
+    }
+    if (request == Quick.Calls) return callList(Calls(context).all, korean)
+    Calls(context).cancelAll()
+    return if (korean) "알겠어, 예약한 전화는 다 취소했어." else "Okay, I cancelled all my calls."
+}

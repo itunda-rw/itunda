@@ -34,7 +34,7 @@ fun cannotDoThat(korean: Boolean): String =
 
 /** A yes or no to a question he asked. Null if it is neither. */
 fun yesOrNo(text: String): Boolean? = when (text.trim().lowercase().trimEnd('.', '!', '?', '。', ',')) {
-    "yes", "yes please", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "ㅇㅇ", "어", "그래", "좋아", "해줘", "네네", "네 좋아요" -> true
+    "yes", "yes please", "yeah", "yep", "ok", "okay", "sure", "do it", "네", "응", "ㅇㅇ", "어", "그래", "좋아", "해줘", "네네", "네 좋아요", "알려줘", "그때 알려줘", "전화해줘" -> true
     "no", "nope", "cancel", "don't", "아니", "아니야", "아니요", "ㄴㄴ", "취소", "됐어" -> false
     else -> null
 }

@@ -113,3 +113,21 @@ fun arrivalWords(to: String, by: LocalDateTime, now: LocalDateTime, options: Lis
     return if (korean) "$day ${time}까지 ${to}에 가려면:\n$lines\n딱 맞춘 시간이니까 조금 일찍 나가."
     else "To be at $to by $time $day:\n$lines\nThose are the latest times, so give yourself a little spare."
 }
+
+private const val TO_GET_READY = 10L // minutes of warning before it is time to go
+
+/**
+ * A call to offer after saying when to leave: a little before the first way's time, or at that time when it
+ * is too close for that. Null when there is no way, or it is time to go already.
+ */
+fun leaveCall(to: String, options: List<Option>, now: LocalDateTime, korean: Boolean): Action.Alarm? {
+    val way = options.firstOrNull() ?: return null
+    if (way.leave <= now.plusMinutes(1)) return null
+    val at = way.leave.minusMinutes(TO_GET_READY).takeIf { it > now.plusMinutes(1) } ?: way.leave
+    val leave = way.leave.format(HOUR_MINUTE)
+    val ring = at.format(HOUR_MINUTE)
+    val about = if (korean) "$to 갈 준비, $leave 출발" else "getting ready for $to, leaving at $leave"
+    val asks = if (korean) "${way.kind}${if (way.kind == "걸어서") "" else "로"} 갈 거면 ${leave}에 나가면 돼. ${ring}에 전화해서 알려줄까?"
+    else "${ENGLISH_KIND[way.kind]}: leave at $leave. Should I call you at $ring?"
+    return Action.Alarm(at, about, asks = asks)
+}

@@ -87,7 +87,7 @@ object Directions {
         return true
     }
 
-    fun answer(context: Context, scope: CoroutineScope, ask: RouteAsk, savedMinutes: Int?, korean: Boolean, say: (String) -> Unit) {
+    fun answer(context: Context, scope: CoroutineScope, ask: RouteAsk, savedMinutes: Int?, korean: Boolean, say: (String) -> Unit, offer: (Action) -> Unit = {}) {
         fun tr(en: String, ko: String) = if (korean) ko else en
         if (savedMinutes == null && missing(context, korean, say)) return
         scope.launch {
@@ -113,7 +113,10 @@ object Directions {
                 val now = java.time.LocalDateTime.now()
                 val by = arrivalTime(arrive, ask.day, now)
                 val there = withContext(Dispatchers.IO) { arrivals(context, start, target, by, now) }
-                return@launch say(told + arrivalWords(target.name, by, now, there.options(), korean))
+                val options = there.options()
+                say(told + arrivalWords(target.name, by, now, options, korean))
+                leaveCall(target.name, options, now, korean)?.let(offer)
+                return@launch
             }
             if (ask.mode == null) {
                 val trains = withContext(Dispatchers.IO) {

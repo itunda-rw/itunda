@@ -16,14 +16,15 @@ import java.util.Locale
 sealed class Action {
     class Event(val title: String, val start: LocalDateTime, val minutes: Int) : Action()
     /** Jason calls, instead of an alarm in the Clock app. */
-    class Alarm(val at: LocalDateTime, val about: String, val daily: Boolean = false) : Action()
+    /** [asks] replaces the usual question, where there is more to say than the time. */
+    class Alarm(val at: LocalDateTime, val about: String, val daily: Boolean = false, val asks: String? = null) : Action()
     class Cancel(val event: rw.itunda.jason.Event) : Action()
     class Move(val event: rw.itunda.jason.Event, val to: LocalDateTime) : Action()
     class Timer(val seconds: Int, val label: String) : Action()
 
     fun question(korean: Boolean): String = when (this) {
         is Event -> if (korean) "${koDate(start)}에 \"$title\" 추가할까?" else "Should I add \"$title\" on ${start.format(PRETTY)}?"
-        is Alarm -> {
+        is Alarm -> asks ?: run {
             val why = about.takeIf { it.isNotEmpty() }
             val whenKo = if (daily) "매일 ${koTime(at.toLocalTime())}" else koDate(at)
             val whenEn = if (daily) "every day at ${at.format(CLOCK_ONLY)}" else "on ${at.format(PRETTY)}"

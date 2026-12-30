@@ -41,6 +41,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
     val screen = MutableStateFlow("")
 
     private val pending = mutableListOf<Action>()
+    private var routeQuestions = 0 // how many things have been said to him
     private var setupChoice: Pair<String, String>? = null
     private var status = ""
     private var progress = -1
@@ -162,6 +163,7 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
 
     private fun onWords(text: String) {
         journal.notice(text, LocalDateTime.now())
+        routeQuestions++
         if (text.any { it in '가'..'힣' }) korean = languageOf(text) == "ko" else if (text.count { it.isLetter() } > 3) korean = false
         val yes = yesOrNo(text)
         if (pending.isNotEmpty() && yes != null) return answer(yes)
@@ -181,20 +183,12 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
                 val date = dateOf(request.newDay, LocalDate.now()) ?: it.start.toLocalDate()
                 Action.Move(it, date.atTime(request.time ?: it.start.toLocalTime()))
             }
-            is Quick.CallIn -> {
-                val at = LocalDateTime.now().plusMinutes(request.minutes.coerceIn(1, 1440).toLong())
-                say(tools.perform(Action.Alarm(at, ""), korean))
-            }
-            Quick.Calls -> say(callList(Calls(getApplication()).all, korean))
-            Quick.CancelCalls -> {
-                Calls(getApplication()).cancelAll()
-                say(tr("Okay, I cancelled all my calls.", "알겠어, 예약한 전화는 다 취소했어."))
-            }
+            is Quick.CallIn, Quick.Calls, Quick.CancelCalls -> say(callCommand(getApplication(), tools, request, korean))
             Quick.Today -> showBrief(tomorrow = false)
             Quick.Tomorrow -> showBrief(tomorrow = true)
             Quick.Week -> showWeek()
             is Quick.Map -> showOnMap(getApplication(), viewModelScope, request.query, korean, ::say) { ask(text) }
-            is Quick.Route -> Directions.answer(getApplication(), viewModelScope, request.ask, placeFor(manager.places.all, request.ask.to)?.travel.takeIf { request.ask.from.isEmpty() }, korean, ::say)
+            is Quick.Route -> Directions.answer(getApplication(), viewModelScope, request.ask, placeFor(manager.places.all, request.ask.to)?.travel.takeIf { request.ask.from.isEmpty() }, korean, ::say, offerIfStillAsked())
             is Quick.Nearby -> Directions.nearby(getApplication(), viewModelScope, request.what, korean, ::say)
             Quick.Next -> say(nextText(LocalDateTime.now(), manager.upcoming(), korean, manager::travelTo))
             Quick.Help -> say(help(korean))
@@ -287,6 +281,9 @@ class Brain(app: Application) : AndroidViewModel(app), LiveCall.Talk {
         free.forget() // the notes changed, so the next chat reads them again
         say(reply)
     }
+
+    /** For an answer that takes a while: offer only if nothing else has been said to him since. */
+    private fun offerIfStillAsked(): (Action) -> Unit = routeQuestions.let { asked -> { if (asked == routeQuestions && pending.isEmpty()) offer(it) } }
 
     private fun offer(action: Action) {
         pending += action
