@@ -129,7 +129,7 @@ class MapActivity : Activity() {
             round("◎", ::toMe)
         }
         val credit = TextView(this).apply {
-            text = "© OpenStreetMap contributors"
+            text = "© OpenStreetMap, Overture Maps"
             textSize = 10f
             setTextColor(looks.faint)
             setPadding(dp(8), dp(3), dp(8), dp(3))
@@ -276,7 +276,7 @@ class MapActivity : Activity() {
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
         if (routes.shown) return false
-        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "more-dot", "major-dot", "place-name").firstOrNull { it.hasProperty("name") }
+        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "more-dot", "more-minor", "major-dot", "place-name").firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             nearby.hide()
             sheet.hide()

@@ -29,7 +29,7 @@ fun offerDownload(activity: Activity, looks: MapLooks, root: FrameLayout, done: 
     }
     button.setOnClickListener {
         if (MapStore.state(activity) is MapStore.State.Running) return@setOnClickListener
-        if (!MapStore.download(activity)) button.text = t("Free 600 MB first", "Banza usibe MB 600")
+        if (!MapStore.download(activity)) button.text = t("Free 800 MB first", "Banza usibe MB 800")
     }
     tick.run()
 }

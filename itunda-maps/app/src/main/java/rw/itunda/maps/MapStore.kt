@@ -16,9 +16,9 @@ import java.util.zip.GZIPInputStream
  */
 object MapStore {
     private const val FROM = "https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/"
-    private val FILES = listOf("rwanda-3.pmtiles", "places-3.db", "roads-2.bin", "bus-2.json.gz", "terrain-1.pmtiles", "more-1.geojson")
+    private val FILES = listOf("rwanda-4.pmtiles", "places-3.db", "roads-2.bin", "bus-2.json.gz", "terrain-1.pmtiles", "more-2.geojson")
     /** Map files of earlier versions, removed once the new ones are here. */
-    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db", "bus-1.json.gz")
+    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db", "bus-1.json.gz", "rwanda-3.pmtiles", "more-1.geojson")
 
     sealed interface State {
         data object Missing : State
@@ -67,7 +67,7 @@ object MapStore {
 
     /** Starts or restarts whatever is not there yet. False when the phone is too full. */
     fun download(context: Context): Boolean {
-        if (StatFs(dir(context).path).availableBytes < 600_000_000L) return false
+        if (StatFs(dir(context).path).availableBytes < 800_000_000L) return false
         val dm = context.getSystemService(DownloadManager::class.java)
         for (name in FILES) {
             if (File(dir(context), name).exists()) continue
