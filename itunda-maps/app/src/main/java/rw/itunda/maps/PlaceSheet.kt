@@ -73,7 +73,12 @@ class PlaceSheet(
             button(t("From here", "Uve hano")) { directions(place, null) },
             button(t("To here", "Ujye hano"), main = true) { directions(null, place) },
             button(t("Share", "Sangiza")) { share(place) },
-        ).forEach { ends.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) }) }
+        // Equal thirds, so that no word is left without room and broken in two.
+        ).forEach {
+            it.gravity = Gravity.CENTER
+            it.setPadding(looks.dp(4), looks.dp(12), looks.dp(4), looks.dp(12))
+            ends.addView(it, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = looks.dp(6) })
+        }
         view.addView(ends, after(12))
     }
 
