@@ -34,6 +34,10 @@ class TimetableTest {
         assertTrue(lastWords(warned).contains("막차"))
     }
 
+    @Test fun countsATrainAfterMidnightAsTheLastNotTheFirst() {
+        assertTrue(timetable.firstLast("서울역", morning).all { it.first.hour >= 4 })
+    }
+
     @Test fun findsTheNextTrainToAStation() {
         val (leaves, arrives) = timetable.next("수인·분당선", "모란", "왕십리", morning)!!
         assertTrue(leaves in 0..10)

@@ -19,6 +19,7 @@ data class Departure(val line: String, val toward: String, val last: String, val
 /** A direction's first and last departures of the day. */
 data class Ends(val line: String, val toward: String, val first: LocalTime, val last: LocalTime)
 
+private const val NIGHT_ENDS = 3 * 60
 private const val SATURDAY = 2
 private const val HOLIDAY = 4
 
@@ -54,6 +55,8 @@ class Timetable(data: InputStream) {
             val stops = f[3].split(',').map { it.toInt() }.toIntArray()
             var clock = 0
             val times = f[4].split(',').map { clock += it.toInt(); clock }.toIntArray()
+            // A few trains starting after midnight are filed from 00:00; they belong to the end of the day before.
+            if (times.first() < NIGHT_ENDS) for (i in times.indices) times[i] += 24 * 60
             val train = Train(f[0], f[1].toInt(), f[2] == "1", stops, times)
             trains.add(train)
             stops.forEachIndexed { at, station -> calls.getOrPut(station) { ArrayList() }.add(train to at) }
