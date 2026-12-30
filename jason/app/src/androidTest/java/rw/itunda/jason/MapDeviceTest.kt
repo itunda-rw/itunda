@@ -245,7 +245,7 @@ class MapDeviceTest {
                 Thread.sleep(3000)
                 scenario.onActivity { route!!.choose(1) }
                 shot("$look-car")
-                scenario.onActivity { route!!.edit(true) }
+                scenario.onActivity { route!!.edit(false) }
                 shot("$look-search")
                 scenario.onActivity { route!!.dismiss() }
                 journey?.let { trip ->
