@@ -10,7 +10,12 @@ OUT=$PWD/maps/out
 WORK=$(mktemp -d)
 mkdir -p "$OUT" "$WORK/data"
 cp maps/schema.yml "$WORK/data/schema.yml"
-curl -fsSL --retry 20 --retry-all-errors --retry-delay 30 --connect-timeout 30 -o "$WORK/data/rwanda.osm.pbf" https://download.geofabrik.de/africa/rwanda-latest.osm.pbf
+# Two public mirrors of the same OpenStreetMap extract: one is sometimes unreachable for a while.
+got=
+for url in https://download.geofabrik.de/africa/rwanda-latest.osm.pbf https://download.openstreetmap.fr/extracts/africa/rwanda-latest.osm.pbf; do
+    if curl -fsSL --retry 4 --retry-all-errors --retry-delay 20 --connect-timeout 30 -o "$WORK/data/rwanda.osm.pbf" "$url"; then got=1; break; fi
+done
+[ -n "$got" ]
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/rwanda.pmtiles --tmpdir=/data/tmp
