@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        askAllowance(this)
         brain.onScreen(true)
     }
 

@@ -4,9 +4,15 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.location.Location
 import android.location.LocationManager
+import android.os.Build
+import android.os.Looper
 import java.time.Duration
 import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ceil
 import org.json.JSONObject
 
@@ -16,16 +22,42 @@ data class Estimate(val minutes: Int, val how: String, val spot: Spot)
 private const val BUFFER = 8 // minutes spare: shoes, a lift, a train just missed
 private const val SHORT_WALK = 20 * 60.0
 private const val AHEAD = 18L // hours of events looked at
-private const val TOO_FAR = 80_000.0 // beyond this the trains need choosing by hand
+private const val BESIDE = 1_000.0 // "the cafe by the station": this close to the station
+private const val ONE_PLACE = 500.0 // matches this close together are the same place
 private const val SEEN_FOR = 3 * 60 * 60 * 1000L
 private const val FRESH_FOR = 20 * 60 * 1000L
 private val AFTER_NAME = Regex("(에서|으로|에|로)$")
+private val BY_SOMEWHERE = Regex("^(.{2,}?)\\s*(?:근처|주변|부근|앞|옆)(?:\\s+(.*))?$")
 
 /** What an event might call where it is, likeliest first: its location, then words of its title. */
 fun placeNames(event: Event): List<String> {
     val located = event.place?.substringBefore(',')?.substringBefore('(')?.trim().orEmpty()
     val words = event.title.split(' ', ',', '·', '/').map { it.trim().replace(AFTER_NAME, "") }.filter { it.length >= 3 }
     return (listOf(located, located.removeSuffix("역")) + words).filter { it.length >= 2 }.distinct()
+}
+
+private fun apart(a: Spot, b: Spot) = PlaceSearch.meters(a.lat, a.lon, b.lat, b.lon)
+
+/**
+ * The place an event means, or null rather than a wrong guess: a saved name, an exact one, something
+ * beside one of those, or a longer name that only matches in one spot.
+ */
+fun resolvePlace(event: Event, saved: (String) -> Spot?, find: (String) -> List<Spot>): Spot? {
+    fun exact(name: String) = saved(name) ?: find(name).firstOrNull { it.name == name }
+    val located = event.place?.substringBefore(',')?.substringBefore('(')?.trim().orEmpty()
+    for (text in listOf(located, event.title)) {
+        val beside = BY_SOMEWHERE.find(text) ?: continue
+        val (first, rest) = beside.destructured
+        val anchor = placeNames(Event(first, event.start, event.end)).firstNotNullOfOrNull(::exact) ?: exact(first) ?: continue
+        val there = rest.trim().takeIf { it.length >= 2 }?.let { name -> find(name).filter { apart(it, anchor) <= BESIDE } }
+        return there?.minByOrNull { apart(it, anchor) } ?: anchor
+    }
+    placeNames(event).firstNotNullOfOrNull(::exact)?.let { return it }
+    val whole = located.ifEmpty { return null }
+    return listOf(whole, whole.removeSuffix("점")).distinct().firstNotNullOfOrNull { name ->
+        val found = find(name)
+        found.firstOrNull()?.takeIf { first -> found.all { apart(it, first) <= ONE_PLACE } }
+    }
 }
 
 /** A way of getting there: seconds from door to door, and a few words on how. */
@@ -63,21 +95,36 @@ class Leaving(private val context: Context) {
         store.edit().putString("seen", "$lat,$lon,${System.currentTimeMillis()}").apply()
 
     /** Where they will likely set out from: where the phone is or lately was, else home. */
-    @SuppressLint("MissingPermission")
     private fun from(): Pair<Double, Double>? {
-        runCatching {
-            val manager = context.getSystemService(LocationManager::class.java)
-            manager.getProviders(true).mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
-                ?.takeIf { System.currentTimeMillis() - it.time < SEEN_FOR }?.let { stand(it.latitude, it.longitude) }
-        }
+        look()?.let { stand(it.latitude, it.longitude) }
         val seen = store.getString("seen", null)?.split(',')
         if (seen != null && System.currentTimeMillis() - seen[2].toLong() < SEEN_FOR) return seen[0].toDouble() to seen[1].toDouble()
         return SavedPlaces.named(context, "집")?.let { it.lat to it.lon }
     }
 
-    private fun destination(event: Event): Spot? = placeNames(event).firstNotNullOfOrNull { name ->
-        SavedPlaces.named(context, name) ?: PlaceSearch.find(context, name).firstOrNull { it.name == name }
-    }
+    /** A new fix if the phone will give one, else a recent one. With the app closed this needs "all the time". */
+    @SuppressLint("MissingPermission")
+    private fun look(): Location? = runCatching {
+        val manager = context.getSystemService(LocationManager::class.java)
+        val providers = manager.getProviders(true)
+        val known = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
+            ?.takeIf { System.currentTimeMillis() - it.time < SEEN_FOR }
+        if (known != null && System.currentTimeMillis() - known.time < FRESH_FOR) return known
+        if (Build.VERSION.SDK_INT < 30 || Looper.myLooper() == Looper.getMainLooper()) return known
+        val provider = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .firstOrNull { it in providers } ?: return known
+        val got = AtomicReference<Location?>()
+        val waiting = CountDownLatch(1)
+        manager.getCurrentLocation(provider, null, { it.run() }) { got.set(it); waiting.countDown() }
+        waiting.await(8, TimeUnit.SECONDS)
+        got.get() ?: known
+    }.getOrNull()
+
+    /** Whether any event has had its way worked out, so that knowing where they are is worth asking for. */
+    fun used() = store.all.keys.any { it != "seen" }
+
+    private fun destination(event: Event): Spot? =
+        resolvePlace(event, { SavedPlaces.named(context, it) }) { PlaceSearch.find(context, it) }
 
     private fun fresh(event: Event) = store.getString(key(event), null)
         ?.let { runCatching { System.currentTimeMillis() - JSONObject(it).getLong("at") < FRESH_FOR }.getOrNull() } == true
@@ -92,8 +139,7 @@ class Leaving(private val context: Context) {
         var changed = false
         for (event in coming.take(4).filterNot(::fresh)) {
             val goal = runCatching { destination(event) }.getOrNull() ?: continue
-            if (PlaceSearch.meters(start.first, start.second, goal.lat, goal.lon) > TOO_FAR) continue
-            val (minutes, how) = runCatching { plan(start, goal, event.start) }.getOrNull() ?: continue
+            val (minutes, how) = runCatching { plan(start, goal, event.start, now) }.getOrNull() ?: continue
             val o = JSONObject().put("minutes", minutes).put("how", how)
                 .put("name", goal.name).put("lat", goal.lat).put("lon", goal.lon).put("at", System.currentTimeMillis())
             store.edit().putString(key(event), o.toString()).apply()
@@ -102,7 +148,13 @@ class Leaving(private val context: Context) {
         return changed
     }
 
-    private fun plan(start: Pair<Double, Double>, goal: Spot, at: LocalDateTime): Pair<Int, String>? {
+    private fun plan(start: Pair<Double, Double>, goal: Spot, at: LocalDateTime, now: LocalDateTime): Pair<Int, String>? {
+        if (Trains.far(start.first, start.second, goal.lat, goal.lon)) {
+            val train = Trains.arrivingBy(context, start.first, start.second, goal.lat, goal.lon, at.minusMinutes(BUFFER.toLong()), now) ?: return null
+            val first = train.legs.first()
+            val minutes = Duration.between(train.leave, at).toMinutes().toInt()
+            return minutes to "${first.kind} ${first.number} ${first.from}역 ${railClock(first.leaves)}"
+        }
         val router = Directions.router(context) ?: return null
         fun road(by: By, how: String) = router.route(start.first, start.second, goal.lat, goal.lon, by)?.let { Going(it.seconds, how) }
         fun transit(leave: LocalDateTime): Going? {

@@ -44,3 +44,4 @@ The APK is built by `.github/workflows/jason-apk.yml` (artifact `jason-apk`).
 Local build: `cd jason && ./fetch-voice.sh && ./fetch-maps.sh && ./gradlew :app:assembleDebug`.
 
 When an event names a place the map knows, Jason works out when to leave from where you are (or home), by walking, transit at that hour, or car, and reminds you then. A travel time you tell him takes priority.
+Far-off events use the Korail timetable (the last train that arrives in time). Jason asks to see location all the time and to run without battery limits, so the reminder is right and on time.

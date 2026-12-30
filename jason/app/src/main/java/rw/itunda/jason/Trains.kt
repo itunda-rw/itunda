@@ -16,13 +16,27 @@ object Trains {
 
     fun far(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double) = PlaceSearch.meters(fromLat, fromLon, toLat, toLon) > FAR
 
-    /** Call off the main thread. Empty for a short trip, without the map, or with no station in reach. */
-    fun journeys(context: Context, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, now: LocalDateTime = LocalDateTime.now()): List<Journey> {
-        if (!far(fromLat, fromLon, toLat, toLon)) return emptyList()
+    private fun rail(context: Context): Intercity {
         val rail = loaded ?: context.assets.open("intercity.bin").use { Intercity(it) }.also { loaded = it }
         if (points.isEmpty()) {
             points = Intercity.place(rail.stations.associateWith { PlaceSearch.stations(context, it) }, rail.neighbours())
         }
+        return rail
+    }
+
+    /** The last trains, setting out after [now], that still get there by [by]. Call off the main thread. */
+    fun arrivingBy(context: Context, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, by: LocalDateTime, now: LocalDateTime): Journey? {
+        if (!far(fromLat, fromLon, toLat, toLon)) return null
+        val rail = rail(context)
+        val access = near(context, fromLat, fromLon)
+        val egress = near(context, toLat, toLon)
+        return lastBy(by, now) { rail.journeys(access, egress, it) }
+    }
+
+    /** Call off the main thread. Empty for a short trip, without the map, or with no station in reach. */
+    fun journeys(context: Context, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, now: LocalDateTime = LocalDateTime.now()): List<Journey> {
+        if (!far(fromLat, fromLon, toLat, toLon)) return emptyList()
+        val rail = rail(context)
         return rail.journeys(near(context, fromLat, fromLon), near(context, toLat, toLon), now)
     }
 
@@ -44,6 +58,19 @@ object Trains {
     }
 
     private val BIG = listOf("서울", "용산", "수서", "청량리", "광명", "수원", "부산", "동대구", "대전", "광주송정", "부전", "동탄", "영등포", "행신")
+}
+
+/** The latest of the journeys [ask] offers that arrives by [by], looking back half a day but not before [now]. */
+fun lastBy(by: LocalDateTime, now: LocalDateTime, ask: (LocalDateTime) -> List<Journey>): Journey? {
+    var from = maxOf(now, by.minusHours(12))
+    var best: Journey? = null
+    for (round in 0 until 60) {
+        val later = ask(from).filter { it.arrive <= by }.maxByOrNull { it.leave } ?: break
+        if (best != null && later.leave <= best.leave) break
+        best = later
+        from = later.leave
+    }
+    return best
 }
 
 private val HOUR = DateTimeFormatter.ofPattern("HH:mm")

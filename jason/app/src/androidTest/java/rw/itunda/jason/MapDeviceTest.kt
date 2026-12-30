@@ -51,6 +51,19 @@ class MapDeviceTest {
         assertTrue("${estimate!!.minutes}", estimate.minutes in 30..150)
     }
 
+    @Test fun takesATrainForAnEventFarAway() {
+        val now = java.time.LocalDateTime.of(2027, 1, 4, 6, 0)
+        val event = Event("미팅", now.plusHours(9), now.plusHours(10), place = "부산역")
+        val leaving = Leaving(context)
+        leaving.stand(37.4340, 127.1300)
+        val began = System.currentTimeMillis()
+        leaving.refresh(listOf(event), now)
+        val estimate = leaving.estimate(event)
+        Log.i("JasonShot", "leave for 부산역: ${estimate?.minutes} min, ${estimate?.how}, ${System.currentTimeMillis() - began} ms")
+        assertTrue("no estimate", estimate != null)
+        assertTrue("${estimate!!.minutes}", estimate.minutes in 180..400)
+    }
+
     @Test fun findsRealPlacesInTheBuiltList() {
         for (query in listOf("강남", "서울역", "Gyeongbokgung", "해운대", "제주공항")) {
             val started = System.currentTimeMillis()
