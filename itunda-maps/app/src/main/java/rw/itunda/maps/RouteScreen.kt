@@ -248,7 +248,8 @@ class RouteScreen(
         if (mode == Mode.Moto) bottom.addView(
             text(t("Fare about RWF ${Fares.moto(way.meters)}  ·  RURA meter rate of 2022", "Igiciro hafi RWF ${Fares.moto(way.meters)}  ·  RURA 2022"), 14f), below(4),
         )
-        if (steps) bottom.addView(stepList(way), LinearLayout.LayoutParams(-1, looks.dp(200)).apply { topMargin = looks.dp(6) })
+        if (steps) bottom.addView(stepList(way), // Short enough to leave the ways of going, above, in reach.
+        LinearLayout.LayoutParams(-1, looks.dp(116)).apply { topMargin = looks.dp(6) })
         val buttons = mutableListOf<View>(chip(if (steps) t("Hide steps", "Hisha intambwe") else t("Steps", "Intambwe"), false) { steps = !steps; offer() })
         // Guidance follows the phone, so it is only offered from where the phone is.
         if (from == null) buttons.add(chip(t("Start", "Tangira"), true) {

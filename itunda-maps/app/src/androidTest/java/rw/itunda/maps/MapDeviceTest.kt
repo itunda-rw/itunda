@@ -110,12 +110,18 @@ class MapDeviceTest {
             }
             Thread.sleep(8_000)
             shot("guide")
-            scenario.onActivity {
-                it.navigator.stop()
-                it.getSharedPreferences("map", 0).edit().putBoolean("dark", true).commit()
-            }
+            scenario.onActivity { it.navigator.stop(); it.move(-2.0300, 30.1500, 15.3) }
+            shot("village-light")
+            scenario.onActivity { it.getSharedPreferences("map", 0).edit().putBoolean("dark", true).commit() }
             scenario.recreate()
-            Thread.sleep(8_000)
+            var dark = false
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { dark = it.ready }
+            }
+            assertTrue("dark map never drew", dark)
+            scenario.onActivity { it.move(-1.9500, 30.0590, 15.3) }
+            shot("city-dark")
             scenario.onActivity { it.move(-2.0300, 30.1500, 15.3) }
             shot("village-dark")
             scenario.onActivity { it.tabs.bar.getChildAt(3).performClick() }
