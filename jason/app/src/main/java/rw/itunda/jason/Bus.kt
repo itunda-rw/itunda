@@ -95,7 +95,9 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
      * Journeys on two buses, changing at a stop or a short walk from it: the best one for each second bus,
      * best first. [rides] are in the order they are taken.
      */
-    fun changing(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, limit: Int = 3): List<Trip> {
+    fun changing(
+        fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, limit: Int = 3, open: (BusRoute) -> Boolean = { true },
+    ): List<Trip> {
         class First(val cost: Double, val route: BusRoute, val on: Int, val off: Int)
         val boarding = near(fromLat, fromLon).toSet()
         val alighting = near(toLat, toLon).toSet()
@@ -103,7 +105,7 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
 
         // The soonest each stop can be reached on one bus.
         val reach = HashMap<Int, First>()
-        for (route in boarding.flatMap { calling[it].orEmpty() }.distinct()) {
+        for (route in boarding.flatMap { calling[it].orEmpty() }.distinct().filter(open)) {
             var on = -1
             var sofar = 0.0
             for (i in route.stops.indices) {
@@ -122,7 +124,7 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
         }
 
         val walks = HashMap<Int, List<Int>>()
-        val found = alighting.flatMap { calling[it].orEmpty() }.distinct().mapNotNull { route ->
+        val found = alighting.flatMap { calling[it].orEmpty() }.distinct().filter(open).mapNotNull { route ->
             // Backwards along the second bus, keeping the best place to get off after each stop.
             var after = Double.MAX_VALUE
             var off = -1
@@ -165,19 +167,21 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
     private fun hop(a: Int, b: Int) = PlaceSearch.meters(stops[a].lat, stops[a].lon, stops[b].lat, stops[b].lon) / SPEED + AT_STOP
 
     /** One bus where that is nearly as quick, otherwise one change. */
-    fun journeys(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): List<Trip> {
-        val one = direct(fromLat, fromLon, toLat, toLon)
+    fun journeys(
+        fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, open: (BusRoute) -> Boolean = { true },
+    ): List<Trip> {
+        val one = direct(fromLat, fromLon, toLat, toLon, open = open)
         val best = one.firstOrNull()?.seconds ?: Double.MAX_VALUE
-        val two = changing(fromLat, fromLon, toLat, toLon).filter { it.seconds < best - WORTH_CHANGING }
+        val two = changing(fromLat, fromLon, toLat, toLon, open = open).filter { it.seconds < best - WORTH_CHANGING }
         return (one + two).sortedBy { it.seconds }.take(4)
     }
 
     /** The quickest journeys on one bus, one for each number, best first. */
-    fun direct(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, limit: Int = 4): List<Trip> {
+    fun direct(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, limit: Int = 4, open: (BusRoute) -> Boolean = { true }): List<Trip> {
         val boarding = near(fromLat, fromLon).toSet()
         val alighting = near(toLat, toLon).toSet()
         if (boarding.isEmpty() || alighting.isEmpty()) return emptyList()
-        val candidates = boarding.flatMap { calling[it].orEmpty() }.distinct()
+        val candidates = boarding.flatMap { calling[it].orEmpty() }.distinct().filter(open)
         val trips = candidates.mapNotNull { route ->
             var best: Trip? = null
             for ((on, stop) in route.stops.withIndex()) {
@@ -204,3 +208,8 @@ internal fun busColour(number: String): String = when {
     number.length == 4 && number.first() in "1234567" -> "#3F9B4F" // branch, green
     else -> "#5B8C5A"
 }
+
+/** Between one and four in the morning only the night buses, numbered N…, can be counted on. */
+fun nightHours(time: java.time.LocalTime) = time.hour in 1..3
+
+fun runsAt(route: BusRoute, time: java.time.LocalTime) = !nightHours(time) || route.number.startsWith("N")

@@ -100,7 +100,7 @@ class RouteScreen(
             }.getOrDefault(emptyMap())
             val long = runCatching { Trains.journeys(context, start.first, start.second, goal.lat, goal.lon) }.getOrDefault(emptyList())
             val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
-            val bus = runCatching { BusData.bus(context)?.journeys(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
+            val bus = runCatching { BusData.bus(context)?.journeys(start.first, start.second, goal.lat, goal.lon) { runsAt(it, java.time.LocalTime.now()) } }.getOrNull().orEmpty()
             body.post {
                 if (mine != asked) return@post
                 buses = bus
@@ -324,7 +324,10 @@ class RouteScreen(
 
     private fun byBus(list: LinearLayout) {
         val goal = to ?: return
+        val night = nightHours(java.time.LocalTime.now())
+        if (night) list.line(text("지금은 심야라 N번 버스만 보여줘.", 14f, looks.faint), 12, 20)
         if (buses.isEmpty()) {
+            if (night) return list.line(text("지금 갈 수 있는 심야버스를 못 찾았어.", 15f, looks.faint), 16, 20)
             return list.line(text("버스로 가는 길을 못 찾았어. 서울·경기 밖은 빠진 노선이 많아.", 15f, looks.faint), 16, 20)
         }
         buses.forEach { trip ->

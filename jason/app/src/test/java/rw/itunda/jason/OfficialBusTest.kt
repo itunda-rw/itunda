@@ -37,4 +37,16 @@ class OfficialBusTest {
         )
         assertEquals(listOf("1", "100"), withOthers(official, map).routes.map { it.number })
     }
+
+    @Test fun offersOnlyNightBusesInTheSmallHours() {
+        val at3 = java.time.LocalTime.of(3, 0)
+        val noon = java.time.LocalTime.NOON
+        val day = BusRoute("9400", "", listOf(0, 1))
+        val night = BusRoute("N13", "", listOf(0, 1))
+        assertTrue(!runsAt(day, at3) && runsAt(night, at3) && runsAt(day, noon))
+        val stops = listOf(Stop("가", 37.0, 127.0), Stop("나", 37.05, 127.0))
+        val small = Bus(stops, listOf(day))
+        assertTrue(small.journeys(37.0, 127.0, 37.05, 127.0) { runsAt(it, at3) }.isEmpty())
+        assertTrue(small.journeys(37.0, 127.0, 37.05, 127.0) { runsAt(it, noon) }.isNotEmpty())
+    }
 }
