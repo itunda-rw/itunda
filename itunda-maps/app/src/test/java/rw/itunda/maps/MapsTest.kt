@@ -16,7 +16,8 @@ class MapsTest {
         val walk = router.route(-1.95, 30.06, -1.948, 30.062, By.Walk)!!
         assertEquals(445.0, moto.meters, 10.0)
         assertTrue(moto.seconds < car.seconds && car.seconds < walk.seconds)
-        assertNotNull(moto.turns.firstOrNull())
+        // One block up and one across: a turn at a junction of three roads.
+        assertNotNull(router.route(-1.95, 30.06, -1.949, 30.061, By.Moto)!!.turns.firstOrNull())
     }
 
     @Test fun givesNoWayFromFarOffTheMap() = assertNull(router.route(-2.5, 29.0, -1.948, 30.062, By.Moto))
