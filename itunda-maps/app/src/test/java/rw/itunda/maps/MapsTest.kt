@@ -56,4 +56,13 @@ class MapsTest {
         assertEquals(445.0, way.meters, 10.0)
         assertEquals(0.0, way.unpaved, 0.0)
     }
+
+    @Test
+    fun `fares match the examples RURA prints`() {
+        assertEquals(237, Fares.kigaliBus(1_500.0))
+        assertEquals(326, Fares.kigaliBus(5_000.0))
+        assertEquals(504, Fares.kigaliBus(10_000.0))
+        assertEquals(400, Fares.moto(800.0))
+        assertEquals(751, Fares.moto(5_000.0))
+    }
 }

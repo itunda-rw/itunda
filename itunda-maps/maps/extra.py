@@ -22,9 +22,10 @@ CELL = 0.01
 KINDS = (
     ("pharmacy", "pharmacy"), ("hospital", "hospital"), ("clinic", "clinic"), ("doctor", "clinic"), ("dentist", "clinic"),
     ("atm", "atm"), ("bank", "bank"), ("money_transfer", "money_transfer"), ("gas_station", "fuel"), ("fuel", "fuel"),
-    ("coffee", "cafe"), ("cafe", "cafe"), ("restaurant", "restaurant"), ("fast_food", "restaurant"), ("bar", "bar"),
+    ("coffee", "cafe"), ("cafe", "cafe"), ("restaurant", "restaurant"), ("fast_food", "restaurant"), ("eatery", "restaurant"), ("bar", "bar"), ("lounge", "bar"), ("resort", "hotel"),
+    ("bed_and_breakfast", "guest_house"), ("historic", "attraction"), ("shopping", "shop"),
     ("hotel", "hotel"), ("lodg", "hotel"), ("guest", "guest_house"), ("university", "university"), ("college", "college"),
-    ("school", "school"), ("church", "place_of_worship"), ("mosque", "place_of_worship"), ("worship", "place_of_worship"),
+    ("school", "school"), ("learning", "school"), ("education", "school"), ("church", "place_of_worship"), ("mosque", "place_of_worship"), ("worship", "place_of_worship"),
     ("religio", "place_of_worship"), ("police", "police"), ("government", "government"), ("embassy", "diplomatic"),
     ("supermarket", "supermarket"), ("grocery", "supermarket"), ("market", "marketplace"), ("museum", "museum"),
     ("attraction", "attraction"), ("park", "park"), ("store", "shop"), ("shop", "shop"), ("retail", "shop"),
@@ -144,7 +145,7 @@ def merge(db, villages, overture, target):
         lon = sum(x for x, _ in ring) / len(ring)
         lat = sum(y for _, y in ring) / len(ring)
         db.execute("INSERT INTO places VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                   (name, sector, "umudugudu", round(lat, 5), round(lon, 5), plain(name), plain(sector), "", "", "",
+                   (name, "", "umudugudu", round(lat, 5), round(lon, 5), plain(name), "", "", "", "",
                     ", ".join(x for x in (sector, district) if x)))
     db.commit()
     with open(target, "w", encoding="utf-8") as out:

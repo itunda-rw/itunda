@@ -240,6 +240,9 @@ class RouteScreen(
         bottom.addView(text("${duration(way.seconds)}  ·  ${distance(way.meters)}", 21f).apply { paint.isFakeBoldText = true }, below(8))
         val dirt = if (way.unpaved < 100) t("no dirt road marked on the map", "nta muhanda w'igitaka ugaragara") else t("${distance(way.unpaved)} unpaved", "${distance(way.unpaved)} nta kaburimbo")
         bottom.addView(text("$dirt · ${t("estimate, without traffic", "ni ukugereranya")}", 13f, looks.faint))
+        if (mode == Mode.Moto) bottom.addView(
+            text(t("Fare about RWF ${Fares.moto(way.meters)}  ·  RURA meter rate of 2022", "Igiciro hafi RWF ${Fares.moto(way.meters)}  ·  RURA 2022"), 14f), below(4),
+        )
         if (steps) bottom.addView(stepList(way), LinearLayout.LayoutParams(-1, looks.dp(200)).apply { topMargin = looks.dp(6) })
         val buttons = mutableListOf<View>(chip(if (steps) t("Hide steps", "Hisha intambwe") else t("Steps", "Intambwe"), false) { steps = !steps; offer() })
         // Guidance follows the phone, so it is only offered from where the phone is.
@@ -285,6 +288,10 @@ class RouteScreen(
             add(t("Walk ${distance(trip.walkFrom)} to the end", "Genda ${distance(trip.walkFrom)} usoza"))
         }
         words.forEach { bottom.addView(text(it, 14f), below(6)) }
+        if (trip.legs.all { leg -> leg.stops.all { Fares.inKigali(it.lat, it.lon) } }) {
+            val fare = trip.legs.sumOf { Fares.kigaliBus(it.meters) }
+            bottom.addView(text(t("Fare about RWF $fare  ·  RURA April 2026", "Igiciro hafi RWF $fare  ·  RURA 2026"), 14f), below(8))
+        }
         bottom.addView(text(t("Rough estimate: there is no bus timetable. Ask for the number at the stop.", "Ni ukugereranya: nta ngengabihe ya bisi."), 12f, looks.faint), below(8))
         bottom.visibility = View.VISIBLE
         val mine = asked

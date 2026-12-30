@@ -16,9 +16,9 @@ import java.util.zip.GZIPInputStream
  */
 object MapStore {
     private const val FROM = "https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/"
-    private val FILES = listOf("rwanda-3.pmtiles", "places-2.db", "roads-2.bin", "bus-1.json.gz", "terrain-1.pmtiles")
+    private val FILES = listOf("rwanda-3.pmtiles", "places-3.db", "roads-2.bin", "bus-1.json.gz", "terrain-1.pmtiles", "more-1.geojson")
     /** Map files of earlier versions, removed once the new ones are here. */
-    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin")
+    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db")
 
     sealed interface State {
         data object Missing : State
@@ -33,6 +33,7 @@ object MapStore {
     fun tiles(context: Context) = File(dir(context), FILES[0])
     fun places(context: Context) = File(dir(context), FILES[1])
     fun terrain(context: Context) = File(dir(context), FILES[4])
+    fun more(context: Context) = File(dir(context), FILES[5])
 
     /** True when an earlier map is on the phone and only needs bringing up to date. */
     fun hasOld(context: Context) = OLD.any { File(dir(context), it).exists() }

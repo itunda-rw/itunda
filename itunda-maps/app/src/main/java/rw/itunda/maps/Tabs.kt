@@ -141,7 +141,9 @@ class Tabs(
         line(if (hills) t("Hide hills", "Hisha imisozi") else t("Show hills", "Erekana imisozi")) { swap("hills", hills) }
         line(if (looks.dark) t("Light map", "Ikarita yera") else t("Dark map", "Ikarita yijimye")) { swap("dark", looks.dark) }
         line(if (Lang.rw) "English" else "Kinyarwanda") { Lang.swap(context); changed() }
-        sheet.addView(words("© OpenStreetMap contributors (ODbL). Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
+        sheet.addView(words("© OpenStreetMap contributors (ODbL). Places: Overture Maps Foundation (CDLA Permissive 2.0), " +
+                "including Foursquare Labs (Apache 2.0). Villages: World Bank / NISR (CC BY 4.0). " +
+                "Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
     }
 
     companion object {

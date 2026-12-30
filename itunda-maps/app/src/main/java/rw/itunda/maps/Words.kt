@@ -44,6 +44,7 @@ fun kindName(kind: String): String = when (kind) {
     "district" -> t("District", "Akarere")
     "sector" -> t("Sector", "Umurenge")
     "cell" -> t("Cell", "Akagari")
+    "umudugudu" -> t("Village", "Umudugudu")
     "cafe" -> t("Café", "Kafe")
     "restaurant", "fast_food" -> t("Restaurant", "Resitora")
     "supermarket", "convenience", "mall", "department_store" -> t("Shop", "Iduka")

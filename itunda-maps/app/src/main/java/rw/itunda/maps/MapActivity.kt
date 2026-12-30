@@ -174,6 +174,7 @@ class MapActivity : Activity() {
         val style = runCatching {
             assets.open(if (looks.dark) "map-dark.json" else "map-light.json").bufferedReader().use { it.readText() }
                 .replace("asset://map/rwanda.pmtiles", "file://${MapStore.tiles(this).absolutePath}")
+                .replace("asset://map/more.geojson", "file://${MapStore.more(this).absolutePath}")
                 .replace("asset://map/terrain.pmtiles", "file://${MapStore.terrain(this).absolutePath}")
         }.getOrNull() ?: return
         map?.setStyle(Style.Builder().fromJson(style)) {
@@ -258,7 +259,8 @@ class MapActivity : Activity() {
                 if (query != asked) return@runOnUiThread
                 results.removeAllViews()
                 found.take(6).forEach { spot ->
-                    val more = listOfNotNull(kindName(spot.kind).ifEmpty { null }, from?.let { distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) })
+                    // Many villages share a name: say which sector and district.
+                    val more = listOfNotNull(kindName(spot.kind).ifEmpty { null }, spot.street.takeIf { spot.kind == "umudugudu" }, from?.let { distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) })
                     row((listOf(spot.name) + more).joinToString("  ·  "), spot)
                 }
             }
@@ -274,7 +276,7 @@ class MapActivity : Activity() {
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
         if (routes.shown) return false
-        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "major-dot", "place-name").firstOrNull { it.hasProperty("name") }
+        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "more-dot", "major-dot", "place-name").firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             nearby.hide()
             sheet.hide()

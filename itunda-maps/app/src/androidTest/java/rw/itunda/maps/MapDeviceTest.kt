@@ -82,6 +82,8 @@ class MapDeviceTest {
             scenario.onActivity { it.routes.close() }
             val street = PlaceSearch.find(context, "KN 4 Ave", -1.9441 to 30.0619)
             assertTrue("streets are not searchable", street.any { it.kind == "street" })
+            assertTrue("villages are not searchable", PlaceSearch.find(context, "Gihanga", null).any { it.kind == "umudugudu" })
+            assertTrue("no added places on the phone", MapStore.more(context).length() > 100_000)
             val bus = MapStore.bus(context)!!
             assertTrue("no bus lines", bus.lines.size > 30)
             // The two ends of a real line, so that there is certainly a bus between them.
