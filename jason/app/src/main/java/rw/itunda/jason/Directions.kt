@@ -109,7 +109,7 @@ object Directions {
             }
             if (ask.mode == null) {
                 val trains = withContext(Dispatchers.IO) {
-                    runCatching { Rail.journeys(context, start.first, start.second, target.lat, target.lon) }.getOrDefault(emptyList())
+                    runCatching { Trains.journeys(context, start.first, start.second, target.lat, target.lon) }.getOrDefault(emptyList())
                 }
                 if (trains.isNotEmpty()) {
                     if (ask.show) MapActivity.open(context, target)

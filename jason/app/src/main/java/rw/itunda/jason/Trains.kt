@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 /** Trains between cities, from where someone is to where they are going. */
-object Rail {
+object Trains {
     /** Closer than this is a subway or road trip. */
     private const val FAR = 50_000.0
     private const val WITHIN = 60_000.0

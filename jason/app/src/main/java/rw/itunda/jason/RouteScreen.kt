@@ -98,7 +98,7 @@ class RouteScreen(
                 val router = Directions.router(context)
                 By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to it } }.toMap()
             }.getOrDefault(emptyMap())
-            val long = runCatching { Rail.journeys(context, start.first, start.second, goal.lat, goal.lon) }.getOrDefault(emptyList())
+            val long = runCatching { Trains.journeys(context, start.first, start.second, goal.lat, goal.lon) }.getOrDefault(emptyList())
             val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             val bus = runCatching { BusData.bus(context)?.direct(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             body.post {
