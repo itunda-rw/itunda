@@ -44,6 +44,7 @@ class RouteScreen(
     private var ways: Map<By, Way> = emptyMap()
     private var trips: List<Trip> = emptyList()
     private var buses: List<Trip> = emptyList()
+    private var rail: List<Journey> = emptyList()
     private var tab = 0
     private var asked = 0
     private var editing: Boolean? = null
@@ -87,6 +88,7 @@ class RouteScreen(
         ways = emptyMap()
         trips = emptyList()
         buses = emptyList()
+        rail = emptyList()
         worked = false
         val mine = ++asked
         draw()
@@ -96,16 +98,18 @@ class RouteScreen(
                 val router = Directions.router(context)
                 By.entries.mapNotNull { by -> router?.route(start.first, start.second, goal.lat, goal.lon, by)?.let { by to it } }.toMap()
             }.getOrDefault(emptyMap())
-            val rail = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
+            val long = runCatching { Rail.journeys(context, start.first, start.second, goal.lat, goal.lon) }.getOrDefault(emptyList())
+            val metro = runCatching { Transit.subway(context)?.ways(context, start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             val bus = runCatching { BusData.bus(context)?.direct(start.first, start.second, goal.lat, goal.lon) }.getOrNull().orEmpty()
             body.post {
                 if (mine != asked) return@post
                 buses = bus
                 ways = found
-                trips = rail.filter { trip -> found[By.Walk]?.let { it.seconds > trip.door } ?: true }
+                rail = long
+                trips = metro.filter { trip -> found[By.Walk]?.let { it.seconds > trip.door } ?: true }
                 worked = true
                 val walk = found[By.Walk]
-                tab = if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
+                tab = if (walk != null && walk.seconds <= 20 * 60) 2 else if (trips.isNotEmpty() || rail.isNotEmpty()) 0 else if (buses.isNotEmpty()) BUS else 1
                 draw()
             }
         }
@@ -135,7 +139,7 @@ class RouteScreen(
         val tabs = LinearLayout(context)
         // Train, bus, car, walk; the bus keeps the last number so that the others stay as they were.
         val times = listOf(
-            Triple(0, "transit", trips.firstOrNull()?.door),
+            Triple(0, "transit", rail.firstOrNull()?.seconds ?: trips.firstOrNull()?.door),
             Triple(BUS, "", buses.firstOrNull()?.seconds),
             Triple(1, "line-mcar", ways[By.Drive]?.seconds),
             Triple(2, "line-mwalk", ways[By.Walk]?.seconds),
@@ -287,6 +291,9 @@ class RouteScreen(
 
     private fun byTrain(list: LinearLayout) {
         val goal = to ?: return
+        rail.forEachIndexed { i, journey -> card(list) { journeyCard(this, journey, i) } }
+        if (rail.isNotEmpty()) list.line(text("KTX·일반열차 시간표 기준이야. 좌석과 지연은 몰라. 역까지 가는 시간은 어림이야.", 12f, looks.faint), 12, 20)
+        if (rail.isNotEmpty() && trips.isEmpty()) return
         if (trips.isEmpty()) return list.line(text("지하철로 가는 길이 없어. 버스는 아직 못 찾아.", 15f, looks.faint), 16, 20)
         trips.forEachIndexed { i, trip ->
             card(list) {
@@ -304,6 +311,15 @@ class RouteScreen(
             }
         }
         list.line(text(if (trips.all { trip -> trip.rides.all { it.scheduled } }) "열차 시간표 기준이야. 지연은 몰라. 버스는 빠져 있어." else "시간표가 없는 구간은 거리로 어림했어. 버스는 빠져 있어.", 12f, looks.faint), 12, 20)
+    }
+
+    private fun journeyCard(card: LinearLayout, journey: Journey, place: Int) = with(card) {
+        line(text(if (place == 0) "가장 빠른 기차" else "다음 기차", 13f, looks.accent, true))
+        line(text(duration(journey.seconds, true), 28f, bold = true), 2)
+        val day = if (journey.leave.toLocalDate() == java.time.LocalDate.now()) "" else "내일 "
+        val changes = if (journey.legs.size == 1) "직통" else "환승 ${journey.legs.size - 1}번"
+        line(text("$day${railClock(journey.leave)} 출발 – ${railClock(journey.arrive)} 도착  ·  $changes", 14f, looks.faint))
+        journey.legs.forEach { line(text(railLine(it), 14f), 8) }
     }
 
     private fun byBus(list: LinearLayout) {

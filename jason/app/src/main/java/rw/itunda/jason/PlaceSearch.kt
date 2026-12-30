@@ -39,6 +39,10 @@ object PlaceSearch {
         return rank((exact + more).distinct().map(::names), query, near)
     }
 
+    /** Every station point the map has under this name, with or without 역. Call off the main thread. */
+    fun stations(context: Context, name: String): List<Pair<Double, Double>> =
+        query(context, "kind = 'station' AND (key = ?1 OR key = ?2) LIMIT 20", arrayOf(plain(name), plain(name) + "역")).map { it.lat to it.lon }
+
     /** The closest places of these kinds, within a few kilometres. Call off the main thread. */
     fun around(context: Context, kinds: Set<String>, lat: Double, lon: Double, limit: Int = 5): List<Spot> {
         val marks = kinds.joinToString(",") { "?" }

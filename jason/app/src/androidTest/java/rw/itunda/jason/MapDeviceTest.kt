@@ -257,6 +257,16 @@ class MapDeviceTest {
         assertTrue("${found.first().seconds}", found.first().seconds in 55 * 60.0..80 * 60.0)
     }
 
+    /** From near 모란 to 부산역 on a weekday morning: KTX, with the stations found on the real map. */
+    @Test fun findsTheTrainToBusan() {
+        val morning = java.time.LocalDateTime.of(2026, 12, 30, 8, 48)
+        val found = Rail.journeys(context, 37.4340, 127.1300, 35.1151, 129.0414, morning)
+        found.forEach { Log.i("JasonShot", "rail: ${railClock(it.leave)}-${railClock(it.arrive)} ${it.legs.joinToString(" / ", transform = ::railLine)}") }
+        assertTrue("no train", found.isNotEmpty())
+        assertTrue(found.first().legs.any { it.kind.startsWith("KTX") })
+        assertTrue("${found.first().seconds}", found.first().seconds in 2.5 * 3600..5.0 * 3600)
+    }
+
     /** The real file: stops around 강남 with numbers that leave them. */
     @Test fun findsBuses() {
         val bus = BusData.bus(context)!!

@@ -107,6 +107,15 @@ object Directions {
                     told + tr("I don't know where you are. Allow location on the map, or say where from.", "지금 위치를 몰라. 지도에서 위치를 허용하거나 '서울역에서 ${ask.to}까지 얼마나 걸려'처럼 말해줘."),
                 )
             }
+            if (ask.mode == null) {
+                val trains = withContext(Dispatchers.IO) {
+                    runCatching { Rail.journeys(context, start.first, start.second, target.lat, target.lon) }.getOrDefault(emptyList())
+                }
+                if (trains.isNotEmpty()) {
+                    if (ask.show) MapActivity.open(context, target)
+                    return@launch say(told + railWords(target.name, trains.first(), korean))
+                }
+            }
             val trip = if (ask.mode == null) {
                 withContext(Dispatchers.IO) { Transit.subway(context)?.ways(context, start.first, start.second, target.lat, target.lon)?.firstOrNull() }
             } else {
