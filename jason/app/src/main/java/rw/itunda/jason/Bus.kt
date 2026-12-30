@@ -120,19 +120,27 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
             val index = route.stops.indexOf(stop)
             val ride = ride(route, index, route.stops.lastIndex, at) ?: return@mapNotNull null
             val spans = route.hours?.let { if (route.turn in 1..index) it.down else it.up }
-            Calling(ride, spans != null, spans?.get(dayType(at.toLocalDate())), waiting(route, index, 0.0, at) != null)
+            Calling(ride, spans != null, spans?.get(dayType(at.toLocalDate())), waiting(route, index, 0.0, at) != null,
+                riding(route, index, route.stops.lastIndex, at))
         }
     }.distinctBy { it.ride.line to it.ride.stops.last().name }.sortedWith(compareBy({ !it.running }, { it.ride.line.length }, { it.ride.line }))
+
+    /** Seconds of riding from stop [on] to each stop up to [off], 0 first, boarding at [leaving]. */
+    private fun riding(route: BusRoute, on: Int, off: Int, leaving: LocalDateTime?): List<Double> {
+        val day = leaving?.let { dayType(it.toLocalDate()) } ?: 0
+        val from = leaving?.toLocalTime()?.toSecondOfDay()
+        var seconds = 0.0
+        return listOf(0.0) + (on until off).map { i ->
+            seconds += hopAt(route, i, day, from?.let { ((it + seconds) / 3600).toInt() % 24 })
+            seconds
+        }
+    }
 
     /** Riding from stop [on] to stop [off], boarding at [leaving] if the hour is known. */
     private fun ride(route: BusRoute, on: Int, off: Int, leaving: LocalDateTime?): Ride? {
         if (off <= on) return null
         val path = route.stops.subList(on, off + 1).map { stops[it] }
-        val day = leaving?.let { dayType(it.toLocalDate()) } ?: 0
-        val from = leaving?.toLocalTime()?.toSecondOfDay()
-        var seconds = 0.0
-        for (i in on until off) seconds += hopAt(route, i, day, from?.let { ((it + seconds) / 3600).toInt() % 24 })
-        return Ride(route.number, route.colour.ifEmpty { busColour(route.number) }, path, seconds, wait = BUS_WAIT, change = 0.0, bus = true)
+        val seconds = riding(route, on, off, leaving).last()?        return Ride(route.number, route.colour.ifEmpty { busColour(route.number) }, path, seconds, wait = BUS_WAIT, change = 0.0, bus = true)
     }
 
     /**
@@ -268,7 +276,14 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
 }
 
 /** A number at a stop: [known] when the route has official hours, [span] today's, [running] if catchable now. */
-data class Calling(val ride: Ride, val known: Boolean, val span: Span?, val running: Boolean)
+data class Calling(
+    val ride: Ride,
+    val known: Boolean,
+    val span: Span?,
+    val running: Boolean,
+    /** Seconds of riding from this stop to each of the ride's stops. */
+    val along: List<Double> = emptyList(),
+)
 
 /** The colours Korean buses are painted, told apart by the shape of the number. */
 internal fun busColour(number: String): String = when {

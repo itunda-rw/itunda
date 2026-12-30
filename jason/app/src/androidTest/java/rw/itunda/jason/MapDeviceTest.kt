@@ -161,6 +161,9 @@ class MapDeviceTest {
                     scenario.onActivity { it.select(Spot(stop.name, "", "bus_stop", stop.lat, stop.lon)) }
                     Thread.sleep(2500)
                     shot("$look-bus-card")
+                    scenario.onActivity { it.card.openRoute?.invoke() }
+                    Thread.sleep(2500)
+                    shot("$look-bus-route")
                     var keys: android.app.Dialog? = null
                     scenario.onActivity { keys = liveKeys(it) }
                     Thread.sleep(800)

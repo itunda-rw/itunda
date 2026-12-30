@@ -26,6 +26,10 @@ class PlaceSheet(
         isClickable = true
     }
     private var spot: Spot? = null
+    /** Moves the map to a stop of the route being looked at. */
+    var look: (Stop) -> Unit = {}
+    private var shownFrom: Pair<Double, Double>? = null
+    private var shownAllowed = false
 
     private fun text(words: CharSequence, size: Float, color: Int) = TextView(context).apply {
         text = words
@@ -44,6 +48,8 @@ class PlaceSheet(
 
     fun show(place: Spot, from: Pair<Double, Double>?, allowed: Boolean) {
         spot = place
+        shownFrom = from
+        shownAllowed = allowed
         pickTrain = null
         openTrip = null
         view.removeAllViews()
@@ -114,10 +120,28 @@ class PlaceSheet(
                     calling.isEmpty() -> "이 정류장의 노선은 아직 지도 자료에 없어."
                     else -> "첫차·막차는 출발지 기준이야. 누르면 노선이 보여."
                 }
-                box.addView(busRows(context, looks, calling) { rides(listOf(it)) })
+                openRoute = calling.firstOrNull { it.running }?.let { first -> { route(place, first) } }
+                box.addView(busRows(context, looks, calling) { route(place, it) })
                 box.addView(text(note, 12f, looks.faint).apply { setPadding(0, looks.dp(6), 0, 0) })
             }
         }
+    }
+
+    /** For the tests: opens the first running route of the stop on the card. */
+    internal var openRoute: (() -> Unit)? = null
+
+    /** One bus from this stop, as Korean map apps show a route: drawn on the map, with every stop ahead. */
+    private fun route(place: Spot, called: Calling) {
+        view.removeAllViews()
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(looks.pill("‹", 20f, looks.soft).apply { elevation = 0f; setOnClickListener { show(place, shownFrom, shownAllowed); rides(emptyList()) } })
+        val name = text("${called.ride.said}  ${called.ride.stops.last().name} 방면", 17f, looks.text).apply { paint.isFakeBoldText = true }
+        head.addView(name, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = looks.dp(10); marginEnd = looks.dp(8) })
+        head.addView(looks.pill("✕", fill = looks.soft).apply { elevation = 0f; setOnClickListener { hide(); closed() } })
+        view.addView(head)
+        view.addView(text("${place.name}에서 타고 가는 시간 · 지금 시간대 기준 어림", 12f, looks.faint).apply { setPadding(0, looks.dp(6), 0, looks.dp(4)) })
+        view.addView(routeStops(context, looks, called) { look(it) })
+        rides(listOf(called.ride))
     }
 
     private fun saveRow(place: Spot): LinearLayout {

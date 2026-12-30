@@ -72,4 +72,15 @@ class OfficialBusTest {
         // Seongnam's route 240: every 9 minutes on a weekday, 7 in rush hour, 05:00 to 23:00 from its start.
         assertTrue(bus.routes.any { it.number == "240" && it.hours?.up?.get(0) == Span(9, 7, 300, 1380) })
     }
+
+    @Test fun tellsHowFarAlongEachStopOfARouteIs() {
+        val stop = bus.stops[bus.near(37.4340, 127.1300).first()]
+        val called = bus.board(stop.lat, stop.lon, java.time.LocalDateTime.of(2026, 12, 31, 12, 0)).first()
+        assertEquals(called.ride.stops.size, called.along.size)
+        assertEquals(0.0, called.along.first(), 0.0)
+        assertEquals(called.ride.seconds, called.along.last(), 0.001)
+        assertTrue(called.along.zipWithNext().all { (a, b) -> b >= a })
+        assertEquals("여기", afterWords(0.0))
+        assertEquals("3분", afterWords(170.0))
+    }
 }

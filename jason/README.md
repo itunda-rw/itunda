@@ -52,3 +52,4 @@ He then offers to call you ten minutes before it is time to go.
 The route screen keeps the last few ways looked up, and sorts bus ways by time, changes or walking.
 Every place card has 출발 and 도착, and a long-pressed spot is named after the station or shop beside it.
 Station cards show the first and last trains, and a way that rides a last train says so.
+Tapping a bus number at a stop shows its route, with the riding time to every stop ahead.

@@ -139,6 +139,7 @@ class MapActivity : Activity() {
             addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
         sheet = PlaceSheet(this, looks, { header.visibility = View.VISIBLE; draw(it) }, { spot, by -> guide(spot, by) }, ::drawTrains, ::rideAlong) { clearMap() }
+        sheet.look = { move(it.lat, it.lon, 16.0) }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, side, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
         navigator = Navigator(this, root, looks, { map }, ::draw) {
