@@ -238,7 +238,7 @@ class RouteScreen(
             shares(ways.map { (p, one) -> chip("${p.words()}\n${duration(one.seconds)}", p == prefer) { prefer = p; offer() }.apply { gravity = Gravity.CENTER } }),
         )
         bottom.addView(text("${duration(way.seconds)}  ·  ${distance(way.meters)}", 21f).apply { paint.isFakeBoldText = true }, below(8))
-        val dirt = if (way.unpaved < 100) t("paved all the way", "ni kaburimbo hose") else t("${distance(way.unpaved)} unpaved", "${distance(way.unpaved)} nta kaburimbo")
+        val dirt = if (way.unpaved < 100) t("no dirt road marked on the map", "nta muhanda w'igitaka ugaragara") else t("${distance(way.unpaved)} unpaved", "${distance(way.unpaved)} nta kaburimbo")
         bottom.addView(text("$dirt · ${t("estimate, without traffic", "ni ukugereranya")}", 13f, looks.faint))
         if (steps) bottom.addView(stepList(way), LinearLayout.LayoutParams(-1, looks.dp(200)).apply { topMargin = looks.dp(6) })
         val buttons = mutableListOf<View>(chip(if (steps) t("Hide steps", "Hisha intambwe") else t("Steps", "Intambwe"), false) { steps = !steps; offer() })
