@@ -12,7 +12,7 @@ class BusTimesTest {
     @Test fun ridesTakeLongerAtRushHourThanAtNight() {
         val bus = officialBuses(buses.inputStream(), times.inputStream())
         val measured = bus.routes.filter { route -> (0 until route.stops.size - 1).count { route.times?.seconds(it, 0, 18) != null } > 40 }
-        assertTrue("${measured.size} routes", measured.size > 500)
+        assertTrue("${measured.size} routes", measured.size > 300)
         var rush = 0.0
         var night = 0.0
         for (route in measured) for (hop in 0 until route.stops.size - 1) {

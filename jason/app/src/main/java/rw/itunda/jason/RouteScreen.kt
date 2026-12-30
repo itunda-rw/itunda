@@ -185,7 +185,7 @@ class RouteScreen(
         when (tab) {
             0 -> byTrain(list)
             BUS -> byBus(list)
-            1 -> byRoad(list, By.Drive, "서울·성남은 그 시간대 평소 교통을 반영했어. 실시간 상황은 몰라.")
+            1 -> byRoad(list, By.Drive, "서울 근처는 그 시간대 평소 교통을 반영했어. 실시간 상황·신호는 몰라.")
             else -> byRoad(list, By.Walk, "걷는 속도로 어림한 시간이야.")
         }
         body.addView(ScrollView(context).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = looks.dp(10) })

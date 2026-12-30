@@ -113,6 +113,6 @@ class RouteTest {
 
     @Test fun saysBothWays() {
         val way = Way(1500.0, 1200.0, DoubleArray(0))
-        assertEquals("시청까지 걸어서 20분 (1.5 km) 정도야. 교통 상황, 열차 시간표, 버스는 빼고 계산한 거야.", routeText("시청", way, null, true))
+        assertEquals("시청까지 걸어서 20분 (1.5 km) 정도야. 열차 시간표와 버스는 빼고 계산한 거야.", routeText("시청", way, null, true))
     }
 }

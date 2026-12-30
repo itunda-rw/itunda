@@ -63,8 +63,9 @@ fun routeText(name: String, walk: Way?, drive: Way?, korean: Boolean, trip: Trip
         walk?.let { (if (korean) "걸어서 " else "walking ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
         drive?.let { (if (korean) "차로 " else "driving ") + duration(it.seconds, korean) + " (" + MapActivity.distance(it.meters) + ")" },
     )
-    return if (korean) "${name}까지 ${parts.joinToString(", ")} 정도야. 열차 시간표와 버스는 빼고, 차는 이 시간대 평소 교통으로 계산했어."
-    else "To $name it's about ${parts.joinToString(", ")}. Cars allow for usual traffic at this hour, not live; train timetables and buses are left out."
+    val cars = if (drive == null) "" else if (korean) " 차는 서울 근처면 이 시간대 평소 교통을 반영했어." else " Near Seoul, driving allows for usual traffic at this hour, not live."
+    return if (korean) "${name}까지 ${parts.joinToString(", ")} 정도야. 열차 시간표와 버스는 빼고 계산한 거야.$cars"
+    else "To $name it's about ${parts.joinToString(", ")}. That leaves out train timetables and buses.$cars"
 }
 
 /** Walking and driving directions, worked out on the phone. */
