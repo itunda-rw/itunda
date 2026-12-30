@@ -143,7 +143,7 @@ class Bus(val stops: List<Stop>, val routes: List<BusRoute>) {
                         best = total
                         chosen = Trip(
                             total,
-                            listOf(one, two.copy(change = (walk / WALK).toInt())),
+                            listOf(one, two.copy(change = walk / WALK)),
                             away(first.route.stops[first.on], fromLat, fromLon),
                             away(route.stops[off], toLat, toLon),
                         )
