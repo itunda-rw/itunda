@@ -7,13 +7,13 @@ LOOKS = {
         land="#f4f2ed", green="#cbe8c4", water="#a7d1f4", building="#e7e3da", outline="#d6d1c5",
         road="#ffffff", casing="#d4cfc2", main="#ffe495", main_casing="#e6bd55", fast="#ffc083", fast_casing="#e59047",
         foot="#b9b2a2", rail="#a9a59b", text="#45434d", faint="#77737f", halo="#ffffff", place="#25232e",
-        bus="#625fe6", dirt="#e6d3b3", school="#efe9d8", hospital="#f6e0e0", work="#eae7ef", airport="#e4e4ee", border="#9a8fc4", lake="#3d7bb8",
+        bus="#625fe6", dirt="#e6d3b3", school="#efe9d8", hospital="#f6e0e0", work="#eae7ef", airport="#e4e4ee", border="#9a8fc4", lake="#3d7bb8", shade="#6b6250", light="#ffffff",
     ),
     "dark": dict(
         land="#1a1924", green="#1d3027", water="#1d3254", building="#272539", outline="#343149",
         road="#3b3852", casing="#14131c", main="#6e6445", main_casing="#14131c", fast="#8a5f45", fast_casing="#14131c",
         foot="#57536b", rail="#5d5a6b", text="#d3d0e6", faint="#a5a1bd", halo="#13121b", place="#ffffff",
-        bus="#8f89ff", dirt="#6a5a46", school="#26242c", hospital="#2f2130", work="#232130", airport="#2a2a3a", border="#6f67a6", lake="#7fa8dc",
+        bus="#8f89ff", dirt="#6a5a46", school="#26242c", hospital="#2f2130", work="#232130", airport="#2a2a3a", border="#6f67a6", lake="#7fa8dc", shade="#000000", light="#4a4670",
     ),
 }
 # Kinds of place and the picture each gets (drawn by PoiIcons.kt).
@@ -79,7 +79,12 @@ def style(look):
         layer("green", "fill", "green", paint={"fill-color": look["green"]}),
         layer("area", "fill", "area", paint={"fill-color": ["case", ["has", "aeroway"], look["airport"],
               ["match", ["get", "class"], ["school", "university", "college"], look["school"], "hospital", look["hospital"], look["work"]]]}),
+        # The hills, lit from the north-west: Rwanda is read by its ridges and valleys.
+        {"id": "hills", "type": "hillshade", "source": "terrain",
+         "paint": {"hillshade-shadow-color": look["shade"], "hillshade-highlight-color": look["light"],
+                   "hillshade-accent-color": look["shade"], "hillshade-exaggeration": 0.35}},
         layer("water", "fill", "water", paint={"fill-color": look["water"]}),
+        layer("river", "line", "river", ROUND, {"line-color": look["water"], "line-width": widths(0.8, 2.2, 8)}),
         layer("runway", "line", "runway", paint={"line-color": look["casing"], "line-width": widths(1.5, 6, 30)}),
         layer("building", "fill", "building", paint={"fill-color": look["building"], "fill-outline-color": look["outline"]}),
         layer("foot", "line", "road", ROUND, {"line-color": look["foot"], "line-width": widths(0.3, 0.8, 3), "line-dasharray": [1, 2]},
@@ -120,15 +125,20 @@ def style(look):
               "circle-color": "#ffffff", "circle-stroke-width": 3, "circle-stroke-color": look["bus"]}),
         words("bus-name", "bus", 11.5, look["bus"], look, minzoom=16, layout={"text-offset": [0, 0.9], "text-anchor": "top"}),
         words("house-number", "house", 10, look["faint"], look, minzoom=17.5, layout={"text-field": ["get", "number"]}),
+        layer("major-dot", "symbol", "major",
+              {"icon-image": icon, "icon-padding": 8, "text-field": ["get", "name"], "text-font": FONT, "text-size": 11.5,
+               "text-offset": [0, 1.0], "text-anchor": "top", "text-max-width": 8, "text-optional": True},
+              {"text-color": look["text"], "text-halo-color": look["halo"], "text-halo-width": 1.6}, minzoom=12.5, maxzoom=15),
         words("water-name", "water_name", 13, look["lake"], look, minzoom=9),
         words("peak-name", "peak", 11.5, look["faint"], look, minzoom=11),
-        words("place-name", "place", 16, look["place"], look, minzoom=9, maxzoom=15),
+        words("place-name", "place", 16, look["place"], look, minzoom=9, maxzoom=16.5),
     ]
     return {
         "version": 8,
         "glyphs": "asset://map/fonts/{fontstack}/{range}.pbf",
         "sources": {
             "itunda": {"type": "vector", "url": "pmtiles://asset://map/rwanda.pmtiles"},
+            "terrain": {"type": "raster-dem", "url": "pmtiles://asset://map/terrain.pmtiles", "encoding": "terrarium", "tileSize": 256},
         },
         "layers": layers,
     }

@@ -88,16 +88,28 @@ layers:
   features:
   - source: osm
     geometry: polygon
-    min_zoom: 10
+    min_zoom: 8
     include_when:
       leisure: [park, garden, golf_course, pitch]
       landuse: [forest, grass, recreation_ground, cemetery, farmland]
       natural: [wood, grassland]
+- id: river
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 8
+    include_when:
+      waterway: river
+  - source: osm
+    geometry: line
+    min_zoom: 12
+    include_when:
+      waterway: [stream, canal]
 - id: building
   features:
   - source: osm
     geometry: polygon
-    min_zoom: 14
+    min_zoom: 13
     include_when:
       building: __any__
     attributes:
@@ -107,7 +119,7 @@ layers:
   features:
   - source: osm
     geometry: line
-    min_zoom: 13
+    min_zoom: 11
     include_when:
       highway: __any__
     exclude_when:
@@ -157,7 +169,7 @@ layers:
       tag_value: name
   - source: osm
     geometry: point
-    min_zoom: 12
+    min_zoom: 11
     include_when:
       place: [neighbourhood, village, hamlet]
     attributes:
@@ -174,6 +186,68 @@ layers:
     attributes:
     - key: name
       tag_value: name
+- id: major
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      amenity: [hospital, marketplace, university, bus_station, townhall]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      tourism: [museum, attraction]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      leisure: [stadium]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 12
+    include_when:
+      amenity: [hospital, marketplace, university, bus_station, townhall]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 12
+    include_when:
+      tourism: [museum, attraction]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 12
+    include_when:
+      leisure: [stadium]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure
 - id: poi
   features:
   - source: osm
