@@ -141,7 +141,7 @@ class Manager(private val context: Context) {
         }
     }
 
-    private fun jasonKorean() = context.getSharedPreferences("jason", Context.MODE_PRIVATE).getBoolean("korean", false)
+    internal fun jasonKorean() = context.getSharedPreferences("jason", Context.MODE_PRIVATE).getBoolean("korean", false)
 
     fun canNotify() = Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

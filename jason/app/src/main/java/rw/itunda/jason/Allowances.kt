@@ -19,7 +19,7 @@ import android.provider.Settings
 fun askAllowance(activity: Activity) {
     if (!Leaving(activity).used()) return
     val asked = activity.getSharedPreferences("allowances", Context.MODE_PRIVATE)
-    val korean = jasonKorean(activity)
+    val korean = Manager(activity).jasonKorean()
     fun tr(en: String, ko: String) = if (korean) ko else en
     fun granted(name: String) = activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
 
