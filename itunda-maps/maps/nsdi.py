@@ -2,7 +2,7 @@
 Downloads layers from Rwanda's national spatial data server (geodata.rw, run by the National Land Authority),
 whose data hub offers them free of charge without stating a licence.
 
-    python3 -I nsdi.py DIR
+    python3 nsdi.py DIR
 
 Leaves one .geojson per layer in DIR, and the villages of the 2022 census (NISR) also as DIR/villages2022.shp.
 A file that is already there is kept: the server is not asked twice.

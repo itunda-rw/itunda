@@ -28,7 +28,7 @@ pip install --quiet osmium pmtiles overturemaps pyshp pyproj pillow numpy raster
 # Villages of the 2022 census and other layers from the national server; kept like the Ministry's files below.
 KEPT=${GOV_CACHE:-$HOME/.cache/itunda-gov}
 mkdir -p "$KEPT"
-PYTHONDONTWRITEBYTECODE=1 python3 -I maps/nsdi.py "$KEPT"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/nsdi.py "$KEPT"
 SHAPES=$KEPT/villages2022.shp
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=building -o "$WORK/buildings.geojsonl"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/buildings.py "$WORK/buildings.geojsonl" "$SHAPES" "$WORK/data/buildings"
