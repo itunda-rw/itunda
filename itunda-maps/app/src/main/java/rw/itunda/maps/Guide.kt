@@ -165,12 +165,13 @@ class Guide(private val way: Way, how: By, private val rw: Boolean) {
     }
 
     /** Off the road at the far end there is only the straight line to the door, and no path to stray from. */
-    private fun onFoot(lat: Double, lon: Double, at: Double): Step? {
+    private fun onFoot(lat: Double, lon: Double, at: Double, away: Double): Step? {
         if (way.onFoot < 25) return null
         val endLat = way.line[count * 2 - 2]
         val endLon = way.line[count * 2 - 1]
         val gap = PlaceSearch.meters(lat, lon, endLat, endLon)
-        if (at < total - way.onFoot - 20 || gap > way.onFoot + OFF) return null
+        // Still on the road short of the turning-off, or nowhere near the door. A short cut across to it is neither.
+        if (gap > way.onFoot + OFF || at < total - way.onFoot - 20 && away <= OFF) return null
         if (gap < 20) return arrived()
         val whither = towards(lat, lon, endLat, endLon, rw)
         val words = if (rw) "N'amaguru, $whither" else "On foot, $whither"
@@ -188,7 +189,7 @@ class Guide(private val way: Way, how: By, private val rw: Boolean) {
     /** One position. Three in a row away from the line and they have gone another way. */
     fun update(lat: Double, lon: Double): Step {
         val (at, away) = place(lat, lon)
-        onFoot(lat, lon, at)?.let {
+        onFoot(lat, lon, at, away)?.let {
             joined = true
             astray = 0
             return it
