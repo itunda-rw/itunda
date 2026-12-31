@@ -27,6 +27,11 @@ class MapDeviceTest {
 
     /** The real download, from the release, the way a phone does it. */
     @Before fun getTheMap() {
+        // What a new phone shows before there is any map.
+        if (MapStore.state(context) == MapStore.State.Missing) ActivityScenario.launch(MapActivity::class.java).use {
+            Thread.sleep(3_000)
+            shot("first-run")
+        }
         val started = System.currentTimeMillis()
         while (!MapStore.ready(context)) {
             val state = MapStore.state(context)
@@ -79,6 +84,17 @@ class MapDeviceTest {
             scenario.onActivity { answers = it.find.count }
             assertTrue("the search page listed nothing", answers > 0)
             shot("search-results")
+            // Home set from the search page, under the pin, and then offered by name.
+            context.getSharedPreferences("places", 0).edit().remove("saved").commit()
+            scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {}; it.find.tapShortcut(0) }
+            scenario.onActivity { assertTrue("Set home did not ask for a spot", it.chooser.shown); it.move(-1.9500, 30.0590, 17.0) }
+            Thread.sleep(5_000)
+            scenario.onActivity { it.chooser.choose() }
+            val home = SavedPlaces.all(context).firstOrNull { it.tag == SavedPlaces.HOME }?.spot
+            assertTrue("home was not saved where the pin stood: $home", home != null && PlaceSearch.meters(home.lat, home.lon, -1.9500, 30.0590) < 5)
+            scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {} }
+            shot("home-set")
+            scenario.onActivity { it.find.close() }
             // The way people ask, on the real places.
             val asked = listOf("pharmacy kimironko", "banki i Remera", "kn 5 ave", "kimilonko", "BPR Kimironko")
             val answered = asked.associateWith { PlaceSearch.find(context, it, null).take(3).map { spot -> spot.name to spot.kind } }

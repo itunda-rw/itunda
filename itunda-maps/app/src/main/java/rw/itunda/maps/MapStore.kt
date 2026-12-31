@@ -69,14 +69,38 @@ object MapStore {
         ).also { buses = it }
     }
 
-    /** Starts or restarts whatever is not there yet. False when the phone is too full. */
+    /** What the whole map weighs, give or take, for saying so before it is fetched. */
+    internal const val BYTES = 252_000_000L
+
+    internal enum class Next { Leave, Take, Start }
+
+    /** What to do about one file, by where DownloadManager says it stands (null when it knows nothing of it). */
+    internal fun next(status: Int?): Next = when (status) {
+        DownloadManager.STATUS_SUCCESSFUL -> Next.Take
+        DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> Next.Leave
+        else -> Next.Start
+    }
+
+    private fun status(dm: DownloadManager, id: Long): Int? = dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
+        if (c.moveToFirst()) c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+    }
+
+    /**
+     * Starts whatever is neither there nor on its way; what has arrived or is arriving is never thrown away.
+     * False when the phone is too full.
+     */
     fun download(context: Context): Boolean {
         if (StatFs(dir(context).path).availableBytes < 800_000_000L) return false
         val dm = context.getSystemService(DownloadManager::class.java)
         for (name in FILES) {
             if (File(dir(context), name).exists()) continue
             val old = prefs(context).getLong(name, -1)
-            if (old >= 0) dm.remove(old)
+            if (old >= 0) {
+                val then = next(status(dm, old))
+                if (then == Next.Leave) continue
+                if (then == Next.Take && File(dir(context), "$name.part").renameTo(File(dir(context), name))) continue
+                dm.remove(old)
+            }
             val part = File(dir(context), "$name.part").apply { delete() }
             val request = DownloadManager.Request(Uri.parse(FROM + name))
                 .setTitle("itunda Maps")
@@ -95,6 +119,7 @@ object MapStore {
         var done = 0L
         var total = 0L
         var waiting = false
+        var failed = false
         for (name in FILES) {
             val file = File(dir(context), name)
             if (file.exists()) {
@@ -109,11 +134,12 @@ object MapStore {
                 fun long(column: String) = c.getLong(c.getColumnIndexOrThrow(column))
                 when (long(DownloadManager.COLUMN_STATUS).toInt()) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
-                        if (!File(dir(context), "$name.part").renameTo(file)) return State.Failed
-                        done += file.length()
-                        total += file.length()
+                        if (File(dir(context), "$name.part").renameTo(file)) {
+                            done += file.length()
+                            total += file.length()
+                        } else failed = true
                     }
-                    DownloadManager.STATUS_FAILED -> return State.Failed
+                    DownloadManager.STATUS_FAILED -> failed = true
                     else -> {
                         waiting = waiting || long(DownloadManager.COLUMN_STATUS).toInt() == DownloadManager.STATUS_PAUSED
                         done += long(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
@@ -122,7 +148,8 @@ object MapStore {
                 }
             }
         }
-        if (!ready(context)) return State.Running(done, total, waiting)
+        if (failed) return State.Failed
+        if (!ready(context)) return State.Running(done, total.coerceAtLeast(BYTES), waiting)
         OLD.forEach { File(dir(context), it).delete() }
         return State.Ready
     }

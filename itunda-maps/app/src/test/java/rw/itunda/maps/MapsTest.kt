@@ -249,4 +249,11 @@ class MapsTest {
         assertEquals(listOf(suburb, sector, market, hotel), PlaceSearch.areasFirst(listOf(suburb, hotel, market), listOf(sector), "kimironko"))
         assertEquals(listOf(hotel), PlaceSearch.areasFirst(listOf(hotel), emptyList(), "kimironko"))
     }
+
+    @Test
+    fun `trying again keeps what has arrived or is arriving`() {
+        assertEquals(MapStore.Next.Take, MapStore.next(8))
+        listOf(1, 2, 4).forEach { assertEquals(MapStore.Next.Leave, MapStore.next(it)) }
+        listOf(16, null).forEach { assertEquals(MapStore.Next.Start, MapStore.next(it)) }
+    }
 }

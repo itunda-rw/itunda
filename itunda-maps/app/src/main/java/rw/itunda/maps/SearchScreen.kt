@@ -16,6 +16,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.concurrent.thread
 
+private const val SHORTCUTS = "shortcuts"
+
 private class Line(val spot: Spot, val art: String, val where: String)
 
 /**
@@ -220,8 +222,12 @@ class SearchScreen(
             }
             line.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(8) })
         }
+        line.tag = SHORTCUTS
         rows.addView(line)
     }
+
+    /** For the tests: the Home (0) or Work (1) button. */
+    internal fun tapShortcut(at: Int) = rows.findViewWithTag<LinearLayout>(SHORTCUTS).getChildAt(at).performClick()
 
     private fun help(words: String) = text(words, 14f, looks.faint).apply { setPadding(looks.dp(16), looks.dp(20), looks.dp(16), looks.dp(20)) }
 

@@ -82,7 +82,7 @@ class Chooser(
         showing(false)
     }
 
-    private fun choose() {
+    internal fun choose() {
         val at = under() ?: return
         val name = address.split(", ").take(2).joinToString(", ").ifEmpty { t("Dropped pin", "Aho wahisemo") }
         close()
