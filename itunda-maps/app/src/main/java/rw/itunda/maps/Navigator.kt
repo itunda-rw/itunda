@@ -183,7 +183,9 @@ class Navigator(
         gap.textSize = 30f
         gap.text = distance(step.gap)
         road.visibility = View.VISIBLE
-        road.text = step.turn?.let { turnWords(it, Lang.rw).sentence() } ?: t("Arrive", "Aho ujya")
+        // With no turn to name, a banner that says more than "arrive" is the walk to the road or to the door.
+        road.text = step.turn?.let { turnWords(it, Lang.rw).sentence() }
+            ?: step.banner.substringAfter(" · ").let { if (it == "arrive" || it == "ugere aho ujya") t("Arrive", "Aho ujya") else it }
         then.visibility = if (step.then == null) View.GONE else View.VISIBLE
         then.text = step.then?.let { t("Then ", "Hanyuma ") + turnWords(it, Lang.rw) }.orEmpty()
         banner.visibility = View.VISIBLE

@@ -66,6 +66,32 @@ class MapsTest {
         assertNull(spotIn("Call me on 0788.123"))
     }
 
+    @Test fun walkingFromTheRoadToAHouseIsNotLeavingTheRoute() {
+        // The road runs east for 200 m; the house is 110 m north of its end, and the path to it bends.
+        val line = doubleArrayOf(-1.95, 30.060, -1.95, 30.0618, -1.949, 30.0618)
+        val guide = Guide(Way(311.0, 120.0, line, onFoot = 111.0), By.Moto, false)
+        repeat(4) {
+            val step = guide.update(-1.9495, 30.0610)
+            assertTrue(step.banner, !step.lost && !step.arrived && "on foot, north-east" in step.banner.lowercase())
+        }
+        assertTrue(guide.update(-1.94902, 30.0618).arrived)
+    }
+
+    @Test fun settingOffFromOffTheRoadIsNotLeavingItUntilTheyGoFarther() {
+        val guide = Guide(Way(1000.0, 200.0, doubleArrayOf(-1.95, 30.06, -1.95, 30.069)), By.Moto, false)
+        // 110 m north of the start, four times over.
+        repeat(4) { assertTrue(guide.update(-1.949, 30.06).let { !it.lost && "walk to the road, south" in it.banner.lowercase() }) }
+        // And then off the other way altogether.
+        assertTrue((1..4).map { guide.update(-1.946, 30.06) }.last().lost)
+    }
+
+    @Test fun drawsTheWalkAsDashesFromEndToEnd() {
+        val dashes = OffRoad.dashes(-1.95, 30.06, -1.949, 30.06)
+        assertEquals(-1.95, dashes.first()[0], 1e-9)
+        assertEquals(-1.949, dashes.last()[2], 1e-9)
+        assertTrue(dashes.size > 5)
+    }
+
     @Test fun givesNoWayFromFarOffTheMap() = assertNull(router.route(-2.5, 29.0, -1.948, 30.062, By.Moto))
 
     @Test fun searchPutsTownsAndExactNamesFirst() {

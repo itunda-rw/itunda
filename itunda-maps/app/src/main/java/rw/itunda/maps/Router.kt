@@ -281,8 +281,10 @@ class Router(private val file: ByteBuffer) {
         val off = door.meters.takeIf { it > 5.0 } ?: 0.0
         if (off > 0) { line.add(lat); line.add(lon) }
         val speed = if (how == By.Walk) WALK_SPEED else kmh(door.edge) / 3.6 * if (how == By.Moto) MOTO else 1.0
+        val whole = line.toDoubleArray()
+        if (off > 0) OffRoad.mark(whole)
         return Way(
-            way.meters + road + off, way.seconds + road / speed + off / WALK_SPEED, line.toDoubleArray(), tidy(turns, if (how == By.Walk) 40.0 else 90.0),
+            way.meters + road + off, way.seconds + road / speed + off / WALK_SPEED, whole, tidy(turns, if (how == By.Walk) 40.0 else 90.0),
             way.unpaved + if (flags(door.edge) and UNPAVED != 0) road else 0.0, off,
         )
     }

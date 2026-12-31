@@ -150,19 +150,58 @@ class Guide(private val way: Way, how: By, private val rw: Boolean) {
         return at to best
     }
 
+    private var joined = false
+    private var firstGap = -1.0
+
+    /** Setting off from a house: not on the way yet is not the same as having left it, unless they go farther off. */
+    private fun approach(lat: Double, lon: Double): Step? {
+        val gap = PlaceSearch.meters(lat, lon, way.line[0], way.line[1])
+        if (firstGap < 0) firstGap = gap
+        if (gap > firstGap + 2 * OFF) return null
+        val whither = towards(lat, lon, way.line[0], way.line[1], rw)
+        val words = if (rw) "Genda ugere ku muhanda, $whither" else "Walk to the road, $whither"
+        val say = if (told.add(-1 to true)) words else null
+        return Step(distance(round(gap).toDouble()) + " · " + words, say, gap = round(gap).toDouble(), left = total + gap, seconds = way.seconds)
+    }
+
+    /** Off the road at the far end there is only the straight line to the door, and no path to stray from. */
+    private fun onFoot(lat: Double, lon: Double, at: Double): Step? {
+        if (way.onFoot < 25) return null
+        val endLat = way.line[count * 2 - 2]
+        val endLon = way.line[count * 2 - 1]
+        val gap = PlaceSearch.meters(lat, lon, endLat, endLon)
+        if (at < total - way.onFoot - 20 || gap > way.onFoot + OFF) return null
+        if (gap < 20) return arrived()
+        val whither = towards(lat, lon, endLat, endLon, rw)
+        val words = if (rw) "N'amaguru, $whither" else "On foot, $whither"
+        val say = if (told.add(-2 to true)) {
+            if (rw) "Metero ${round(gap)} za nyuma ni n'amaguru, $whither." else "The last ${round(gap)} metres are on foot, to the $whither."
+        } else null
+        return Step(distance(round(gap).toDouble()) + " · " + words, say, gap = round(gap).toDouble(), left = gap, seconds = gap / 1.25, at = total - gap)
+    }
+
+    private fun arrived(): Step {
+        val words = if (rw) "Urahageze." else "You've arrived."
+        return Step(words, words, arrived = true)
+    }
+
     /** One position. Three in a row away from the line and they have gone another way. */
     fun update(lat: Double, lon: Double): Step {
         val (at, away) = place(lat, lon)
+        onFoot(lat, lon, at)?.let {
+            joined = true
+            astray = 0
+            return it
+        }
+        if (away <= OFF) joined = true
+        if (!joined && at < OFF) approach(lat, lon)?.let { return it }
         astray = if (away > OFF) astray + 1 else 0
         if (astray >= 3) {
             val words = if (rw) "Wavuye mu nzira. Ndashaka indi." else "You're off the route. Finding another way."
             return Step(words, words, lost = true)
         }
         val left = total - at
-        if (left < 25 && away <= OFF) {
-            val words = if (rw) "Urahageze." else "You've arrived."
-            return Step(words, words, arrived = true)
-        }
+        if (left < 25 && away <= OFF) return arrived()
         val index = way.turns.indexOfFirst { it.at > at + 8 }
         val turn = way.turns.getOrNull(index)
         val gap = (turn?.at ?: total) - at

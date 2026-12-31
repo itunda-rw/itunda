@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -409,4 +410,35 @@ class MapDeviceTest {
             sources.forEach { shell("cmd location providers remove-test-provider $it") }
         }
     }
+
+    /** A house away from any road: the way there must say so and show the walk, not stop at the roadside. */
+    @Test fun leadsOnFootToAPlaceOffTheRoad() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            var ready = false
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ready = it.ready }
+            }
+            assertTrue("map never drew", ready)
+            val router = MapStore.router(context)!!
+            val from = -1.9500 to 30.0590
+            // The first spot on the hillsides west of town that is well away from every road.
+            val house = (0 until 400).asSequence().map { -1.955 - (it / 20) * 0.002 to 30.015 - (it % 20) * 0.002 }
+                .firstOrNull { (lat, lon) -> (router.route(from.first, from.second, lat, lon, By.Moto)?.onFoot ?: 0.0) in 120.0..400.0 }
+            assertNotNull("no spot off the road found", house)
+            scenario.onActivity {
+                it.standingAt = from
+                it.directions(null, Spot("Home", "", "pin", house!!.first, house.second))
+            }
+            var ways = 0
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ways = it.routes.ways.size }
+            }
+            assertTrue("no way to the house", ways > 0)
+            scenario.onActivity { it.move(house!!.first, house.second, 16.5) }
+            shot("on-foot")
+        }
+    }
 }
+

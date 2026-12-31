@@ -385,9 +385,7 @@ class MapActivity : Activity() {
             loaded.addPolyline(PolylineOptions().addAll(points).color(0xFF9A98A8.toInt()).width(6f))
         }
         line?.let { at ->
-            val points = (0 until at.size / 2).map { LatLng(at[it * 2], at[it * 2 + 1]) }
-            loaded.addPolyline(PolylineOptions().addAll(points).color(0xFF3B35A8.toInt()).width(10f))
-            loaded.addPolyline(PolylineOptions().addAll(points).color(looks.accent).width(7f))
+            val points = loaded.way(at, looks.accent)
             // Where a way begins and ends, said on the map. A bus number drawn from a stop's card is not a journey.
             if (!sheet.shown && points.size > 1) listOf(
                 Triple(points.first(), 0xFF1E8E5A.toInt(), t("Start", "Aho uhera")),
