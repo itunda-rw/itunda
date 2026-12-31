@@ -48,6 +48,7 @@ class Navigator(
     private val arrow = TurnArrow(activity, looks.accent)
     private val gap = text(30f, looks.text).apply { paint.isFakeBoldText = true }
     private val road = text(16f, looks.faint)
+    private val then = text(14f, looks.faint)
     private val banner = card(Gravity.CENTER_VERTICAL).apply {
         addView(arrow, LinearLayout.LayoutParams(looks.dp(52), looks.dp(52)))
         addView(
@@ -56,7 +57,6 @@ class Navigator(
         )
     }
     private val aids = DrivingAids(activity, looks, root, ::say)
-    private val then = text(14f, looks.faint)
     private val arrival = text(22f, looks.text).apply { paint.isFakeBoldText = true }
     private val rest = text(15f, looks.faint)
     private val end = looks.pill(t("Stop", "Hagarika"), 16f, looks.accent, looks.onAccent)

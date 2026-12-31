@@ -16,7 +16,7 @@ class Way(val meters: Double, val seconds: Double, val line: DoubleArray, val tu
     /** The road the last stretch of the way searched is on. */
     val street: String = "",
     /** Set when the search ends on a roundabout, its way out still to be taken. */
-    internal val ring: Ring? = null,)
+    val ring: Ring? = null,)
 
 private const val WALK_SPEED = 1.25 // metres a second
 private const val FASTEST = 60 / 3.6
@@ -419,7 +419,7 @@ class Router(private val file: ByteBuffer) {
 }
 
 /** A roundabout being gone round: where it was entered and how many ways out have been passed. */
-internal class Ring(private val at: Double, private val lat: Double, private val lon: Double, private val was: String) {
+class Ring(private val at: Double, private val lat: Double, private val lon: Double, private val was: String) {
     var exits = 0
     fun left(onto: String) = Turn(Turning.Roundabout, at, onto, lat, lon, was = was, exit = exits.coerceAtLeast(1))
 }
