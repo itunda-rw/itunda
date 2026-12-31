@@ -256,4 +256,14 @@ class MapsTest {
         listOf(1, 2, 4).forEach { assertEquals(MapStore.Next.Leave, MapStore.next(it)) }
         listOf(16, null).forEach { assertEquals(MapStore.Next.Start, MapStore.next(it)) }
     }
+
+    @Test
+    fun `a box is framed at the zoom that just holds it`() {
+        val (lat, lon, zoom) = fitted(-1.96, 30.05, -1.94, 30.09, 800.0, 800.0, 2.0)
+        assertEquals(-1.95, lat, 1e-4)
+        assertEquals(30.07, lon, 1e-9)
+        // Its width, the longer side, fills the 800 pixels and no more.
+        assertEquals(800.0, 0.04 / 360 * 1024 * Math.pow(2.0, zoom), 0.5)
+        assertEquals(17.0, fitted(-1.95, 30.06, -1.95, 30.06, 800.0, 800.0, 2.0).third, 0.0)
+    }
 }
