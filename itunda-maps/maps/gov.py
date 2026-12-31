@@ -1,7 +1,7 @@
 """
 Adds what the Rwanda Ministry of Infrastructure's geoportal publishes (geoportal.mininfra.gov.rw, "Download GIS
-data"; no licence is stated) and the map does not have yet: health facilities, schools, cultural sites and bus
-terminals.
+data"; no licence is stated) and the map does not have yet: health facilities, schools, cultural sites, bus
+terminals, places of worship, sports facilities and industrial parks.
 
     python3 -I gov.py PLACES.db MORE.geojson health=Health.zip education=Edu.zip culture=Cul.zip station=Bus.zip
 
@@ -25,6 +25,9 @@ ALIKE = {
     "education": {"school", "university", "college", "kindergarten"},
     "culture": {"attraction", "museum", "memorial", "monument", "artwork"},
     "station": {"bus_stop"},
+    "religion": {"place_of_worship"},
+    "sport": {"stadium", "sports_centre", "pitch"},
+    "industry": {"industrial"},
 }
 
 
@@ -52,7 +55,9 @@ def records(path):
             for item in reader.iterShapeRecords():
                 if not item.shape.points:
                     continue
-                x, y = item.shape.points[0][:2]
+                # A point is itself; an outline is marked at the middle of its box.
+                xs, ys = [p[0] for p in item.shape.points], [p[1] for p in item.shape.points]
+                x, y = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
                 if turn:
                     x, y = turn.transform(x, y)
                 yield {k.lower(): str(v).strip() for k, v in item.record.as_dict().items() if v is not None}, y, x
@@ -92,7 +97,8 @@ def kind_of(group, name, fields):
         return "pharmacy" if "pharmac" in words else "hospital" if "hospital" in words else "clinic"
     if group == "education":
         return "university" if "universit" in words or "college" in words or "polytechnic" in words else "school"
-    return "attraction" if group == "culture" else "bus_stop"
+    return {"culture": "attraction", "religion": "place_of_worship", "sport": "sports_centre",
+            "industry": "industrial", "station": "bus_stop"}[group]
 
 
 def near(a, b, c, d):

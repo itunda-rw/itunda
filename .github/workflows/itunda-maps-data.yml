@@ -30,7 +30,7 @@ jobs:
           gh release edit itunda-maps-data --notes "Downloaded by the itunda Maps app. Map data (c) OpenStreetMap contributors (ODbL). Places also from Overture Maps Foundation, overturemaps.org (CDLA Permissive 2.0; Foursquare places: Copyright 2024 Foursquare Labs, Inc., Apache 2.0). Buildings: Overture Maps Foundation, OpenStreetMap, Google Open Buildings and Microsoft (ODbL). Land cover and satellite picture: ESA WorldCover (CC BY 4.0), contains modified Copernicus Sentinel data. Photos: Wikimedia Commons, each credited in the app. Health facilities, schools, cultural sites and bus terminals also from the Rwanda Ministry of Infrastructure geoportal. Village, sector and district boundaries: World Bank data catalog 0041453 (CC BY 4.0). Some Kigali bus routes: Digital Transport for Africa, 2019 survey. Terrain: SRTM and GMTED2010 courtesy of the U.S. Geological Survey."
           # One file at a time, tried again on failure: replacing removes the old copy first, so a failed
           # upload would otherwise leave the app with nothing to download.
-          for file in rwanda-4.pmtiles terrain-1.pmtiles places-5.db more-3.geojson roads-2.bin bus-2.json.gz cover-1.pmtiles photos-1.db areas-1.db satellite-1.pmtiles; do
+          for file in rwanda-4.pmtiles terrain-1.pmtiles places-6.db more-4.geojson roads-2.bin bus-2.json.gz cover-1.pmtiles photos-1.db areas-2.db satellite-1.pmtiles; do
             done=
             for wait in 20 60 180 300; do
               if gh release upload itunda-maps-data "$file" --clobber; then done=1; break; fi

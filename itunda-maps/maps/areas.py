@@ -7,6 +7,7 @@ in and draw it. From the World Bank data catalog 0041453 (boundaries of 2012), C
 A shape is stored as big-endian int32s: the number of rings, then each ring as its length and lat, lon pairs in
 millionths of a degree.
 """
+import os
 import sqlite3
 import struct
 import sys
@@ -74,13 +75,24 @@ def read(path):
 
 
 def build(target, villages, sectors, districts):
+    if os.path.exists(target):
+        os.remove(target)
     db = sqlite3.connect(target)
     db.execute("CREATE TABLE area (level TEXT, name TEXT, key TEXT, cell TEXT, sector TEXT, district TEXT,"
                " south REAL, west REAL, north REAL, east REAL, shape BLOB)")
     counts = {}
     for level, path, tolerance in (("village", villages, FINE), ("sector", sectors, COARSE), ("district", districts, COARSE)):
         for fields, rings in read(path):
-            name = fields.get("name") if level == "village" else fields.get(level) or fields.get("name")
+            # The two publishers head their columns differently.
+            name = fields.get("name") or fields.get("village") if level == "village" else fields.get(level) or fields.get("name")
+            if level == "village":
+                fields = dict(fields, cell=fields.get("cell") or fields.get("cellule", ""))
+                # A village nobody can place is no address.
+                if not (fields.get("cell") and fields.get("sector") and fields.get("district")):
+                    continue
+                if name and name.isupper():
+                    fields = {k: v.title() for k, v in fields.items()}
+                    name = name.title()
             rings = [r for r in (thin(r, tolerance) for r in rings) if len(r) > 3]
             if not name or not rings:
                 continue

@@ -43,12 +43,13 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthego
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=11 --output=/data/cover.pmtiles --tmpdir=/data/tmp
 cp "$WORK/data/cover.pmtiles" "$OUT/cover-1.pmtiles"
 python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
-python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-5.db" $SOUTH $WEST $NORTH $EAST
+python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-6.db" $SOUTH $WEST $NORTH $EAST
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojson --type=place -o "$WORK/overture.geojson"
-PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-5.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-3.geojson"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-6.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-4.geojson"
 # The government's own points. Its site may not answer a build machine: the map is still made without them.
 gov=
-for set in health:Health_facilities education:Education_facilities culture:Cultural_sites station:Bus_stations; do
+for set in health:Health_facilities education:Education_facilities culture:Cultural_sites station:Bus_stations \
+    religion:Religious_facilities sport:Sports_facilities industry:Industrial_parks; do
     if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 --max-filesize 50000000 -o "$WORK/${set#*:}.zip" \
         "https://geoportal.mininfra.gov.rw/fileadmin/user_upload/${set#*:}.zip"; then
         gov="$gov ${set%:*}=$WORK/${set#*:}.zip"
@@ -57,7 +58,7 @@ for set in health:Health_facilities education:Education_facilities culture:Cultu
     fi
 done
 # shellcheck disable=SC2086
-[ -z "$gov" ] || PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-5.db" "$OUT/more-3.geojson" $gov
+[ -z "$gov" ] || PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-6.db" "$OUT/more-4.geojson" $gov
 python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"
@@ -69,8 +70,19 @@ for level in sector:DR0051758 district:DR0051757; do
     curl -fsSL --retry 5 --retry-all-errors -o "$WORK/$name.zip" "https://datacatalogfiles.worldbank.org/ddh-published/0041453/1/${level#*:}/rwa_$name.zip"
     unzip -q "$WORK/$name.zip" -d "$WORK/$name"
 done
-PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-1.db" "$SHAPES" \
-    "$(find "$WORK/sector" -name '*.shp' | head -1)" "$(find "$WORK/district" -name '*.shp' | head -1)"
+SECTORS=$(find "$WORK/sector" -name '*.shp' | head -1)
+DISTRICTS=$(find "$WORK/district" -name '*.shp' | head -1)
+# The government's villages of 2024 are newer than the World Bank's of 2012, which stand in if they will not do.
+newer=
+if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 --max-filesize 400000000 -o "$WORK/gov-village.zip" \
+    "https://geoportal.mininfra.gov.rw/fileadmin/user_upload/Village_level_boundary.zip" &&
+    unzip -q -o "$WORK/gov-village.zip" -d "$WORK/gov-village"; then
+    newer=$(find "$WORK/gov-village" -name '*.shp' | head -1)
+fi
+[ -n "$newer" ] && PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-2.db" "$newer" "$SECTORS" "$DISTRICTS" || {
+    echo "AREAS: the government villages were not used"
+    PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-2.db" "$SHAPES" "$SECTORS" "$DISTRICTS"
+}
 PYTHONDONTWRITEBYTECODE=1 python3 maps/satellite.py "$OUT/satellite-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 rm -rf "$WORK"
 ls -l "$OUT"
