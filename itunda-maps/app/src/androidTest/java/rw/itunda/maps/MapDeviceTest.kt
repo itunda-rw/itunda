@@ -201,6 +201,21 @@ class MapDeviceTest {
             shot("choose")
             assertTrue("no address under the pin: $under", under.contains("village"))
             scenario.onActivity { it.chooser.close() }
+            // With the camera left padded, as after a way is fitted, the pin still chooses what it stands on.
+            var apart = 0.0
+            var lifted = 0.0
+            scenario.onActivity { it.padForTest(500) }
+            Thread.sleep(2_000)
+            scenario.onActivity { it.chooser.open {} }
+            scenario.onActivity {
+                val under = it.chooser.under()!!
+                val (middle, target) = it.middleAndTargetForTest()
+                apart = under.distanceTo(middle)
+                lifted = under.distanceTo(target)
+                it.chooser.close()
+            }
+            assertTrue("the chooser read $apart m from the middle of the screen", apart < 1.0)
+            assertTrue("the padding did not move the camera's target, so nothing was tested", lifted > 10.0)
             val address = fullAddress(context, -1.9500, 30.0590)
             assertTrue("no road in the address: $address", address.indexOf(" village") > 2)
             val typed = PlaceSearch.find(context, "Inyarurembo Kiyovu", null)

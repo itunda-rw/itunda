@@ -148,7 +148,13 @@ class MapActivity : Activity() {
         sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select) { directions(null, it) }
-        chooser = Chooser(this, looks, root, { map }) { on -> if (routes.shown) routes.aside(on) else chrome(!on) }
+        chooser = Chooser(this, looks, root, { map }) { on ->
+            if (routes.shown) routes.aside(on) else {
+                // The pin of whatever was open before would be taken for the one being placed.
+                if (on) { sheet.hide(); clearMap() }
+                chrome(!on)
+            }
+        }
         find = SearchScreen(this, looks, root, ::here) { then -> chooser.open { then(it) } }
         routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide, ::corner) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
@@ -280,6 +286,16 @@ class MapActivity : Activity() {
         map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(spot.lat, spot.lon), 16.0), 300)
         open(spot)
         outline(spot)
+    }
+
+    /** For the tests: the camera padded at the bottom, and what is then mid-screen against the camera's target. */
+    internal fun padForTest(bottom: Int) {
+        val now = map?.cameraPosition ?: return
+        map?.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(now).padding(0.0, 0.0, 0.0, bottom.toDouble()).build()))
+    }
+
+    internal fun middleAndTargetForTest() = map!!.let {
+        it.projection.fromScreenLocation(android.graphics.PointF(view.width / 2f, view.height / 2f)) to it.cameraPosition.target!!
     }
 
     /** For the tests: how far the camera's centre is pushed down. */
@@ -439,6 +455,8 @@ class MapActivity : Activity() {
             return
         }
         if (!MapStore.ready(this)) return
+        setIntent(Intent()) // Once is enough: a redrawn screen must not open it again.
+        chooser.close()
         navigator.stop()
         if (routes.shown) routes.close()
         find.close()

@@ -1,6 +1,7 @@
 package rw.itunda.maps
 
 import android.app.Activity
+import android.graphics.PointF
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -8,6 +9,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.concurrent.thread
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 
 /**
@@ -36,6 +38,12 @@ class Chooser(
     private val rest = MapLibreMap.OnCameraIdleListener { read() }
 
     val shown get() = card.visibility == View.VISIBLE
+
+    /**
+     * The point under the pin's tip, read off the screen. Not the camera's target: after a way or an area has been
+     * fitted between panels, the camera keeps that padding and its target is no longer in the middle.
+     */
+    internal fun under(): LatLng? = map()?.let { it.projection.fromScreenLocation(PointF(it.width / 2f, it.height / 2f)) }
 
     /** For the tests: what is written under the pin. */
     internal val says get() = words.text.toString()
@@ -75,20 +83,20 @@ class Chooser(
     }
 
     private fun choose() {
-        val at = map()?.cameraPosition?.target ?: return
+        val at = under() ?: return
         val name = address.split(", ").take(2).joinToString(", ").ifEmpty { t("Dropped pin", "Aho wahisemo") }
         close()
         chosen(Spot(name, "", "pin", at.latitude, at.longitude, street = address))
     }
 
     private fun read() {
-        val at = map()?.cameraPosition?.target ?: return
+        val at = under() ?: return
         address = ""
         words.text = t("Slide the map to put the pin on the door.", "Imura ikarita ushyire akamenyetso ku muryango.")
         thread {
             val found = fullAddress(activity.applicationContext, at.latitude, at.longitude)
             words.post {
-                if (!shown || map()?.cameraPosition?.target != at) return@post
+                if (!shown || under() != at) return@post
                 address = found
                 words.text = (found.ifEmpty { t("Slide the map to put the pin on the door.", "Imura ikarita.") }) +
                     "\n" + t("House code", "Kode y'inzu") + ": " + PlusCode.of(at.latitude, at.longitude)
