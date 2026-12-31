@@ -79,6 +79,18 @@ class MapDeviceTest {
             scenario.onActivity { answers = it.find.count }
             assertTrue("the search page listed nothing", answers > 0)
             shot("search-results")
+            // The way people ask, on the real places.
+            val asked = listOf("pharmacy kimironko", "banki i Remera", "kn 5 ave", "kimilonko", "BPR Kimironko")
+            val answered = asked.associateWith { PlaceSearch.find(context, it, null).take(3).map { spot -> spot.name to spot.kind } }
+            android.util.Log.i("itunda", "search: $answered")
+            assertTrue("$answered", answered["pharmacy kimironko"]!!.firstOrNull()?.second == "pharmacy")
+            assertTrue("$answered", answered["banki i Remera"]!!.firstOrNull()?.second in setOf("bank", "atm"))
+            assertTrue("$answered", answered["kn 5 ave"]!!.firstOrNull()?.first == "KN 5 Avenue")
+            assertTrue("$answered", answered["kimilonko"]!!.firstOrNull()?.first == "Kimironko")
+            assertTrue("$answered", answered["BPR Kimironko"]!!.firstOrNull()?.first?.contains("BPR") == true)
+            scenario.onActivity { it.find.type("pharmacy kimironko") }
+            Thread.sleep(5_000)
+            shot("search-kind")
             scenario.onActivity { it.find.close() }
 
             val found = PlaceSearch.find(context, "kimironko", -1.9441 to 30.0619)

@@ -195,4 +195,41 @@ class MapsTest {
         assertEquals("Rubavu_Parcels", Parcels.service(Parcels.district("3/03/01/01/5")!!))
         assertEquals(null, Parcels.upi("KG 11 Ave"))
     }
+
+    @Test
+    fun `search understands kinds, areas, short streets and slips of spelling`() {
+        val places = listOf(
+            Spot("Kimironko", "", "suburb", -1.9426, 30.1382),
+            Spot("Vine Pharmacy", "", "pharmacy", -1.9430, 30.1390),
+            Spot("Town Pharmacy", "", "pharmacy", -1.9500, 30.0600),
+            Spot("BPR Bank Kimironko Road", "", "bank", -1.9440, 30.1370),
+            Spot("BPR", "", "bank", -1.9501, 30.0601),
+            Spot("KN 5 Road", "", "street", -1.9500, 30.0620),
+            Spot("KN 50 Street", "", "street", -1.9502, 30.0602),
+            Spot("Nyabugogo", "", "bus_stop", -1.9390, 30.0440),
+        )
+        fun first(query: String) = understand(places, emptyList(), query, null).spots.firstOrNull()?.name
+        assertEquals("Vine Pharmacy", first("pharmacy Kimironko"))
+        assertEquals("Vine Pharmacy", first("farumasi hafi ya Kimironko"))
+        // From Korea, "pharmacy" means the ones in Kigali.
+        assertEquals("Town Pharmacy", understand(places, emptyList(), "pharmacy", 37.4 to 127.1).spots.first().name)
+        assertEquals("KN 5 Road", first("kn 5 rd"))
+        assertEquals("KN 5 Road", first("KN5 Ave"))
+        assertEquals("BPR Bank Kimironko Road", first("BPR kimironko"))
+        assertEquals("Nyabugogo", first("nyabugoro"))
+        assertEquals("Kimironko", first("kimilonko"))
+        assertNull(first("zzzzzz"))
+        assertEquals(1, edits("remera", "rmeera", 2))
+    }
+
+    @Test
+    fun `an address names the best known thing close by`() {
+        val around = listOf(
+            Spot("Small Hotel", "", "hotel", -1.95005, 30.0600),
+            Spot("SP Station", "", "fuel", -1.9508, 30.0600),
+            Spot("Far Market", "", "marketplace", -1.9530, 30.0600),
+        )
+        assertEquals("SP Station", nearby(around, -1.9500, 30.0600)?.first)
+        assertNull(nearby(around.drop(2), -1.9500, 30.0600))
+    }
 }

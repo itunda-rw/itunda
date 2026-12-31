@@ -50,6 +50,17 @@ object Areas {
         }
     }
 
+    private var held: List<Spot>? = null
+
+    /** The middle of every sector and district, as something to search around. */
+    fun sectors(context: Context): List<Spot> = held ?: open(context) { db ->
+        db.rawQuery("SELECT name, level, south, west, north, east FROM area WHERE level IN ('sector', 'district')", null).use { c ->
+            generateSequence {
+                if (c.moveToNext()) Spot(c.getString(0), "", c.getString(1), (c.getDouble(2) + c.getDouble(4)) / 2, (c.getDouble(3) + c.getDouble(5)) / 2) else null
+            }.toList()
+        }
+    }.orEmpty().also { if (it.isNotEmpty()) held = it }
+
     /** "Inyarurembo Kiyovu" or "Nkama, Rugerero, Rubavu": a village, then anything it belongs to. */
     fun villages(context: Context, typed: String): List<Spot> {
         val words = typed.split(Regex("[,\\s]+")).map(PlaceSearch::plain)

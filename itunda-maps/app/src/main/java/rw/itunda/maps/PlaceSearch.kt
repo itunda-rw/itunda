@@ -46,8 +46,22 @@ object PlaceSearch {
         if (wanted.length < 2) return emptyList()
         val exact = query(context, "key = ?1 OR english_key = ?1 LIMIT 300", arrayOf(wanted))
         val more = query(context, "instr(key, ?1) > 0 OR instr(english_key, ?1) > 0 LIMIT 600", arrayOf(wanted))
-        return rank((exact + more).distinct().map(::names), query, near)
+        val named = rank((exact + more).distinct().map(::names), query, near)
+        // Words are only puzzled over when the names themselves fall short, or the words ask for a kind or a street.
+        val understood = understand(everything(context), Areas.sectors(context), query, near)
+        val first = named.firstOrNull()?.let { plain(it.name).startsWith(wanted) || plain(it.english).startsWith(wanted) } == true
+        val found = when {
+            understood.sure && (!first || words(query).size == 1) -> understood.spots + named
+            understood.sure -> named + understood.spots
+            else -> named.ifEmpty { understood.spots }
+        }
+        return found.distinct().take(20)
     }
+
+    private var held: List<Spot>? = null
+
+    /** Every place, read once. */
+    private fun everything(context: Context): List<Spot> = held ?: query(context, "1", emptyArray()).also { if (it.isNotEmpty()) held = it }
 
     @Volatile
     private var latest = ""
@@ -98,11 +112,11 @@ object PlaceSearch {
     )
 
     /** What OpenStreetMap itself has around a point, without the listings added from elsewhere. */
-    fun surveyed(context: Context, lat: Double, lon: Double): List<Spot> = query(
+    fun surveyed(context: Context, lat: Double, lon: Double, reach: Double = 0.001): List<Spot> = query(
         context,
         "lat BETWEEN CAST(? AS REAL) AND CAST(? AS REAL) AND lon BETWEEN CAST(? AS REAL) AND CAST(? AS REAL) " +
             "AND rowid NOT IN (SELECT id FROM added)",
-        arrayOf(lat - 0.001, lat + 0.001, lon - 0.001, lon + 0.001).map { it.toString() }.toTypedArray(),
+        arrayOf(lat - reach, lat + reach, lon - reach, lon + reach).map { it.toString() }.toTypedArray(),
     )
 
     fun closest(list: List<Spot>, kinds: Set<String>, lat: Double, lon: Double, limit: Int = 5, within: Double = 3_000.0): List<Spot> =
