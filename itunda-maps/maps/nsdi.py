@@ -62,6 +62,10 @@ def write_shapes(path, found):
     """The villages as a shapefile, which is what the other steps of the build read."""
     import shapefile  # pyshp
 
+    # What an earlier build left is removed: newer pyshp adds to a file that is there instead of replacing it.
+    for end in (".shp", ".shx", ".dbf"):
+        if os.path.exists(path + end):
+            os.remove(path + end)
     with shapefile.Writer(path, shapeType=shapefile.POLYGON, encoding="utf-8") as out:
         for column in ("Name", "Cell", "Sector", "District"):
             out.field(column, "C", 80)
