@@ -17,6 +17,11 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
+      # The government's files, so that a build does not depend on its site answering that day.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/itunda-gov
+          key: itunda-gov-1
       - name: Build
         run: itunda-maps/fetch-maps.sh
       - name: Publish
