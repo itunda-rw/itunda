@@ -234,7 +234,7 @@ class MapActivity : Activity() {
         map?.style?.let { if (allowed()) showMe(it) }
     }
 
-    private lateinit var mine: SendMine
+    internal lateinit var mine: SendMine
 
     internal fun toMe() {
         val here = here() ?: return map?.style?.let(::showMe) ?: Unit

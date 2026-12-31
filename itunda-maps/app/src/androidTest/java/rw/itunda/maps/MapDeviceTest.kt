@@ -221,9 +221,17 @@ class MapDeviceTest {
             assertTrue("a pressed point got no village outline", edges > 0)
             shot("address")
             // Where one is, offered for sending: the address and code of the spot stood on.
-            scenario.onActivity { it.sheet.hide(); it.whereAmIForTest() }
+            scenario.onActivity { if (it.sheet.shown) it.onBackPressed(); it.whereAmIForTest() }
             Thread.sleep(2_000)
             shot("where-am-i")
+            var offered = false
+            scenario.onActivity { offered = it.sendMineForTest() }
+            assertTrue("going to where one is offered nothing to send", offered)
+            Thread.sleep(5_000)
+            var carded = false
+            scenario.onActivity { carded = it.sheet.shown }
+            assertTrue("no card for where one stands", carded)
+            shot("my-card")
             // A friend's location arriving from another app, then the same spot fine-tuned under the pin.
             val sent = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, "Come over: ${PlusCode.of(-1.9500, 30.0590)}")
             scenario.onActivity { it.open(sent) }

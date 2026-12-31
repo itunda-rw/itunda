@@ -52,8 +52,8 @@ class TurnArrow(context: Context, private val color: Int) : View(context) {
                 head.moveTo(34f, 17f); head.lineTo(34f, 30f); head.lineTo(21f, 30f)
             }
             Turning.Roundabout -> {
-                stem.moveTo(24f, 47f); stem.lineTo(24f, 36f)
-                stem.addCircle(24f, 24f, 12f, Path.Direction.CW)
+                stem.moveTo(24f, 47f); stem.lineTo(24f, 38f)
+                stem.addCircle(24f, 27f, 11f, Path.Direction.CW)
             }
             Turning.Around -> {
                 stem.moveTo(34f, 42f); stem.lineTo(34f, 20f); stem.cubicTo(34f, 6f, 14f, 6f, 14f, 20f); stem.lineTo(14f, 32f)
@@ -67,10 +67,10 @@ class TurnArrow(context: Context, private val color: Int) : View(context) {
 
     private fun out(canvas: Canvas, paint: Paint) {
         canvas.save()
-        canvas.rotate(bend, 24f, 24f)
+        canvas.rotate(bend, 24f, 27f)
         val arrow = Path().apply {
-            moveTo(24f, 12f); lineTo(24f, 3f)
-            moveTo(18f, 8f); lineTo(24f, 2f); lineTo(30f, 8f)
+            moveTo(24f, 16f); lineTo(24f, 3f)
+            moveTo(15f, 11f); lineTo(24f, 2f); lineTo(33f, 11f)
         }
         // Leaving the way one came in would lie on top of the way in.
         if (kotlin.math.abs(((bend % 360) + 540) % 360 - 180) < 150) canvas.drawPath(arrow, paint)
@@ -80,7 +80,7 @@ class TurnArrow(context: Context, private val color: Int) : View(context) {
             paint.textSize = 16f
             paint.textAlign = Paint.Align.CENTER
             paint.isFakeBoldText = true
-            canvas.drawText("$exit", 24f, 29.5f, paint)
+            canvas.drawText("$exit", 24f, 32.5f, paint)
         }
     }
 }

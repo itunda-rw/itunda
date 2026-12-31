@@ -10,6 +10,9 @@ internal fun MapActivity.listedForTest(spots: List<Spot>, words: String) = liste
 
 internal fun MapActivity.whereAmIForTest() = toMe()
 
+/** Whether "Send where I am" is on the screen; pressed if it is. */
+internal fun MapActivity.sendMineForTest(): Boolean = mine.view.isShown.also { if (it) mine.view.performClick() }
+
 internal fun MapActivity.tapFirstResultForTest() = nearby.tapFirst()
 
 /** The pin's and the card's height on the screen. */
