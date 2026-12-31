@@ -218,7 +218,7 @@ class NearbyPanel(
         val points = inOrder.take(8).map { LatLng(it.lat, it.lon) } + if (ordered && near == null) emptyList() else listOf(at)
         // One point has no bounds to fit.
         if (points.distinct().size < 2) return run { map()?.animateCamera(CameraUpdateFactory.newLatLngZoom(points.first(), 16.0), 300) }
-        map()?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), looks.dp(56), looks.dp(220), looks.dp(56), looks.dp(270)), 300)
+        map()?.frame(LatLngBounds.Builder().includes(points).build(), looks.dp(56), looks.dp(220), looks.dp(56), looks.dp(270))
     }
 
     private fun words(text: CharSequence, size: Float, color: Int) = TextView(context).apply {

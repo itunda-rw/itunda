@@ -433,7 +433,7 @@ class MapActivity : Activity() {
         // Panels that leave no map between them would be refused, so some is always kept.
         val room = view.height - looks.dp(120)
         val under = below.coerceAtMost(room - above.coerceAtMost(room / 2))
-        map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(48), above.coerceAtMost(room / 2), looks.dp(48), under), 300)
+        map?.frame(LatLngBounds.Builder().includes(all).build(), looks.dp(48), above.coerceAtMost(room / 2), looks.dp(48), under)
     }
 
     internal fun guide(spot: Spot, by: By, prefer: Prefer = Prefer.Fastest, via: Spot? = null) {

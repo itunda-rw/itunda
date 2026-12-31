@@ -116,6 +116,9 @@ class MapDeviceTest {
             var listed = 0
             scenario.onActivity { listed = it.nearby.count }
             assertTrue("the search key listed $listed places", listed > 1)
+            var framed = false
+            scenario.onActivity { framed = it.map!!.projection.visibleRegion.latLngBounds.contains(org.maplibre.android.geometry.LatLng(-1.9426, 30.1382)) }
+            assertTrue("the map did not move to the results", framed)
             shot("results-map")
             scenario.onActivity { it.nearby.offerForTest() }
             shot("search-here")

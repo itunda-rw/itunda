@@ -206,7 +206,7 @@ class SearchScreen(
         ).forEach { (tag, name, set) ->
             val spot = kept.firstOrNull { it.tag == tag }?.spot
             val chip = looks.pill("", 15f, looks.soft, if (spot == null) looks.faint else looks.text).apply {
-                text = Art.lead(activity, SavedPlaces.art(tag), if (spot == null) set else listOfNotNull(name, far(spot)).joinToString(" · "), 18)
+                text = Art.lead(activity, SavedPlaces.art(tag), if (spot == null) set else listOfNotNull(name, far(spot)).joinToString("\n"), 18)
                 elevation = 0f
                 minHeight = looks.dp(48)
                 gravity = Gravity.CENTER
