@@ -52,6 +52,13 @@ curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitl
 PYTHONDONTWRITEBYTECODE=1 python3 -I maps/gtfs.py "$OUT/bus-2.json.gz" "$WORK/kigali-gtfs.zip"
 PYTHONDONTWRITEBYTECODE=1 curl -fsSL --retry 5 --retry-all-errors -o "$OUT/photos-1.db" https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/photos-1.db \
     || python3 maps/photos.py "$OUT/photos-1.db"
+for level in sector:DR0051758 district:DR0051757; do
+    name=${level%:*}
+    curl -fsSL --retry 5 --retry-all-errors -o "$WORK/$name.zip" "https://datacatalogfiles.worldbank.org/ddh-published/0041453/1/${level#*:}/rwa_$name.zip"
+    unzip -q "$WORK/$name.zip" -d "$WORK/$name"
+done
+PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-1.db" "$SHAPES" \
+    "$(find "$WORK/sector" -name '*.shp' | head -1)" "$(find "$WORK/district" -name '*.shp' | head -1)"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/satellite.py "$OUT/satellite-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 rm -rf "$WORK"
 ls -l "$OUT"
