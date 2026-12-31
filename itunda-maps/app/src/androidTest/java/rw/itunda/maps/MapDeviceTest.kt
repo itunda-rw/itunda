@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -121,6 +122,9 @@ class MapDeviceTest {
             Thread.sleep(8_000)
             shot("guide")
             scenario.onActivity { it.navigator.stop(); it.move(-2.0300, 30.1500, 15.3) }
+            var top = -1.0
+            scenario.onActivity { top = it.cameraTopForTest() }
+            assertEquals("the map stayed off centre after guidance", 0.0, top, 0.0)
             shot("village-light")
             // Pressing the map says which village it is, and draws that village.
             scenario.onActivity { it.pinned(-1.9500, 30.0590) }

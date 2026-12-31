@@ -325,6 +325,9 @@ class MapActivity : Activity() {
         outline(spot)
     }
 
+    /** For the tests: how far the camera's centre is pushed down. */
+    internal fun cameraTopForTest() = map?.cameraPosition?.padding?.getOrNull(1) ?: 0.0
+
     /** A village, sector or district is shown whole, with its edge drawn. A dropped pin gets its village's edge. */
     private fun outline(spot: Spot) {
         thread {

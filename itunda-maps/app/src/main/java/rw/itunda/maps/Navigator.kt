@@ -90,7 +90,8 @@ class Navigator(
         if (!on) loaded.style?.let(Heading::remove)
         if (!on) {
             val flat = CameraPosition.Builder(loaded.cameraPosition).bearing(0.0).padding(0.0, 0.0, 0.0, 0.0)
-            loaded.animateCamera(CameraUpdateFactory.newCameraPosition(flat.build()), 400)
+            // At once: an animation cut short by the next move would leave the map off centre, and pins under cards.
+            loaded.moveCamera(CameraUpdateFactory.newCameraPosition(flat.build()))
         }
     }
 
