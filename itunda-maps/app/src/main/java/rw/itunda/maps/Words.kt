@@ -62,3 +62,11 @@ fun kindName(kind: String): String = when (kind) {
     "hotel", "guest_house" -> t("Hotel", "Hoteli")
     else -> ""
 }
+
+/** "Village, Cell, Sector, District", as people here give an address. */
+fun address(area: Area): String = listOf(
+    t("${area.village} village", "Umudugudu wa ${area.village}"),
+    t("${area.cell} cell", "Akagari ka ${area.cell}"),
+    t("${area.sector} sector", "Umurenge wa ${area.sector}"),
+    t("${area.district} district", "Akarere ka ${area.district}"),
+).joinToString(", ")

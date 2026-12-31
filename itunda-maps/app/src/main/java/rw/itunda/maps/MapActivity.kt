@@ -55,6 +55,9 @@ class MapActivity : Activity() {
     @Volatile private var asked = ""
     private var marked: List<Spot> = emptyList()
     private var line: DoubleArray? = null
+    /** The edge of the area being looked at. */
+    internal var border: Outline = emptyList()
+        private set
 
     /** Set once the map has drawn, for the tests. */
     @Volatile var ready = false
@@ -305,7 +308,9 @@ class MapActivity : Activity() {
                 PlaceSearch.nearest(applicationContext, lat, lon).minByOrNull { PlaceSearch.meters(lat, lon, it.lat, it.lon) }
             }.getOrNull()
             val name = near?.let { t("Near ${it.name}", "Hafi ya ${it.name}") } ?: t("Dropped pin", "Aho wahisemo")
-            runOnUiThread { select(Spot(name, "", "pin", lat, lon)) }
+            // The address as it is given here: village, cell, sector, district.
+            val address = Areas.at(applicationContext, lat, lon)?.first?.let { address(it) }.orEmpty()
+            runOnUiThread { select(Spot(name, "", "pin", lat, lon, street = address)) }
         }
     }
 
@@ -314,8 +319,25 @@ class MapActivity : Activity() {
         SavedPlaces.looked(this, spot)
         marked = listOf(spot)
         line = null
+        border = emptyList()
         map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(spot.lat, spot.lon), 16.0), 300)
         open(spot)
+        outline(spot)
+    }
+
+    /** A village, sector or district is shown whole, with its edge drawn. A dropped pin gets its village's edge. */
+    private fun outline(spot: Spot) {
+        thread {
+            val found = if (spot.kind == "pin") Areas.at(applicationContext, spot.lat, spot.lon)?.second else Areas.outline(applicationContext, spot)
+            runOnUiThread {
+                // Something else may have been chosen while it was read.
+                if (found == null || marked != listOf(spot)) return@runOnUiThread
+                border = found
+                redraw()
+                // The map stays where it was pressed; a search result is fitted whole.
+                if (spot.kind != "pin") sheet.view.post { fit(whole(found), looks.dp(130), sheet.view.height + looks.dp(24)) }
+            }
+        }
     }
 
     private fun open(spot: Spot) {
@@ -369,6 +391,12 @@ class MapActivity : Activity() {
     private fun redraw() {
         val loaded = map ?: return
         loaded.clear()
+        // An edge belongs to the one place shown; anything else on the map has none.
+        if (marked.size != 1 || line != null) border = emptyList()
+        for (ring in border) {
+            val points = (0 until ring.size / 2).map { LatLng(ring[it * 2], ring[it * 2 + 1]) }
+            loaded.addPolyline(PolylineOptions().addAll(points).color(looks.accent).width(3f))
+        }
         line?.let { at ->
             val points = (0 until at.size / 2).map { LatLng(at[it * 2], at[it * 2 + 1]) }
             loaded.addPolyline(PolylineOptions().addAll(points).color(0xFF3B35A8.toInt()).width(10f))

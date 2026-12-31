@@ -19,7 +19,7 @@ private val TOWNS = setOf("city", "town", "suburb", "village", "district", "sect
 object PlaceSearch {
     private var db: SQLiteDatabase? = null
 
-    private fun plain(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
+    internal fun plain(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
 
     private fun names(spot: Spot) = spot to (plain(spot.name) to plain(spot.english))
 

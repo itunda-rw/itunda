@@ -1,6 +1,7 @@
 package rw.itunda.maps
 
 import java.nio.ByteBuffer
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -109,5 +110,20 @@ class MapsTest {
         assertEquals(listOf(40.0, 150.0), both.turns.map { it.at })
         assertEquals(4, both.line.size)
         assertEquals(5.0, both.unpaved, 0.0)
+    }
+
+    @Test
+    fun `a point is inside an area but not inside its hole`() {
+        val bytes = java.nio.ByteBuffer.allocate(4 + 2 * (4 + 5 * 8))
+        bytes.putInt(2)
+        for ((low, high) in listOf(0 to 10_000_000, 4_000_000 to 6_000_000)) {
+            bytes.putInt(5)
+            listOf(low to low, low to high, high to high, high to low, low to low).forEach { bytes.putInt(it.first).putInt(it.second) }
+        }
+        val outline = Areas.rings(bytes.array())
+        assertEquals(2, outline.size)
+        assertTrue(Areas.inside(1.0, 1.0, outline))
+        assertFalse(Areas.inside(5.0, 5.0, outline))
+        assertFalse(Areas.inside(11.0, 5.0, outline))
     }
 }

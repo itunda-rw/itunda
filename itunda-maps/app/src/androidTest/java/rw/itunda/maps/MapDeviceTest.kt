@@ -122,6 +122,20 @@ class MapDeviceTest {
             shot("guide")
             scenario.onActivity { it.navigator.stop(); it.move(-2.0300, 30.1500, 15.3) }
             shot("village-light")
+            // Pressing the map says which village it is, and draws that village.
+            scenario.onActivity { it.pinned(-1.9500, 30.0590) }
+            Thread.sleep(5_000)
+            var edges = 0
+            scenario.onActivity { edges = it.border.size }
+            assertTrue("a pressed point got no village outline", edges > 0)
+            shot("address")
+            val district = PlaceSearch.find(context, "Gasabo", null).first { it.kind == "district" }
+            scenario.onActivity { it.select(district) }
+            Thread.sleep(5_000)
+            scenario.onActivity { edges = it.border.size }
+            assertTrue("a district got no outline", edges > 0)
+            shot("district")
+            scenario.onActivity { it.sheet.hide() }
             // By hand, as someone would: the Map tab, then its satellite row.
             scenario.onActivity { it.tabs.bar.getChildAt(2).performClick() }
             shot("saved")
