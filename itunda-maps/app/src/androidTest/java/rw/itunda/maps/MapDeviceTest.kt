@@ -68,6 +68,8 @@ class MapDeviceTest {
             var count = 0
             scenario.onActivity { count = it.nearby.count }
             assertTrue("no food in central Kigali", count > 0)
+            scenario.onActivity { it.nearby.tall = true }
+            shot("food-tall")
 
             scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {} }
             shot("search")
@@ -168,6 +170,9 @@ class MapDeviceTest {
             scenario.onActivity { top = it.cameraTopForTest() }
             assertEquals("the map stayed off centre after guidance", 0.0, top, 0.0)
             shot("village-light")
+            // Homes out in the country, to see that houses are drawn there too.
+            scenario.onActivity { it.move(-2.5920, 29.7300, 16.5) }
+            shot("rural")
             val musanze = PlaceSearch.find(context, "Musanze", null).first()
             scenario.onActivity { it.directions(Spot("Kigali", "", "city", -1.9441, 30.0619), musanze) }
             scenario.onActivity { it.routes.busForTest() }

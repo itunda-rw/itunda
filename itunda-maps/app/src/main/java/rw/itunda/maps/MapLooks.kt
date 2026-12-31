@@ -46,12 +46,29 @@ class MapLooks(private val context: Context, val dark: Boolean) {
     }
 
     /** A map pin in itunda's indigo, drawn here so that no picture has to be shipped. */
-    fun pin(): Bitmap {
+    fun pin(): Bitmap = drop(accent)
+
+    /**
+     * A pin, or with [words] a labelled flag for the start and end of a way. The map centres a marker's picture on
+     * its point, so the lower half is left empty to put the tip exactly there.
+     */
+    fun drop(fill: Int, words: String = ""): Bitmap {
         val w = dp(30).toFloat()
         val h = dp(40).toFloat()
-        val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(13).toFloat(); isFakeBoldText = true }
+        val label = if (words.isEmpty()) 0f else paint.measureText(words) + dp(16)
+        val wide = maxOf(w, label)
+        val top = if (words.isEmpty()) 0f else dp(24).toFloat()
+        val bitmap = Bitmap.createBitmap(wide.toInt(), ((h + top) * 2).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+        paint.color = fill
+        if (words.isNotEmpty()) {
+            canvas.drawRoundRect((wide - label) / 2, 0f, (wide + label) / 2, dp(20).toFloat(), dp(10).toFloat(), dp(10).toFloat(), paint)
+            paint.color = 0xFFFFFFFF.toInt()
+            canvas.drawText(words, (wide - label) / 2 + dp(8), dp(15).toFloat(), paint)
+            paint.color = fill
+        }
+        canvas.translate((wide - w) / 2, top)
         val drop = Path().apply {
             moveTo(w / 2, h)
             cubicTo(w * 0.05f, h * 0.55f, 0f, h * 0.45f, 0f, w / 2)

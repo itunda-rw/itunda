@@ -28,7 +28,7 @@ class RouteScreen(
     private val root: FrameLayout,
     private val search: SearchScreen,
     private val here: () -> Pair<Double, Double>?,
-    private val draw: (DoubleArray?, Int, Int) -> Unit,
+    private val draw: (DoubleArray?, Int, Int, List<DoubleArray>) -> Unit,
     private val guide: (Spot, By, Prefer, Spot?) -> Unit,
     private val look: (Double, Double, Int) -> Unit,
     private val closed: () -> Unit,
@@ -187,7 +187,7 @@ class RouteScreen(
         ways = emptyMap()
         trips = emptyList()
         val mine = ++asked
-        draw(null, 0, 0)
+        draw(null, 0, 0, emptyList())
         val end = to ?: return say(t("Choose where you are going.", "Hitamo aho ujya."))
         val start = point(from) ?: return say(t("Allow location, or choose where you start.", "Emera location, cyangwa uhitemo aho uhera."))
         say(t("Finding the way…", "Ndashaka inzira…"))
@@ -247,7 +247,7 @@ class RouteScreen(
         })
         bottom.addView(shares(buttons), below(10))
         bottom.visibility = View.VISIBLE
-        show(way.line)
+        show(way.line, ways.filterKeys { it != prefer }.values.map { it.line })
     }
 
     private fun offerBus() {
@@ -297,7 +297,7 @@ class RouteScreen(
     ).joinToString("\n\n")
 
     /** The line, fitted into the map left showing between the two panels. */
-    private fun show(line: DoubleArray) {
-        bottom.post { if (shown) draw(line, (if (top.visibility == View.VISIBLE) top.bottom else 0) + looks.dp(24), bottom.height + looks.dp(24)) }
+    private fun show(line: DoubleArray, others: List<DoubleArray> = emptyList()) {
+        bottom.post { if (shown) draw(line, (if (top.visibility == View.VISIBLE) top.bottom else 0) + looks.dp(24), bottom.height + looks.dp(24), others) }
     }
 }

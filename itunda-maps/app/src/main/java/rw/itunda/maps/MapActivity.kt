@@ -52,6 +52,8 @@ class MapActivity : Activity() {
     internal lateinit var navigator: Navigator
     private var marked: List<Spot> = emptyList()
     private var line: DoubleArray? = null
+    /** The other ways on offer, drawn faintly under the chosen one. */
+    private var others: List<DoubleArray> = emptyList()
     /** The edge of the area being looked at. */
     internal var border: Outline = emptyList()
         private set
@@ -140,7 +142,7 @@ class MapActivity : Activity() {
         tabs = Tabs(this, looks, root, ::around, { directions(null, null) }, ::select, ::recreate)
         sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
-        nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
+        nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select) { directions(null, it) }
         find = SearchScreen(this, looks, root, ::here)
         routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide, ::corner) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
@@ -341,10 +343,21 @@ class MapActivity : Activity() {
             val points = (0 until ring.size / 2).map { LatLng(ring[it * 2], ring[it * 2 + 1]) }
             loaded.addPolyline(PolylineOptions().addAll(points).color(looks.accent).width(3f))
         }
+        if (routes.shown && line != null) others.forEach { at ->
+            val points = (0 until at.size / 2).map { LatLng(at[it * 2], at[it * 2 + 1]) }
+            loaded.addPolyline(PolylineOptions().addAll(points).color(0xFF9A98A8.toInt()).width(6f))
+        }
         line?.let { at ->
             val points = (0 until at.size / 2).map { LatLng(at[it * 2], at[it * 2 + 1]) }
             loaded.addPolyline(PolylineOptions().addAll(points).color(0xFF3B35A8.toInt()).width(10f))
             loaded.addPolyline(PolylineOptions().addAll(points).color(looks.accent).width(7f))
+            // Where a way begins and ends, said on the map. A bus number drawn from a stop's card is not a journey.
+            if (!sheet.shown && points.size > 1) listOf(
+                Triple(points.first(), 0xFF1E8E5A.toInt(), t("Start", "Aho uhera")),
+                Triple(points.last(), 0xFFD93025.toInt(), t("Arrive", "Aho ujya")),
+            ).forEach { (where, fill, words) ->
+                loaded.addMarker(MarkerOptions().position(where).icon(IconFactory.getInstance(this).fromBitmap(looks.drop(fill, words))))
+            }
         }
         // Many places get small dots, one place a pin.
         val pin = IconFactory.getInstance(this).fromBitmap(if (marked.size > 1) looks.dot() else looks.pin())
@@ -360,8 +373,9 @@ class MapActivity : Activity() {
     }
 
     /** A way on the directions screen, fitted between its two panels. */
-    private fun drawRoute(points: DoubleArray?, above: Int, below: Int) {
+    private fun drawRoute(points: DoubleArray?, above: Int, below: Int, also: List<DoubleArray> = emptyList()) {
         line = points
+        others = also
         marked = emptyList()
         redraw()
         if (points != null) fit(points, above, below)
