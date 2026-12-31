@@ -299,8 +299,10 @@ class RouteScreen(
     }
 
     private fun offerBus() {
-        if (trips.isEmpty()) return far?.let { say(between(it)) }
-            ?: say(t("No bus on the map goes this way with one change or less.", "Nta bisi iri ku ikarita ijyayo."))
+        if (trips.isEmpty()) return far?.let {
+            say(between(it))
+            show(it.line)
+        } ?: say(t("No bus on the map goes this way with one change or less.", "Nta bisi iri ku ikarita ijyayo."))
         bottom.removeAllViews()
         bottom.addView(
             shares(trips.mapIndexed { i, trip ->

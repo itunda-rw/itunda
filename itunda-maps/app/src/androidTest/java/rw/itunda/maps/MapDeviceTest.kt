@@ -131,6 +131,7 @@ class MapDeviceTest {
             scenario.onActivity { it.routes.busForTest() }
             Thread.sleep(10_000)
             shot("intercity")
+            assertEquals(true, PlaceSearch.terminals(context).any { it.name.contains("Nyabugogo", ignoreCase = true) })
             scenario.onActivity { it.routes.close() }
             // Pressing the map says which village it is, and draws that village.
             scenario.onActivity { it.pinned(-1.9500, 30.0590) }
