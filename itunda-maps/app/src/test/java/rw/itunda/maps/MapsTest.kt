@@ -51,6 +51,21 @@ class MapsTest {
         assertEquals(222.0, found.first().at, 5.0)
     }
 
+    @Test fun readsTheSpotInWhatPeopleSend() {
+        val code = PlusCode.of(-1.95, 30.059)
+        listOf(
+            "geo:-1.95,30.059", "geo:0,0?q=-1.95,30.059(Home)", "https://maps.google.com/?q=-1.95%2C30.059",
+            "https://www.openstreetmap.org/?mlat=-1.95&mlon=30.059#map=18/-1.95/30.059", "We are here: $code, come in", "-1.95, 30.059",
+        ).forEach { text ->
+            val (lat, lon) = spotIn(text) ?: throw AssertionError("not read: $text")
+            assertEquals(text, -1.95, lat, 0.0001)
+            assertEquals(text, 30.059, lon, 0.0001)
+        }
+        assertNull(spotIn("https://maps.app.goo.gl/AbCd123"))
+        assertNull(spotIn("geo:37.4,127.1"))
+        assertNull(spotIn("Call me on 0788.123"))
+    }
+
     @Test fun givesNoWayFromFarOffTheMap() = assertNull(router.route(-2.5, 29.0, -1.948, 30.062, By.Moto))
 
     @Test fun searchPutsTownsAndExactNamesFirst() {

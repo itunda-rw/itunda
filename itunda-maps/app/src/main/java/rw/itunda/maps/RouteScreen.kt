@@ -175,6 +175,14 @@ class RouteScreen(
         find()
     }
 
+    /** Both panels out of the way while a spot is chosen on the map, and back afterwards. */
+    fun aside(on: Boolean) {
+        if (!shown) return
+        val visible = if (on) View.GONE else View.VISIBLE
+        top.visibility = visible
+        bottom.visibility = visible
+    }
+
     private fun point(spot: Spot?) = spot?.let { it.lat to it.lon } ?: here()
 
     private fun say(words: String) {

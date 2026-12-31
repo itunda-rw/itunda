@@ -167,7 +167,7 @@ class Tabs(
                 if (!row.isAttachedToWindow) return
                 val done = Satellite.progress(context)
                 if (Satellite.here(context)) return changed()
-                row.text = if (done == null) t("Satellite view · download $SATELLITE_MB MB", "Ifoto ya satelite · kura MB $SATELLITE_MB")
+                row.text = if (done == null) t("Satellite view (rough) · $SATELLITE_MB MB", "Ifoto ya satelite (ntisobanutse) · MB $SATELLITE_MB")
                 else t("Downloading satellite", "Satelite iramanuka") + " $done / $SATELLITE_MB MB"
                 if (done != null) row.postDelayed(this, 1_000)
             }
@@ -176,7 +176,7 @@ class Tabs(
             if (Satellite.progress(context) == null) Satellite.download(context)
             tick.run()
         }
-        row.text = t("Satellite view · download $SATELLITE_MB MB", "Ifoto ya satelite · kura MB $SATELLITE_MB")
+        row.text = t("Satellite view (rough) · $SATELLITE_MB MB", "Ifoto ya satelite (ntisobanutse) · MB $SATELLITE_MB")
         row.post(tick)
     }
 

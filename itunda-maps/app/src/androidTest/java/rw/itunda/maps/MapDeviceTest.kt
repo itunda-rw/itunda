@@ -187,6 +187,20 @@ class MapDeviceTest {
             scenario.onActivity { edges = it.border.size }
             assertTrue("a pressed point got no village outline", edges > 0)
             shot("address")
+            // A friend's location arriving from another app, then the same spot fine-tuned under the pin.
+            val sent = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, "Come over: ${PlusCode.of(-1.9500, 30.0590)}")
+            scenario.onActivity { it.open(sent) }
+            Thread.sleep(5_000)
+            shot("shared")
+            var shownCard = false
+            scenario.onActivity { shownCard = it.sheet.shown; it.sheet.hide(); it.chooser.open {}; it.move(-1.9500, 30.0590, 17.5) }
+            assertTrue("a shared house code opened nothing", shownCard)
+            Thread.sleep(5_000)
+            var under = ""
+            scenario.onActivity { under = it.chooser.says }
+            shot("choose")
+            assertTrue("no address under the pin: $under", under.contains("village"))
+            scenario.onActivity { it.chooser.close() }
             val address = fullAddress(context, -1.9500, 30.0590)
             assertTrue("no road in the address: $address", address.indexOf(" village") > 2)
             val typed = PlaceSearch.find(context, "Inyarurembo Kiyovu", null)

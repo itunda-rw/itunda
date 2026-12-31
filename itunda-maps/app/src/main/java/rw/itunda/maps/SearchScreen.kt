@@ -28,6 +28,7 @@ class SearchScreen(
     private val looks: MapLooks,
     root: FrameLayout,
     private val here: () -> Pair<Double, Double>?,
+    private val onMap: ((Spot?) -> Unit) -> Unit,
 ) {
     private val page = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -151,6 +152,11 @@ class SearchScreen(
         first = null
         category?.let(::categories)
         if (yours) row("line-compass", t("Your location", "Aho uri"), "") { choose(null) }
+        row("line-pin", t("Choose on the map", "Hitamo ku ikarita"), t("Slide the map to the exact spot", "Imura ikarita ugere aho ushaka")) {
+            val then = picked
+            close()
+            onMap(then)
+        }
         val saved = SavedPlaces.all(activity).take(6)
         saved.forEach { (tag, spot) ->
             val label = when (tag) { SavedPlaces.HOME -> t("Home", "Mu rugo"); SavedPlaces.WORK -> t("Work", "Ku kazi"); else -> "" }

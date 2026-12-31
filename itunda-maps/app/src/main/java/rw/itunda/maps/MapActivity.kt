@@ -2,6 +2,7 @@ package rw.itunda.maps
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.RectF
 import android.location.LocationManager
@@ -12,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import kotlin.concurrent.thread
 import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.IconFactory
@@ -38,6 +40,8 @@ class MapActivity : Activity() {
     private var map: MapLibreMap? = null
     private lateinit var looks: MapLooks
     private lateinit var search: EditText
+    internal lateinit var chooser: Chooser
+        private set
     internal lateinit var find: SearchScreen
         private set
     private lateinit var header: LinearLayout
@@ -91,6 +95,7 @@ class MapActivity : Activity() {
                 true
             }
             if (MapStore.ready(this)) drawMap()
+            open(intent)
         }
     }
 
@@ -143,7 +148,8 @@ class MapActivity : Activity() {
         sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select) { directions(null, it) }
-        find = SearchScreen(this, looks, root, ::here)
+        chooser = Chooser(this, looks, root, { map }) { on -> if (routes.shown) routes.aside(on) else chrome(!on) }
+        find = SearchScreen(this, looks, root, ::here) { then -> chooser.open { then(it) } }
         routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide, ::corner) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
             clearMap()
@@ -409,12 +415,34 @@ class MapActivity : Activity() {
         when {
             navigator.stop() -> Unit
             find.shown -> find.close()
+            chooser.shown -> chooser.close()
             routes.shown -> routes.close()
             tabs.shown -> tabs.close()
             sheet.shown -> { sheet.hide(); clearMap() }
             nearby.shown -> clearMap()
             else -> super.onBackPressed()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        open(intent)
+    }
+
+    /** A location another app sent here: its house is shown with its card, ready to go to. */
+    internal fun open(intent: Intent?) {
+        val text = handedOver(intent) ?: return
+        val spot = spotIn(text)
+        if (spot == null) {
+            Toast.makeText(this, t("No place in Rwanda found in that. Ask for the house code.", "Nta hantu mu Rwanda habonetsemo. Saba kode y'inzu."), Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!MapStore.ready(this)) return
+        navigator.stop()
+        if (routes.shown) routes.close()
+        find.close()
+        pinned(spot.first, spot.second)
     }
 
     override fun onStart() { super.onStart(); view.onStart() }
