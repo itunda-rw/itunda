@@ -4,6 +4,7 @@ Only pictures that may be reused commercially are kept (public domain, CC0, CC B
 author, licence and page, which the app shows beside it. People are left out.
 """
 import html
+import io
 import json
 import re
 import sqlite3
@@ -11,6 +12,8 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+
+from PIL import Image, ImageOps
 
 AGENT = "itunda-maps-data/1.0 (https://github.com/itunda-rw/itunda)"
 # Everything in Rwanda (Q1037) with a position and a picture, humans (Q5) excepted.
@@ -50,6 +53,15 @@ def credit(meta):
     return author, licence
 
 
+def small(picture):
+    """Card-sized and lightly packed: the whole country's photos should not outweigh its map."""
+    image = ImageOps.exif_transpose(Image.open(io.BytesIO(picture))).convert("RGB")
+    image.thumbnail((480, 480))
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=68, optimize=True)
+    return out.getvalue()
+
+
 def main(target):
     rows = json.loads(get("https://query.wikidata.org/sparql?format=json&query=" + urllib.parse.quote(QUERY)))["results"]["bindings"]
     db = sqlite3.connect(target)
@@ -66,14 +78,14 @@ def main(target):
         if not file.lower().endswith((".jpg", ".jpeg", ".png")):
             continue  # maps and flags come as drawings
         asked = urllib.parse.urlencode({"action": "query", "format": "json", "titles": "File:" + file, "prop": "imageinfo",
-                                        "iiprop": "url|extmetadata", "iiurlwidth": 640})
+                                        "iiprop": "url|extmetadata", "iiurlwidth": 500})
         page = next(iter(json.loads(get("https://commons.wikimedia.org/w/api.php?" + asked))["query"]["pages"].values()))
         info = (page.get("imageinfo") or [None])[0]
         who = info and credit(info.get("extmetadata") or {})
         if not who:
             refused += 1
             continue
-        picture = get(info["thumburl"])
+        picture = small(get(info["thumburl"]))
         db.execute("INSERT INTO photos VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                    (row["name"]["value"], (row.get("about") or {}).get("value", ""), float(point[2]), float(point[1]),
                     *who, info["descriptionurl"], picture))

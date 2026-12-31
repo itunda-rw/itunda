@@ -24,7 +24,7 @@ for url in https://download.geofabrik.de/africa/rwanda-latest.osm.pbf https://do
     if curl -fsSL --retry 4 --retry-all-errors --retry-delay 20 --connect-timeout 30 -o "$WORK/data/rwanda.osm.pbf" "$url"; then got=1; break; fi
 done
 [ -n "$got" ]
-pip install --quiet osmium pmtiles overturemaps pyshp pyproj
+pip install --quiet osmium pmtiles overturemaps pyshp pyproj pillow
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/villages.zip" https://datacatalogfiles.worldbank.org/ddh-published/0041453/1/DR0051759/rwa_villages.zip
 unzip -q "$WORK/villages.zip" -d "$WORK/villages"
 SHAPES=$(find "$WORK/villages" -name '*.shp' | head -1)
@@ -50,6 +50,6 @@ python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WES
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"
 PYTHONDONTWRITEBYTECODE=1 python3 -I maps/gtfs.py "$OUT/bus-2.json.gz" "$WORK/kigali-gtfs.zip"
-PYTHONDONTWRITEBYTECODE=1 python3 -I maps/photos.py "$OUT/photos-1.db"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/photos.py "$OUT/photos-1.db"
 rm -rf "$WORK"
 ls -l "$OUT"
