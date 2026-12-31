@@ -366,4 +366,47 @@ class MapDeviceTest {
             context.getSharedPreferences("map", 0).edit().remove("dark").commit()
         }
     }
+
+    private fun shell(command: String) = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use {
+        java.io.FileInputStream(it.fileDescriptor).readBytes().decodeToString()
+    }
+
+    /** The phone's own location service, fed a made-up satellite position: what ◎ does outside a test's shortcut. */
+    @Test fun findsWhereThePhoneIsAndOffersToSendIt() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        listOf("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION").forEach { automation.grantRuntimePermission(context.packageName, "android.permission.$it") }
+        shell("appops set com.android.shell android:mock_location allow")
+        val sources = listOf("gps", "network", "fused")
+        sources.forEach { shell("cmd location providers add-test-provider $it") }
+        try {
+            // Only the satellites answer, so that the emulator's own idea of where it is stays out of it.
+            sources.forEach { shell("cmd location providers set-test-provider-enabled $it ${it == "gps"}") }
+            fun fix() = shell("cmd location providers set-test-provider-location gps --location -1.9500,30.0590 --accuracy 12")
+            ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+                var ready = false
+                repeat(60) {
+                    Thread.sleep(500)
+                    scenario.onActivity { ready = it.ready }
+                }
+                assertTrue("map never drew", ready)
+                scenario.onActivity { it.toMe() }
+                repeat(5) {
+                    Thread.sleep(1_000)
+                    fix()
+                }
+                var words = ""
+                var apart = 1e9
+                scenario.onActivity {
+                    words = if (it.mine.view.isShown) it.mine.view.text.toString() else ""
+                    val at = it.map!!.cameraPosition.target!!
+                    apart = PlaceSearch.meters(at.latitude, at.longitude, -1.9500, 30.0590)
+                }
+                shot("located")
+                assertTrue("sending was not offered with how sure it is: '$words'", "±12 m" in words)
+                assertTrue("the map went $apart m away from where the phone is", apart < 30)
+            }
+        } finally {
+            sources.forEach { shell("cmd location providers remove-test-provider $it") }
+        }
+    }
 }

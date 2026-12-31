@@ -130,7 +130,7 @@ class MapActivity : Activity() {
             round("−") { map?.animateCamera(CameraUpdateFactory.zoomOut()) }
             round("◎", ::toMe)
             gravity = Gravity.END
-            mine = SendMine(looks) { here()?.let { pinned(it.first, it.second) } }
+            mine = SendMine(looks, ::pinned)
             addView(mine.view, 0)
         }
         val credit = TextView(this).apply {
@@ -236,10 +236,13 @@ class MapActivity : Activity() {
 
     internal lateinit var mine: SendMine
 
+    private val locate by lazy { Locate(this, { map }, mine) }
+
     internal fun toMe() {
-        val here = here() ?: return map?.style?.let(::showMe) ?: Unit
-        mine.offer()
-        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.first, here.second), 16.0), 300)
+        standingAt?.let { return locate.show(it.first, it.second, null) }
+        // Asks for the permission if it is not given yet, and draws the dot once it is.
+        map?.style?.let(::showMe)
+        if (allowed()) locate.start()
     }
 
     internal fun move(lat: Double, lon: Double, zoom: Double) {
@@ -484,7 +487,7 @@ class MapActivity : Activity() {
 
     override fun onStart() { super.onStart(); view.onStart() }
     override fun onResume() { super.onResume(); view.onResume() }
-    override fun onPause() { view.onPause(); super.onPause() }
+    override fun onPause() { if (::mine.isInitialized) locate.stop(); view.onPause(); super.onPause() }
     override fun onStop() { view.onStop(); super.onStop() }
     override fun onDestroy() { navigator.close(); view.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); view.onLowMemory() }
