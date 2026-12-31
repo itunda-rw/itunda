@@ -78,4 +78,17 @@ class MapsTest {
         val turn = Turn(Turning.Right, 100.0, "KN 4 Ave", by = "SP Fuel")
         assertEquals("turn right by SP Fuel onto KN 4 Ave", turnWords(turn, false))
     }
+
+    @Test
+    fun `opening hours say whether a place is open`() {
+        val week = "Mo-Fr 08:00-17:00; Sa 09:00-13:00; Su off; PH off"
+        assertEquals(true, openNow(week, 0, 9 * 60))
+        assertEquals(false, openNow(week, 0, 18 * 60))
+        assertEquals(true, openNow(week, 5, 12 * 60))
+        assertEquals(false, openNow(week, 6, 12 * 60))
+        assertEquals(true, openNow("18:00-02:00", 2, 60))
+        assertEquals(true, openNow("24/7", 6, 0))
+        assertEquals(null, openNow("sunrise-sunset", 0, 600))
+        assertEquals(null, openNow("", 0, 600))
+    }
 }

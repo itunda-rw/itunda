@@ -6,6 +6,10 @@
    "type": "vector",
    "url": "pmtiles://asset://map/rwanda.pmtiles"
   },
+  "cover": {
+   "type": "vector",
+   "url": "pmtiles://asset://map/cover.pmtiles"
+  },
   "more": {
    "type": "geojson",
    "data": "asset://map/more.geojson"
@@ -23,6 +27,35 @@
    "type": "background",
    "paint": {
     "background-color": "#f4f2ed"
+   }
+  },
+  {
+   "id": "cover",
+   "type": "fill",
+   "source": "cover",
+   "source-layer": "cover",
+   "paint": {
+    "fill-antialias": false,
+    "fill-color": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     "forest",
+     "#cde5c1",
+     "mangrove",
+     "#cde5c1",
+     "shrub",
+     "#dbeac6",
+     "grass",
+     "#e8eed3",
+     "crop",
+     "#efeed8",
+     "wetland",
+     "#d2e7da",
+     "#f4f2ed"
+    ]
    }
   },
   {

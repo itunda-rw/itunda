@@ -174,6 +174,7 @@ class MapActivity : Activity() {
         val style = runCatching {
             assets.open(if (looks.dark) "map-dark.json" else "map-light.json").bufferedReader().use { it.readText() }
                 .replace("asset://map/rwanda.pmtiles", "file://${MapStore.tiles(this).absolutePath}")
+                .replace("asset://map/cover.pmtiles", "file://${MapStore.cover(this).absolutePath}")
                 .replace("asset://map/more.geojson", "file://${MapStore.more(this).absolutePath}")
                 .replace("asset://map/terrain.pmtiles", "file://${MapStore.terrain(this).absolutePath}")
         }.getOrNull() ?: return

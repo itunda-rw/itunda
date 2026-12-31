@@ -8,6 +8,8 @@ import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.util.Calendar
+import java.util.TimeZone
 import kotlin.concurrent.thread
 
 /** The card for one place: what it is, how to reach it by phone or web, and From and To for directions. */
@@ -61,6 +63,12 @@ class PlaceSheet(
         val far = from?.let { distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.ifEmpty { null }, far).joinToString(" · "), 14f, looks.faint))
         if (place.street.isNotEmpty()) detail(place.street, looks.text) {}
+        // Rwanda's clock, wherever the phone thinks it is.
+        val clock = Calendar.getInstance(TimeZone.getTimeZone("Africa/Kigali"))
+        val minute = clock[Calendar.HOUR_OF_DAY] * 60 + clock[Calendar.MINUTE]
+        openNow(place.hours, (clock[Calendar.DAY_OF_WEEK] + 5) % 7, minute)?.let {
+            detail(if (it) t("Open now", "Harafunguye") else t("Closed now", "Harafunze"), if (it) looks.accent else looks.faint) {}
+        }
         if (place.hours.isNotEmpty()) detail(t("Hours", "Amasaha") + ": " + place.hours, looks.text) {}
         if (place.phone.isNotEmpty()) detail(t("Call", "Hamagara") + " " + place.phone, looks.accent) {
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
