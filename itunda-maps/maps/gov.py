@@ -66,6 +66,26 @@ def name_of(fields):
         area in k for area in ("prov", "dist", "sect", "cell", "vill"))), "")
 
 
+# Initials that stay in capitals when a name written all in capitals is put right.
+INITIALS = {"GS", "EP", "ES", "TSS", "TVET", "ETO", "IPRC", "ADEPR", "EPR", "EAR", "APE", "HC", "DH", "CHUK", "CHUB", "II", "III"}
+
+
+def tidy(text):
+    """"E.P GITWE" becomes "E.P Gitwe", not "E.P gitwe" or "Gs Kabuga"."""
+    if not text.isupper():
+        return text
+    return " ".join(w if w in INITIALS or "." in w else w.title() for w in text.split())
+
+
+def titled(group, name, fields):
+    """A health facility is listed by its place alone ("NYAMATA"), so its sort is said after it."""
+    sort = fields.get("type") or fields.get("layer") or ""
+    if group != "health" or not sort or any(
+            word in plain(name) for word in ("hospital", "health", "clinic", "post", "pharmac", "centre", "center", "dispensary", "polyclinic")):
+        return tidy(name)
+    return tidy(name) + " " + tidy(sort)
+
+
 def kind_of(group, name, fields):
     words = plain(name + " " + " ".join(v for k, v in fields.items() if "type" in k or "categ" in k or "level" in k))
     if group == "health":
@@ -94,8 +114,7 @@ def main(places, more, sources):
             if not name or not (BOX[0] <= lat <= BOX[2] and BOX[1] <= lon <= BOX[3]):
                 counts[group + " unnamed or outside"] += 1
                 continue
-            if name.isupper():
-                name = name.title()
+            name = titled(group, name, fields)
             gx, gy, key = int(lat * 100), int(lon * 100), plain(name)
             twin = any(
                 (kind in ALIKE[group] and near(lat, lon, a, b) < 150) or (other == key and near(lat, lon, a, b) < 600)
