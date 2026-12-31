@@ -97,6 +97,9 @@ class MapDeviceTest {
             var corners = 0
             scenario.onActivity { corners = it.routes.ways.values.sumOf { way -> way.turns.count { turn -> turn.by.isNotEmpty() } } }
             assertTrue("no corner was named after anything", corners > 0)
+            var roundabouts = 0
+            scenario.onActivity { roundabouts = it.routes.ways.values.sumOf { way -> way.turns.count { turn -> turn.exit > 0 } } }
+            assertTrue("no roundabout on the way across Kigali", roundabouts > 0)
             scenario.onActivity { it.routes.stepsForTest() }
             shot("steps")
             scenario.onActivity { it.routes.turnForTest(1) }
@@ -136,6 +139,30 @@ class MapDeviceTest {
             }
             Thread.sleep(8_000)
             shot("guide")
+            // Driving up to a reported camera, too fast.
+            val roads = MapStore.router(context)!!
+            val cameras = Cameras.load(context)
+            assertTrue("no cameras on the phone", cameras.size > 50)
+            val drive = cameras.filter { it.limit > 0 && PlaceSearch.meters(it.lat, it.lon, -1.9441, 30.0619) in 2_000.0..9_000.0 }
+                .asSequence().mapNotNull { camera ->
+                    val way = roads.route(-1.9441, 30.0619, camera.lat, camera.lon, By.Drive) ?: return@mapNotNull null
+                    Cameras.along(listOf(camera), way.line).firstOrNull()?.let { camera to way }
+                }.first()
+            val (camera, way) = drive
+            var i = way.line.size / 2 - 1
+            while (i > 0 && PlaceSearch.meters(way.line[i * 2], way.line[i * 2 + 1], camera.lat, camera.lon) < 180) i--
+            scenario.onActivity { it.navigator.stop(); it.guide(Spot("Camera test", "", "pin", camera.lat, camera.lon), By.Drive) }
+            fun there(lat: Double, lon: Double) = scenario.onActivity {
+                it.navigator.at(android.location.Location("test").apply { latitude = lat; longitude = lon; accuracy = 5f; speed = 20f })
+            }
+            there(-1.9441, 30.0619)
+            Thread.sleep(8_000)
+            there(way.line[i * 2], way.line[i * 2 + 1])
+            Thread.sleep(3_000)
+            var warning = ""
+            scenario.onActivity { warning = it.navigator.cameraWarning }
+            shot("camera")
+            assertTrue("no warning before a camera: $warning", warning.isNotEmpty())
             scenario.onActivity { it.navigator.stop(); it.move(-2.0300, 30.1500, 15.3) }
             var top = -1.0
             scenario.onActivity { top = it.cameraTopForTest() }

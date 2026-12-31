@@ -41,6 +41,12 @@ class TurnArrow(context: Context, private val color: Int) : View(context) {
                 stem.moveTo(14f, 42f); stem.lineTo(14f, 10f); stem.lineTo(33f, 29f)
                 head.moveTo(34f, 17f); head.lineTo(34f, 30f); head.lineTo(21f, 30f)
             }
+            Turning.Roundabout -> {
+                stem.moveTo(24f, 44f); stem.lineTo(24f, 32f)
+                stem.addCircle(24f, 22f, 10f, Path.Direction.CW)
+                stem.moveTo(31f, 15f); stem.lineTo(40f, 6f)
+                head.moveTo(30f, 6f); head.lineTo(40f, 6f); head.lineTo(40f, 16f)
+            }
             Turning.Around -> {
                 stem.moveTo(34f, 42f); stem.lineTo(34f, 20f); stem.cubicTo(34f, 6f, 14f, 6f, 14f, 20f); stem.lineTo(14f, 32f)
                 head.moveTo(6f, 25f); head.lineTo(14f, 34f); head.lineTo(22f, 25f)

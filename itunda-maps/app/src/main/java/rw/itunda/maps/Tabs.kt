@@ -148,7 +148,7 @@ class Tabs(
         sheet.addView(words("© OpenStreetMap contributors (ODbL). Buildings also Google and Microsoft, through Overture (ODbL). Places: Overture Maps Foundation (CDLA Permissive 2.0), " +
                 "including Foursquare Labs (Apache 2.0). Villages: 2022 census, NISR. Markets, tourism sites and district offices: National Land Authority, geodata.rw. Areas: World Bank (CC BY 4.0). Plots looked up by UPI: National Land Authority, geodata.rw. " +
                 "Some health facilities, schools, places of worship, sports grounds, sites and bus parks: Rwanda Ministry of Infrastructure geoportal. Some Kigali bus routes: Digital Transport for Africa, 2019 survey. " +
-                "Satellite: ESA WorldCover 2021, modified Copernicus Sentinel data (CC BY 4.0). Photos: Wikimedia Commons, each credited on its card. Land cover: ESA WorldCover (CC BY 4.0). Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
+                "Satellite: ESA WorldCover 2021, modified Copernicus Sentinel data (CC BY 4.0). Photos: Wikimedia Commons, each credited on its card. Land cover: ESA WorldCover (CC BY 4.0). Speed cameras: MapAtlas / MapMetrics driver reports, 2024 (CC BY 4.0), mapatlas.eu/camera-index. Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
     }
 
     /** Turns the satellite picture on and off, fetching it the first time. */

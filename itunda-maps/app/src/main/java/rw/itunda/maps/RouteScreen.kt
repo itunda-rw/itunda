@@ -46,6 +46,8 @@ class RouteScreen(
     private var asked = 0
     private var bus = 0
     private var far: Intercity? = null
+    /** How many reported cameras stand along each route. */
+    private var cameras: Map<Prefer, Int> = emptyMap()
 
     var shown = false
         private set
@@ -204,7 +206,9 @@ class RouteScreen(
                 val result = wanted.mapNotNull { p ->
                     runCatching { router?.trip(start, stop, end, by, p)?.withLandmarks(app) }.getOrNull()?.let { p to it }
                 }.toMap()
-                bottom.post { if (mine == asked) { ways = result; offer() } }
+                val watched = Cameras.load(app)
+                val seen = if (by == By.Walk) emptyMap() else result.mapValues { Cameras.along(watched, it.value.line).size }
+                bottom.post { if (mine == asked) { ways = result; cameras = seen; offer() } }
             }
         }
     }
@@ -223,6 +227,10 @@ class RouteScreen(
         bottom.addView(text("${duration(way.seconds)}  ·  ${distance(way.meters)}  ·  ${clock(way.seconds)}", 18f).apply { paint.isFakeBoldText = true }, below(8))
         val dirt = if (way.unpaved < 100) t("no dirt road marked on the map", "nta muhanda w'igitaka ugaragara") else t("${distance(way.unpaved)} unpaved", "${distance(way.unpaved)} nta kaburimbo")
         if (!steps) bottom.addView(text("$dirt · ${t("estimate, without traffic", "ni ukugereranya")}", 13f, looks.faint))
+        val watched = cameras[prefer] ?: 0
+        if (watched > 0 && !steps) bottom.addView(
+            text(t("Speed cameras reported on the way: $watched", "Kamera zo ku muhanda: $watched"), 14f), below(4),
+        )
         if (mode == Mode.Moto && !steps) bottom.addView(
             text(t("Fare about RWF ${Fares.moto(way.meters)}  ·  RURA meter rate of 2022", "Igiciro hafi RWF ${Fares.moto(way.meters)}  ·  RURA 2022"), 14f), below(4),
         )

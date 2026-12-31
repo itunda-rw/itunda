@@ -36,6 +36,21 @@ class MapsTest {
         assertEquals(2, tidy(listOf(crossing[0], crossing[1].copy(at = 600.0)), 90.0).size)
     }
 
+    @Test fun saysWhichWayOutOfARoundabout() {
+        val ring = Router(ByteBuffer.wrap(javaClass.getResourceAsStream("/ring.bin")!!.readBytes()))
+        fun said(toLat: Double, toLon: Double) = ring.route(-1.9515, 30.06, toLat, toLon, By.Drive)!!.turns.map { turnWords(it, false) }
+        assertEquals(listOf("at the roundabout, take the 1st exit onto East Road"), said(-1.95, 30.0615))
+        assertEquals(listOf("at the roundabout, take the 2nd exit onto North Road"), said(-1.9485, 30.06))
+        assertEquals(listOf("at the roundabout, take the 3rd exit onto West Road"), said(-1.95, 30.0585))
+    }
+
+    @Test fun findsTheCamerasBesideAWayInTheOrderTheyArePassed() {
+        val line = doubleArrayOf(-1.95, 30.06, -1.95, 30.07)
+        val found = Cameras.along(listOf(Camera(-1.9501, 30.068, 40), Camera(-1.96, 30.065, 60), Camera(-1.95, 30.062, 0)), line)
+        assertEquals(listOf(0, 40), found.map { it.camera.limit })
+        assertEquals(222.0, found.first().at, 5.0)
+    }
+
     @Test fun givesNoWayFromFarOffTheMap() = assertNull(router.route(-2.5, 29.0, -1.948, 30.062, By.Moto))
 
     @Test fun searchPutsTownsAndExactNamesFirst() {

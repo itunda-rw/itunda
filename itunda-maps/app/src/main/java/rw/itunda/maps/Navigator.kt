@@ -51,10 +51,12 @@ class Navigator(
     private val banner = card(Gravity.CENTER_VERTICAL).apply {
         addView(arrow, LinearLayout.LayoutParams(looks.dp(52), looks.dp(52)))
         addView(
-            LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(gap); addView(road) },
+            LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(gap); addView(road); addView(then) },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = looks.dp(16) },
         )
     }
+    private val aids = DrivingAids(activity, looks, root, ::say)
+    private val then = text(14f, looks.faint)
     private val arrival = text(22f, looks.text).apply { paint.isFakeBoldText = true }
     private val rest = text(15f, looks.faint)
     private val end = looks.pill(t("Stop", "Hagarika"), 16f, looks.accent, looks.onAccent)
@@ -129,6 +131,7 @@ class Navigator(
         arrival.text = target?.name
         rest.text = ""
         perspective(true)
+        if (by != By.Walk) aids.start(map())
         show(t("Waiting for GPS…", "Ndategereza GPS…"), "face-think")
         if (by == By.Drive) say(t("Road signs and signals come first.", "Banza ukurikize ibyapa n'amatara."))
         val source = listen()
@@ -170,6 +173,7 @@ class Navigator(
         gap.text = Art.lead(activity, face, words, 28)
         gap.textSize = 18f
         road.visibility = View.GONE
+        then.visibility = View.GONE
         banner.visibility = View.VISIBLE
     }
 
@@ -180,6 +184,8 @@ class Navigator(
         gap.text = distance(step.gap)
         road.visibility = View.VISIBLE
         road.text = step.turn?.let { turnWords(it, Lang.rw) } ?: t("destination", "aho ujya")
+        then.visibility = if (step.then == null) View.GONE else View.VISIBLE
+        then.text = step.then?.let { t("then ", "hanyuma ") + turnWords(it, Lang.rw) }.orEmpty()
         banner.visibility = View.VISIBLE
         val at = java.text.SimpleDateFormat("HH:mm", Locale.ENGLISH)
             .format(java.util.Date(System.currentTimeMillis() + (step.seconds * 1000).toLong()))
@@ -206,7 +212,8 @@ class Navigator(
         if (step.arrived || step.lost) show(step.banner, if (step.arrived) "face-party" else "face-think") else {
             show(step)
             mark(location, step.heading)
-            follow(location, step.heading)
+            if (aids.following) follow(location, step.heading)
+            if (how != By.Walk) aids.update(location, step.at)
         }
         step.say?.let(::say)
         // The banner says he has arrived; the button is left to close it.
@@ -224,6 +231,9 @@ class Navigator(
         mark(location, 0.0)
         if (guide == null) find(location)
     }
+
+    /** For the tests. */
+    internal val cameraWarning get() = aids.warning
 
     /** What the banner says, for the tests. */
     internal val words get() = gap.text.toString()
@@ -247,6 +257,7 @@ class Navigator(
                     return@runOnUiThread
                 }
                 draw(way.line)
+                if (by != By.Walk) aids.way(Cameras.along(Cameras.load(activity), way.line))
                 guide = Guide(way, by, Lang.rw)
                 val minutes = duration(way.seconds)
                 at(from)
@@ -257,6 +268,7 @@ class Navigator(
 
     /** Stops listening to the position. */
     private fun finish() {
+        aids.hide()
         positions?.stop()
         positions = null
         guide = null

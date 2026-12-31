@@ -14,11 +14,14 @@ class Way(val meters: Double, val seconds: Double, val line: DoubleArray, val tu
           /** Metres at the far end that are off any road: from the roadside to the door. */
           val onFoot: Double = 0.0,
     /** The road the last stretch of the way searched is on. */
-    val street: String = "")
+    val street: String = "",
+    /** Set when the search ends on a roundabout, its way out still to be taken. */
+    internal val ring: Ring? = null,)
 
 private const val WALK_SPEED = 1.25 // metres a second
 private const val FASTEST = 60 / 3.6
 private const val MOTO = 1.1
+private const val ROUNDABOUT = 16
 private const val UNPAVED = 8
 private const val CELL = 0.004
 /** A bus stop farther than this from a junction is left on a straight line. */
@@ -75,6 +78,13 @@ class Router(private val file: ByteBuffer) {
     private fun shapeStart(e: Int) = if (e == edges) pointsCount else file.getInt(edgesAt + e * EDGE + 16)
     private fun kmh(e: Int) = file.get(edgesAt + e * EDGE + 20).toInt()
     private fun flags(e: Int) = file.get(edgesAt + e * EDGE + 21).toInt()
+    private fun round(e: Int) = flags(e) and ROUNDABOUT != 0
+
+    /** How many ways lead out of a roundabout at junction [n]. */
+    private fun exits(n: Int) = (first(n) until first(n + 1)).count {
+        val e = link(it)
+        !round(e) && flags(e) and (if (from(e) == n) 2 else 4) != 0
+    }
     /** The stretches at junction n are links first(n) until first(n + 1). */
     private fun first(n: Int) = file.getInt(firstAt + n * 4)
     private fun link(i: Int) = file.getInt(linksAt + i * 4)
@@ -253,7 +263,11 @@ class Router(private val file: ByteBuffer) {
         val turns = ArrayList(way.turns)
         val size = way.line.size
         val on = along.firstOrNull { PlaceSearch.meters(along[0].first / 1e6, along[0].second / 1e6, it.first / 1e6, it.second / 1e6) > 1.0 }
-        if (size >= 4 && on != null && first(node + 1) - first(node) > 2) {
+        val ring = way.ring
+        if (ring != null && !round(door.edge)) {
+            ring.exits += exits(node)
+            turns.add(ring.left(name(street(door.edge))))
+        } else if (size >= 4 && on != null && first(node + 1) - first(node) > 2) {
             val before = (way.line[size - 4] * 1e6).toInt() to (way.line[size - 3] * 1e6).toInt()
             turnKind(bearing(before, along[0]), bearing(along[0], on))?.let {
                 turns.add(Turn(
@@ -368,13 +382,20 @@ class Router(private val file: ByteBuffer) {
         var unpaved = 0.0
         var before: List<Pair<Int, Int>>? = null
         var was = ""
+        var ring: Ring? = null
         for (state in path) {
             val points = points(state)
             val e = state shr 1
             val junction = if (state and 1 == 0) from(e) else to(e)
             // Only a real junction needs saying; a bend in the road does not.
             before?.let { earlier ->
-                if (first(junction + 1) - first(junction) > 2) {
+                ring?.let { it.exits += exits(junction) }
+                if (round(e)) {
+                    if (ring == null) ring = Ring(meters, points[0].first / 1e6, points[0].second / 1e6, was)
+                } else if (ring != null) {
+                    turns.add(ring!!.left(name(street(e))))
+                    ring = null
+                } else if (first(junction + 1) - first(junction) > 2) {
                     turnKind(bearing(earlier[earlier.size - 2], earlier.last()), bearing(points[0], points[1]))?.let {
                         turns.add(Turn(
                             it, meters, name(street(e)), points[0].first / 1e6, points[0].second / 1e6,
@@ -393,6 +414,12 @@ class Router(private val file: ByteBuffer) {
             before = points
             was = name(street(e))
         }
-        return Way(meters, seconds, line.toDoubleArray(), turns, unpaved, street = was)
+        return Way(meters, seconds, line.toDoubleArray(), turns, unpaved, street = was, ring = ring)
     }
+}
+
+/** A roundabout being gone round: where it was entered and how many ways out have been passed. */
+internal class Ring(private val at: Double, private val lat: Double, private val lon: Double, private val was: String) {
+    var exits = 0
+    fun left(onto: String) = Turn(Turning.Roundabout, at, onto, lat, lon, was = was, exit = exits.coerceAtLeast(1))
 }

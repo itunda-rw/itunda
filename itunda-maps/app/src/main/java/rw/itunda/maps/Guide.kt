@@ -6,7 +6,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-enum class Turning { Left, Right, BackLeft, BackRight, Around }
+enum class Turning { Left, Right, BackLeft, BackRight, Around, Roundabout }
 
 /**
  * Turn [at] so many metres along the way, onto [onto] (empty when the road has no name). [lat] and [lon] are the
@@ -16,6 +16,8 @@ data class Turn(
     val kind: Turning, val at: Double, val onto: String, val lat: Double = 0.0, val lon: Double = 0.0, val by: String = "",
     /** The road being left, and the compass headings into and out of the junction. */
     val was: String = "", val before: Double = 0.0, val after: Double = 0.0,
+    /** At a roundabout: which way out, counting from where it is entered. */
+    val exit: Int = 0,
 )
 
 /**
@@ -27,7 +29,8 @@ internal fun tidy(turns: List<Turn>, close: Double): List<Turn> {
     var i = 0
     while (i < turns.size) {
         var j = i
-        while (j + 1 < turns.size && turns[j + 1].at - turns[j].at < close && turns[j + 1].at - turns[i].at < close * 2.5) j++
+        // A roundabout is one instruction of its own and is never folded into its neighbours.
+        while (turns[i].exit == 0 && j + 1 < turns.size && turns[j + 1].exit == 0 && turns[j + 1].at - turns[j].at < close && turns[j + 1].at - turns[i].at < close * 2.5) j++
         val first = turns[i]
         val last = turns[j]
         if (i == j) out.add(first) else {
@@ -58,6 +61,14 @@ internal fun turnKind(before: Double, after: Double): Turning? {
     }
 }
 
+private fun nth(n: Int) = "$n" + when {
+    n % 100 in 11..13 -> "th"
+    n % 10 == 1 -> "st"
+    n % 10 == 2 -> "nd"
+    n % 10 == 3 -> "rd"
+    else -> "th"
+}
+
 fun turnWords(turn: Turn, rw: Boolean): String {
     val what = when (turn.kind) {
         Turning.Left -> if (rw) "kata ibumoso" else "turn left"
@@ -65,6 +76,7 @@ fun turnWords(turn: Turn, rw: Boolean): String {
         Turning.BackLeft -> if (rw) "kata cyane ibumoso" else "turn sharp left"
         Turning.BackRight -> if (rw) "kata cyane iburyo" else "turn sharp right"
         Turning.Around -> if (rw) "hindukira" else "turn around"
+        Turning.Roundabout -> if (rw) "ku muzunguruko, sohokera ahantu ha ${turn.exit}" else "at the roundabout, take the ${nth(turn.exit)} exit"
     }
     val where = if (turn.by.isEmpty()) what else if (rw) "$what hafi ya ${turn.by}" else "$what by ${turn.by}"
     return when {
@@ -92,7 +104,7 @@ class Guide(private val way: Way, how: By, private val rw: Boolean) {
     private val told = HashSet<Pair<Int, Boolean>>()
     private var astray = 0
 
-    /** [gap] metres to [turn] (null for the destination); [left] and [seconds] to the end; [heading] of the road here. */
+    /** [gap] metres to [turn] (null for the destination); [left] and [seconds] to the end; [heading] of the road here. [at] metres done. */
     data class Step(
         val banner: String,
         val say: String? = null,
@@ -103,6 +115,9 @@ class Guide(private val way: Way, how: By, private val rw: Boolean) {
         val left: Double = 0.0,
         val seconds: Double = 0.0,
         val heading: Double = 0.0,
+        val at: Double = 0.0,
+        /** The turn that follows close behind the next one. */
+        val then: Turn? = null,
     )
 
     /** The compass direction of the line where they are. */
@@ -163,6 +178,9 @@ class Guide(private val way: Way, how: By, private val rw: Boolean) {
             }
         }
         val seconds = if (total > 0) way.seconds * (left / total) else 0.0
-        return Step(banner, say, turn = turn, gap = round(gap).toDouble(), left = left, seconds = seconds, heading = heading(at))
+        return Step(
+            banner, say, turn = turn, gap = round(gap).toDouble(), left = left, seconds = seconds, heading = heading(at), at = at,
+            then = turn?.let { first -> way.turns.getOrNull(index + 1)?.takeIf { it.at - first.at < early } },
+        )
     }
 }
