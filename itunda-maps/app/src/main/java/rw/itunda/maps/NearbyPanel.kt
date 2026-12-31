@@ -203,9 +203,9 @@ class NearbyPanel(
         val me = here()?.takeIf { PlaceSearch.meters(it.first, it.second, at.latitude, at.longitude) < 3_000 }
         val from = near?.let { it.lat to it.lon } ?: me ?: (at.latitude to at.longitude)
         val whose = if (me != null) t("you", "aho uri") else t("the map's centre", "hagati y'ikarita")
-        title.text = if (found.isEmpty()) Art.lead(context, "face-sad", t("None on the map within 20 km", "Nta na kimwe kiri ku ikarita muri km 20"), 22)
-        else heading ?: t("${found.size} places, nearest to $whose first", "Ahantu ${found.size}, uhereye hafi ya $whose")
-        val inOrder = if (ordered) found else found.sortedBy { PlaceSearch.meters(from.first, from.second, it.lat, it.lon) }
+        title.text = if (spots.isEmpty()) Art.lead(context, "face-sad", t("None on the map within 20 km", "Nta na kimwe kiri ku ikarita muri km 20"), 22)
+        else heading ?: t("${spots.size} places, nearest to $whose first", "Ahantu ${spots.size}, uhereye hafi ya $whose")
+        val inOrder = if (ordered) spots else spots.sortedBy { PlaceSearch.meters(from.first, from.second, it.lat, it.lon) }
         found = inOrder
         mark(found)
         inOrder.forEach { spot ->
