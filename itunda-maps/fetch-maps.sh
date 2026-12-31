@@ -62,7 +62,7 @@ for set in health:Health_facilities education:Education_facilities culture:Cultu
     gov="$gov ${set%:*}=$file"
 done
 # shellcheck disable=SC2086
-for layer in banks tourism trade office memorial airport; do gov="$gov $layer=$KEPT/$layer.geojson"; done
+for layer in tourism trade office memorial airport; do gov="$gov $layer=$KEPT/$layer.geojson"; done
 PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-7.db" "$OUT/more-5.geojson" $gov
 python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"

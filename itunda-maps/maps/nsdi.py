@@ -18,7 +18,6 @@ ROOT = "https://geodata.rw/server/rest/services/"
 VILLAGES = "village_boundary"
 LAYERS = {
     "villages2022": VILLAGES,
-    "banks": "basemap/Banks",
     "tourism": "basemap/Tourism_POI",
     "trade": "basemap/Trade_centre",
     "office": "basemap/District_office",

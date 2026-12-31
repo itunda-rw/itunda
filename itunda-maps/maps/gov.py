@@ -28,9 +28,8 @@ ALIKE = {
     "religion": {"place_of_worship"},
     "sport": {"stadium", "sports_centre", "pitch"},
     "industry": {"industrial"},
-    "banks": {"bank", "atm"},
     "tourism": {"attraction", "museum", "monument", "viewpoint", "hotel", "guest_house", "park"},
-    "trade": {"marketplace"},
+    "trade": {"marketplace", "trading_centre"},
     "office": {"government", "townhall"},
     "memorial": {"memorial", "monument", "museum", "attraction"},
     "airport": {"aerodrome"},
@@ -41,6 +40,17 @@ def plain(text):
     return "".join(c for c in text.lower() if c.isalnum())
 
 
+def points_of(coordinates):
+    """Every [lon, lat] in GeoJSON coordinates, however deeply nested; nothing for an empty or missing shape."""
+    if not coordinates:
+        return
+    if isinstance(coordinates[0], (int, float)):
+        yield coordinates
+        return
+    for part in coordinates:
+        yield from points_of(part)
+
+
 def records(path):
     """Yields (fields with lower-case names, lat, lon) for each thing in a GeoJSON file or an archive of shapefiles."""
     if path.endswith(".geojson"):
@@ -48,14 +58,9 @@ def records(path):
             found = json.load(file)["features"]
         print("GOV FIELDS:", path.rsplit("/", 1)[-1], len(found), found[0]["properties"] if found else {})
         for feature in found:
-            shape = feature.get("geometry")
-            if not shape:
-                continue
-            corners = shape["coordinates"]
-            while isinstance(corners[0], list) and isinstance(corners[0][0], list):
-                corners = [c for part in corners for c in part]
-            if not isinstance(corners[0], list):
-                corners = [corners]
+            corners = list(points_of((feature.get("geometry") or {}).get("coordinates")))
+            if not corners:
+                continue  # listed, but nowhere
             xs, ys = [c[0] for c in corners], [c[1] for c in corners]
             fields = {k.lower(): str(v).strip() for k, v in feature["properties"].items() if v is not None}
             yield fields, (min(ys) + max(ys)) / 2, (min(xs) + max(xs)) / 2
@@ -87,7 +92,7 @@ def records(path):
 
 
 def name_of(fields):
-    for key in ("name", "facility_n", "facility", "fac_name", "school_nam", "schoolname", "school", "site_name", "sitename"):
+    for key in ("name", "tradename", "facility_n", "facility", "fac_name", "school_nam", "schoolname", "school", "site_name", "sitename"):
         if fields.get(key):
             return fields[key]
     return next((v for k, v in fields.items() if v and ("name" in k or k.startswith("nom")) and not any(
@@ -108,6 +113,9 @@ def tidy(text):
 def titled(group, name, fields):
     """A health facility is listed by its place alone ("NYAMATA"), so its sort is said after it."""
     sort = fields.get("type") or fields.get("layer") or ""
+    if group == "trade":
+        word = "Market" if sort.lower() == "with market" else "Trading Centre"
+        return tidy(name) if word.split()[0].lower() in name.lower() else tidy(name) + " " + word
     if group != "health" or not sort or any(
             word in plain(name) for word in ("hospital", "health", "clinic", "post", "pharmac", "centre", "center", "dispensary", "polyclinic")):
         return tidy(name)
@@ -121,7 +129,7 @@ def kind_of(group, name, fields):
     if group == "education":
         return "university" if "universit" in words or "college" in words or "polytechnic" in words else "school"
     return {"culture": "attraction", "religion": "place_of_worship", "sport": "sports_centre",
-            "industry": "industrial", "station": "bus_stop", "banks": "bank", "tourism": "attraction",
+            "industry": "industrial", "station": "bus_stop", "tourism": "attraction",
             "trade": "marketplace", "office": "government", "memorial": "memorial", "airport": "aerodrome"}[group]
 
 
@@ -158,6 +166,8 @@ def main(places, more, sources):
                 counts[group + " already there"] += 1
                 continue
             kind = kind_of(group, name, fields)
+            if group == "trade" and fields.get("type", "").lower() != "with market":
+                kind = "trading_centre"
             street = ", ".join(x for x in (fields.get("village"), fields.get("sector"), fields.get("district")) if x)
             cursor = db.execute("INSERT INTO places VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                 (name, "", kind, round(lat, 5), round(lon, 5), key, "", "", "", "", street))
