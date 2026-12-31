@@ -89,9 +89,10 @@ class MapDeviceTest {
             scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {}; it.find.tapShortcut(0) }
             scenario.onActivity { assertTrue("Set home did not ask for a spot", it.chooser.shown); it.move(-1.9500, 30.0590, 17.0) }
             Thread.sleep(5_000)
-            scenario.onActivity { it.chooser.choose() }
+            var stood = 0.0 to 0.0
+            scenario.onActivity { it.chooser.under()!!.let { at -> stood = at.latitude to at.longitude }; it.chooser.choose() }
             val home = SavedPlaces.all(context).firstOrNull { it.tag == SavedPlaces.HOME }?.spot
-            assertTrue("home was not saved where the pin stood: $home", home != null && PlaceSearch.meters(home.lat, home.lon, -1.9500, 30.0590) < 5)
+            assertTrue("home was not saved where the pin stood: $home", home != null && PlaceSearch.meters(home.lat, home.lon, stood.first, stood.second) < 2)
             scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {} }
             shot("home-set")
             scenario.onActivity { it.find.close() }
