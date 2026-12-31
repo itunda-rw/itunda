@@ -49,6 +49,7 @@ fun kindName(kind: String): String = when (kind) {
     "restaurant", "fast_food" -> t("Restaurant", "Resitora")
     "supermarket", "convenience", "mall", "department_store" -> t("Shop", "Iduka")
     "marketplace" -> t("Market", "Isoko")
+    "plot" -> t("Registered plot", "Ikibanza")
     "trading_centre" -> t("Trading centre", "Santere y'ubucuruzi")
     "aerodrome" -> t("Airport", "Ikibuga cy'indege")
     "pharmacy" -> t("Pharmacy", "Farumasi")

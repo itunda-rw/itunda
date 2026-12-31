@@ -55,6 +55,7 @@ object Areas {
         val level = when (spot.kind) {
             "umudugudu" -> return at(context, spot.lat, spot.lon)?.second
             "sector", "district" -> spot.kind
+            "plot" -> return Parcels.outline(spot.name.removePrefix("UPI "))
             else -> return null
         }
         val key = PlaceSearch.plain(spot.name.replace(Regex("(?i)\\b(sector|district|umurenge|akarere)\\b"), ""))

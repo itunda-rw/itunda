@@ -131,4 +131,23 @@ class MapsTest {
     fun `a journey between towns is charged by the kilometre`() {
         assertEquals(3867, Fares.intercityBus(93_000.0))
     }
+
+    @Test
+    fun `a house code leads back to the house`() {
+        assertTrue(PlusCode.of(47.365590, 8.524997).startsWith("8FVC9G8F+6X"))
+        val (lat, lon) = PlusCode.read(PlusCode.of(-1.95, 30.059))!!
+        assertTrue(PlaceSearch.meters(lat, lon, -1.95, 30.059) < 4.0)
+        assertEquals(null, PlusCode.read("kigali"))
+        assertEquals(-1.95 to 30.059, coordinates("-1.95, 30.059"))
+        assertEquals(null, coordinates("12.5, 30.0"))
+    }
+
+    @Test
+    fun `a plot number is read however it is padded`() {
+        assertEquals("1/02/09/02/9430", Parcels.upi("1/2/9/2/9430"))
+        assertEquals("Gasabo", Parcels.district("1/02/09/02/9430"))
+        assertEquals("Kigali_Parcels", Parcels.service("Gasabo"))
+        assertEquals("Rubavu_Parcels", Parcels.service(Parcels.district("3/03/01/01/5")!!))
+        assertEquals(null, Parcels.upi("KG 11 Ave"))
+    }
 }

@@ -140,6 +140,20 @@ class MapDeviceTest {
             scenario.onActivity { edges = it.border.size }
             assertTrue("a pressed point got no village outline", edges > 0)
             shot("address")
+            // The plot under that point, then the same plot by its number. The registry may not answer a test
+            // machine, so what it said is photographed rather than demanded.
+            val plot = runCatching { Parcels.at(context, -1.9500, 30.0590) }
+            val words = plot.fold({ it?.upi ?: "none here" }, { "failed: $it" })
+            scenario.onActivity { it.select(Spot("Registry said: $words", "", "pin", -1.9500, 30.0590)) }
+            Thread.sleep(3_000)
+            shot("registry")
+            plot.getOrNull()?.let {
+                val again = PlaceSearch.find(context, it.upi, null)
+                assertEquals("the plot was not found again by its number", 1, again.size)
+                scenario.onActivity { activity -> activity.select(again.first()) }
+                Thread.sleep(5_000)
+                shot("plot")
+            }
             val district = PlaceSearch.find(context, "Gasabo", null).first { it.kind == "district" }
             scenario.onActivity { it.select(district) }
             Thread.sleep(5_000)

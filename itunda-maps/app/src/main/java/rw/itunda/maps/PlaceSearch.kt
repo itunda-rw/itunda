@@ -41,11 +41,34 @@ object PlaceSearch {
 
     /** Call off the main thread. Exact names are fetched first, so a common word cannot crowd them out. */
     fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> {
+        typed(context, query)?.let { return it }
         val wanted = plain(query)
         if (wanted.length < 2) return emptyList()
         val exact = query(context, "key = ?1 OR english_key = ?1 LIMIT 300", arrayOf(wanted))
         val more = query(context, "instr(key, ?1) > 0 OR instr(english_key, ?1) > 0 LIMIT 600", arrayOf(wanted))
         return rank((exact + more).distinct().map(::names), query, near)
+    }
+
+    @Volatile
+    private var latest = ""
+
+    /** A plot number, a Plus Code or coordinates name one spot; null for ordinary words. */
+    private fun typed(context: Context, query: String): List<Spot>? {
+        latest = query
+        Parcels.upi(query)?.let { number ->
+            // The last digits may still be coming: the server is asked once the typing has stopped.
+            Thread.sleep(800)
+            if (latest != query) return emptyList()
+            val plot = runCatching { Parcels.find(number) }.getOrNull() ?: return emptyList()
+            val ring = plot.outline.first()
+            val lat = (0 until ring.size step 2).map { ring[it] }.average()
+            val lon = (1 until ring.size step 2).map { ring[it] }.average()
+            val where = Areas.at(context, lat, lon)?.first?.let(::address).orEmpty()
+            return listOf(Spot("UPI ${plot.upi}", "", "plot", lat, lon, street = where))
+        }
+        val (lat, lon) = PlusCode.read(query) ?: coordinates(query) ?: return null
+        val where = Areas.at(context, lat, lon)?.first?.let(::address).orEmpty()
+        return listOf(Spot(query.trim().uppercase(), "", "pin", lat, lon, street = where))
     }
 
     /** The closest places of these kinds, within a few kilometres. Call off the main thread. */

@@ -263,6 +263,10 @@ class MapActivity : Activity() {
             runOnUiThread {
                 if (query != asked) return@runOnUiThread
                 results.removeAllViews()
+                // A plot number that brings nothing back deserves a word, not silence.
+                if (found.isEmpty() && Parcels.upi(query) != null) results.addView(
+                    looks.pill(t("Plot not found. Looking one up needs internet.", "Ikibanza nticyabonetse. Bisaba interineti."), 14f),
+                )
                 found.take(6).forEach { spot ->
                     // Many villages share a name: say which sector and district.
                     val more = listOfNotNull(kindName(spot.kind).ifEmpty { null }, spot.street.takeIf { spot.kind == "umudugudu" }, from?.let { distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) })
