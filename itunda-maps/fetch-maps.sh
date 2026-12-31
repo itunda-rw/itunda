@@ -72,17 +72,8 @@ for level in sector:DR0051758 district:DR0051757; do
 done
 SECTORS=$(find "$WORK/sector" -name '*.shp' | head -1)
 DISTRICTS=$(find "$WORK/district" -name '*.shp' | head -1)
-# The government's villages of 2024 are newer than the World Bank's of 2012, which stand in if they will not do.
-newer=
-if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 --max-filesize 400000000 -o "$WORK/gov-village.zip" \
-    "https://geoportal.mininfra.gov.rw/fileadmin/user_upload/Village_level_boundary.zip" &&
-    unzip -q -o "$WORK/gov-village.zip" -d "$WORK/gov-village"; then
-    newer=$(find "$WORK/gov-village" -name '*.shp' | head -1)
-fi
-[ -n "$newer" ] && PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-2.db" "$newer" "$SECTORS" "$DISTRICTS" || {
-    echo "AREAS: the government villages were not used"
-    PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-2.db" "$SHAPES" "$SECTORS" "$DISTRICTS"
-}
+# Not the Ministry geoportal's village file: it is GADM's, which may not be used commercially, and has no cells.
+PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-2.db" "$SHAPES" "$SECTORS" "$DISTRICTS"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/satellite.py "$OUT/satellite-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 rm -rf "$WORK"
 ls -l "$OUT"

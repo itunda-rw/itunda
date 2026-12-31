@@ -120,6 +120,11 @@ def main(places, more, sources):
             if not name or not (BOX[0] <= lat <= BOX[2] and BOX[1] <= lon <= BOX[3]):
                 counts[group + " unnamed or outside"] += 1
                 continue
+            # The file itself has lost its accented capital: "?glise".
+            name = name.replace("?glise", "\u00c9glise")
+            if "?" in name:
+                counts[group + " garbled"] += 1
+                continue
             name = titled(group, name, fields)
             gx, gy, key = int(lat * 100), int(lon * 100), plain(name)
             twin = any(
