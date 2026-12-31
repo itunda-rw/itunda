@@ -50,6 +50,36 @@ object Areas {
         }
     }
 
+    /** "Inyarurembo Kiyovu" or "Nkama, Rugerero, Rubavu": a village, then anything it belongs to. */
+    fun villages(context: Context, typed: String): List<Spot> {
+        val words = typed.split(Regex("[,\\s]+")).map(PlaceSearch::plain)
+            .filter { it.isNotEmpty() && it !in setOf("village", "cell", "sector", "district", "umudugudu", "akagari", "umurenge", "akarere", "wa", "ka") }
+        if (words.size < 2) return emptyList()
+        return open(context) { db ->
+            // A village's name may itself be several words, so the longest start that is one wins.
+            for (length in words.size - 1 downTo 1) {
+                val rest = words.drop(length)
+                val found = ArrayList<Spot>()
+                db.rawQuery(
+                    "SELECT name, cell, sector, district, south, west, north, east, shape FROM area WHERE level = 'village' AND key = ?",
+                    arrayOf(words.take(length).joinToString("")),
+                ).use { c ->
+                    while (c.moveToNext() && found.size < 6) {
+                        val area = Area(c.getString(0), c.getString(1), c.getString(2), c.getString(3))
+                        val belongs = PlaceSearch.plain(area.cell + " " + area.sector + " " + area.district)
+                        if (rest.all { it in belongs }) {
+                            val lat = (c.getDouble(4) + c.getDouble(6)) / 2
+                            val lon = (c.getDouble(5) + c.getDouble(7)) / 2
+                            found.add(Spot(area.village, "", "umudugudu", lat, lon, street = address(area)))
+                        }
+                    }
+                }
+                if (found.isNotEmpty()) return@open found
+            }
+            emptyList()
+        }.orEmpty()
+    }
+
     /** The edge of the village, sector or district that a search result stands for; null for anything else. */
     fun outline(context: Context, spot: Spot): Outline? {
         val level = when (spot.kind) {
@@ -79,3 +109,9 @@ fun whole(outline: Outline): DoubleArray = DoubleArray(outline.sumOf { it.size }
         at += ring.size
     }
 }
+
+/** An address as it is given here: the road, then village, cell, sector and district. Off the main thread. */
+fun fullAddress(context: Context, lat: Double, lon: Double): String = listOfNotNull(
+    runCatching { MapStore.router(context)?.streetAt(lat, lon) }.getOrNull()?.ifEmpty { null },
+    Areas.at(context, lat, lon)?.first?.let(::address),
+).joinToString(", ")

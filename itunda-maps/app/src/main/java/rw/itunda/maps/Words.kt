@@ -75,3 +75,10 @@ fun address(area: Area): String = listOf(
     t("${area.sector} sector", "Umurenge wa ${area.sector}"),
     t("${area.district} district", "Akarere ka ${area.district}"),
 ).joinToString(", ")
+
+/** When one would leave now and get there, on Rwanda's clock: "14:05–14:17". */
+fun clock(seconds: Double): String {
+    val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Kigali") }
+    val now = System.currentTimeMillis()
+    return format.format(now) + "–" + format.format(now + (seconds * 1000).toLong())
+}

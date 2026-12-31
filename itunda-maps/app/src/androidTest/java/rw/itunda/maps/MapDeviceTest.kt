@@ -140,6 +140,14 @@ class MapDeviceTest {
             scenario.onActivity { edges = it.border.size }
             assertTrue("a pressed point got no village outline", edges > 0)
             shot("address")
+            val address = fullAddress(context, -1.9500, 30.0590)
+            assertTrue("no road in the address: $address", address.indexOf(" village") > 2)
+            val village = PlaceSearch.find(context, "Inyarurembo Kiyovu", null)
+            assertTrue("an address typed did not find its village", village.any { it.kind == "umudugudu" })
+            // The way ends at the door itself, not at a junction near it.
+            val there = MapStore.router(context)!!.route(-1.9441, 30.0619, -1.9500, 30.0590, By.Moto)!!
+            val end = there.line.size
+            assertTrue(PlaceSearch.meters(there.line[end - 2], there.line[end - 1], -1.9500, 30.0590) <= 6.0)
             // The plot under that point, then the same plot by its number. The registry may not answer a test
             // machine, so what it said is photographed rather than demanded.
             val plot = runCatching { Parcels.at(context, -1.9500, 30.0590) }

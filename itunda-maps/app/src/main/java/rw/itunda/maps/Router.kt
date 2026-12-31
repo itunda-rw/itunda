@@ -10,7 +10,9 @@ enum class By { Moto, Drive, Walk }
 enum class Prefer { Fastest, Paved, Shortest }
 
 /** A way there: how far, how long, the line to draw as lat, lon pairs, and where to turn. */
-class Way(val meters: Double, val seconds: Double, val line: DoubleArray, val turns: List<Turn> = emptyList(), val unpaved: Double = 0.0)
+class Way(val meters: Double, val seconds: Double, val line: DoubleArray, val turns: List<Turn> = emptyList(), val unpaved: Double = 0.0,
+          /** Metres at the far end that are off any road: from the roadside to the door. */
+          val onFoot: Double = 0.0)
 
 private const val WALK_SPEED = 1.25 // metres a second
 private const val FASTEST = 60 / 3.6
@@ -109,6 +111,55 @@ class Router(private val file: ByteBuffer) {
         return best.takeIf { it >= 0 && meters(it, lat, lon) <= REACH }
     }
 
+    /** The nearest point of any road to somewhere: on stretch [edge], after its point number [after]. */
+    private class Kerb(val edge: Int, val after: Int, val lat: Int, val lon: Int, val meters: Double)
+
+    private fun kerb(lat: Double, lon: Double, how: By?, named: Boolean, within: Double): Kerb? {
+        val y = lat * 1e6
+        val x = lon * 1e6
+        val squeeze = cos(Math.toRadians(lat))
+        var found: Kerb? = null
+        var closest = Double.MAX_VALUE
+        for (e in 0 until edges) {
+            val a = from(e)
+            val b = to(e)
+            // Stretches that start a long way off cannot come near.
+            if (kotlin.math.abs(lat(a) - y) > 100_000 || kotlin.math.abs(lon(a) - x) > 100_000) continue
+            if (named && street(e) < 0) continue
+            if (how != null) {
+                val bit = if (how == By.Walk) 1 else 2
+                if (flags(e) and (if (how == By.Walk) 1 else 6) == 0) continue
+                if (file.get(mainAt + a).toInt() and bit == 0 || file.get(mainAt + b).toInt() and bit == 0) continue
+            }
+            var py = lat(a)
+            var px = lon(a)
+            val first = shapeStart(e)
+            val last = shapeStart(e + 1)
+            for (p in first..last) {
+                val qy = if (p == last) lat(b) else file.getInt(shapeAt + p * 8)
+                val qx = if (p == last) lon(b) else file.getInt(shapeAt + p * 8 + 4)
+                val dy = (qy - py).toDouble()
+                val dx = (qx - px) * squeeze
+                val long = dx * dx + dy * dy
+                val t = if (long == 0.0) 0.0 else (((x - px) * squeeze * dx + (y - py) * dy) / long).coerceIn(0.0, 1.0)
+                val ny = py + (qy - py) * t
+                val nx = px + (qx - px) * t
+                val off = (ny - y) * (ny - y) + (nx - x) * squeeze * (nx - x) * squeeze
+                if (off < closest) {
+                    closest = off
+                    found = Kerb(e, p - first, ny.toInt(), nx.toInt(), PlaceSearch.meters(ny / 1e6, nx / 1e6, lat, lon))
+                }
+                py = qy
+                px = qx
+            }
+        }
+        return found?.takeIf { it.meters <= within }
+    }
+
+    /** The name of the road a place is on, such as "KN 59 Street": the first line of its address. */
+    @Synchronized
+    fun streetAt(lat: Double, lon: Double): String = kerb(lat, lon, null, named = true, within = 80.0)?.let { name(street(it.edge)) }.orEmpty()
+
     /**
      * The quickest way (A*), or null when either end is off the map or there is no way through. It searches
      * stretches in a direction (edge * 2, plus 1 when driven backwards), so that a banned turn can be refused.
@@ -117,8 +168,13 @@ class Router(private val file: ByteBuffer) {
     fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, how: By, prefer: Prefer = Prefer.Fastest): Way? {
         if (how == By.Walk && PlaceSearch.meters(fromLat, fromLon, toLat, toLon) > LONGEST_WALK) return null
         val start = nearest(fromLat, fromLon, how) ?: return null
-        val end = nearest(toLat, toLon, how) ?: return null
-        if (start == end) return Way(0.0, 0.0, doubleArrayOf(lat(start) / 1e6, lon(start) / 1e6))
+        val door = kerb(toLat, toLon, how, named = false, within = REACH) ?: return null
+        // Its stretch can be entered from whichever end the traffic allows.
+        val ahead = how == By.Walk || flags(door.edge) and 2 != 0
+        val back = how == By.Walk || flags(door.edge) and 4 != 0
+        val ends = listOfNotNull(from(door.edge).takeIf { ahead }, to(door.edge).takeIf { back })
+        fun arrived(node: Int) = node in ends
+        if (arrived(start)) return finish(Way(0.0, 0.0, doubleArrayOf(lat(start) / 1e6, lon(start) / 1e6)), start, door, toLat, toLon, how)
         val cost = FloatArray(edges * 2) { Float.MAX_VALUE }
         val came = IntArray(edges * 2) { -1 }
         val done = BooleanArray(edges * 2)
@@ -128,8 +184,8 @@ class Router(private val file: ByteBuffer) {
         // For the shortest way the cost is metres; otherwise it is seconds.
         val short = prefer == Prefer.Shortest
         val top = if (short) 1.0 else if (how == By.Walk) WALK_SPEED else if (long) FASTEST / 1.6 else FASTEST * MOTO
-        val endLat = lat(end) / 1e6
-        val endLon = lon(end) / 1e6
+        val endLat = door.lat / 1e6
+        val endLon = door.lon / 1e6
         val open = PriorityQueue<Pair<Double, Int>>(64) { a, b -> a.first.compareTo(b.first) }
         fun leave(node: Int, arrivedBy: Int, sofar: Double) {
             for (i in first(node) until first(node + 1)) {
@@ -156,10 +212,29 @@ class Router(private val file: ByteBuffer) {
             if (done[state]) continue
             done[state] = true
             val head = if (state and 1 == 0) to(state shr 1) else from(state shr 1)
-            if (head == end) return way(state, came, how)
+            if (arrived(head)) return finish(way(state, came, how), head, door, toLat, toLon, how)
             leave(head, state, cost[state].toDouble())
         }
         return null
+    }
+
+    /** Carries a way that has reached one end of the last stretch along it to the kerb, and from there to the door. */
+    private fun finish(way: Way, node: Int, door: Kerb, lat: Double, lon: Double, how: By): Way {
+        val forward = node == from(door.edge)
+        val points = points(door.edge * 2 + if (forward) 0 else 1)
+        // How many of the stretch's points are passed before the kerb, coming from this end.
+        val passed = if (forward) door.after else points.size - 2 - door.after
+        val along = points.take(passed + 1) + (door.lat to door.lon)
+        val road = (1 until along.size).sumOf { PlaceSearch.meters(along[it - 1].first / 1e6, along[it - 1].second / 1e6, along[it].first / 1e6, along[it].second / 1e6) }
+        val line = ArrayList<Double>(way.line.toList())
+        for ((y, x) in along.drop(1)) { line.add(y / 1e6); line.add(x / 1e6) }
+        val off = door.meters.takeIf { it > 5.0 } ?: 0.0
+        if (off > 0) { line.add(lat); line.add(lon) }
+        val speed = if (how == By.Walk) WALK_SPEED else kmh(door.edge) / 3.6 * if (how == By.Moto) MOTO else 1.0
+        return Way(
+            way.meters + road + off, way.seconds + road / speed + off / WALK_SPEED, line.toDoubleArray(), way.turns,
+            way.unpaved + if (flags(door.edge) and UNPAVED != 0) road else 0.0, off,
+        )
     }
 
     /**

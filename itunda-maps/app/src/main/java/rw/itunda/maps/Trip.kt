@@ -7,6 +7,7 @@ fun Way.then(next: Way): Way = Way(
     line + next.line,
     turns + next.turns.map { it.copy(at = it.at + meters) },
     unpaved + next.unpaved,
+    next.onFoot,
 )
 
 /** A way from one point to another, by way of [via] when there is a stop to make. Null if either half cannot be found. */

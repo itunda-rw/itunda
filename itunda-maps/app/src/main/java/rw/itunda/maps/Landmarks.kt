@@ -23,5 +23,5 @@ internal fun landmark(around: List<Spot>, lat: Double, lon: Double): String =
 fun Way.withLandmarks(context: Context): Way = Way(
     meters, seconds, line,
     turns.map { turn -> turn.copy(by = runCatching { landmark(PlaceSearch.surveyed(context, turn.lat, turn.lon), turn.lat, turn.lon) }.getOrDefault("")) },
-    unpaved,
+    unpaved, onFoot,
 )

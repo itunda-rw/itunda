@@ -311,9 +311,10 @@ class MapActivity : Activity() {
             val near = runCatching {
                 PlaceSearch.nearest(applicationContext, lat, lon).minByOrNull { PlaceSearch.meters(lat, lon, it.lat, it.lon) }
             }.getOrNull()
-            val name = near?.let { t("Near ${it.name}", "Hafi ya ${it.name}") } ?: t("Dropped pin", "Aho wahisemo")
-            // The address as it is given here: village, cell, sector, district.
-            val address = Areas.at(applicationContext, lat, lon)?.first?.let { address(it) }.orEmpty()
+            // Named by its address, as far as there is one; else by what is beside it.
+            val address = fullAddress(applicationContext, lat, lon)
+            val name = address.split(", ").take(2).joinToString(", ").ifEmpty { null }
+                ?: near?.let { t("Near ${it.name}", "Hafi ya ${it.name}") } ?: t("Dropped pin", "Aho wahisemo")
             runOnUiThread { select(Spot(name, "", "pin", lat, lon, street = address)) }
         }
     }

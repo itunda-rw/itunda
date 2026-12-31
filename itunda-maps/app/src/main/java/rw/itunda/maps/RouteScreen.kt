@@ -262,7 +262,8 @@ class RouteScreen(
         if (ways.size > 1) bottom.addView(
             shares(ways.map { (p, one) -> chip("${p.words()}\n${duration(one.seconds)}", p == prefer) { prefer = p; offer() }.apply { gravity = Gravity.CENTER } }),
         )
-        bottom.addView(text("${duration(way.seconds)}  ·  ${distance(way.meters)}", 21f).apply { paint.isFakeBoldText = true }, below(8))
+        if (way.onFoot >= 30) bottom.addView(text(t("The last ${distance(way.onFoot)} is on foot, off the road.", "${distance(way.onFoot)} za nyuma ni n'amaguru."), 13f, looks.faint))
+        bottom.addView(text("${duration(way.seconds)}  ·  ${distance(way.meters)}  ·  ${clock(way.seconds)}", 19f).apply { paint.isFakeBoldText = true }, below(8))
         val dirt = if (way.unpaved < 100) t("no dirt road marked on the map", "nta muhanda w'igitaka ugaragara") else t("${distance(way.unpaved)} unpaved", "${distance(way.unpaved)} nta kaburimbo")
         bottom.addView(text("$dirt · ${t("estimate, without traffic", "ni ukugereranya")}", 13f, looks.faint))
         if (mode == Mode.Moto) bottom.addView(

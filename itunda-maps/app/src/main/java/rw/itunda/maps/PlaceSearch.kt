@@ -66,8 +66,8 @@ object PlaceSearch {
             val where = Areas.at(context, lat, lon)?.first?.let(::address).orEmpty()
             return listOf(Spot("UPI ${plot.upi}", "", "plot", lat, lon, street = where))
         }
-        val (lat, lon) = PlusCode.read(query) ?: coordinates(query) ?: return null
-        val where = Areas.at(context, lat, lon)?.first?.let(::address).orEmpty()
+        val (lat, lon) = PlusCode.read(query) ?: coordinates(query) ?: return Areas.villages(context, query).ifEmpty { null }
+        val where = fullAddress(context, lat, lon)
         return listOf(Spot(query.trim().uppercase(), "", "pin", lat, lon, street = where))
     }
 
