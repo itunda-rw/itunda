@@ -48,6 +48,8 @@ object SavedPlaces {
         write(context, "saved", if (had) rest else rest + Saved(tag, spot))
     }
 
+    fun forget(context: Context) = write(context, "recent", emptyList())
+
     fun recent(context: Context): List<Spot> = read(context, "recent").map { it.spot }
 
     fun looked(context: Context, spot: Spot) {

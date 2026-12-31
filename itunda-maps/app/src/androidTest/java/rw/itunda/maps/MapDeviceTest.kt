@@ -69,6 +69,16 @@ class MapDeviceTest {
             scenario.onActivity { count = it.nearby.count }
             assertTrue("no food in central Kigali", count > 0)
 
+            scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {} }
+            shot("search")
+            scenario.onActivity { it.find.type("kimironko") }
+            Thread.sleep(5_000)
+            var answers = 0
+            scenario.onActivity { answers = it.find.count }
+            assertTrue("the search page listed nothing", answers > 0)
+            shot("search-results")
+            scenario.onActivity { it.find.close() }
+
             val found = PlaceSearch.find(context, "kimironko", -1.9441 to 30.0619)
             assertTrue("Kimironko not found", found.isNotEmpty())
             scenario.onActivity { it.select(found.first()) }
@@ -81,6 +91,9 @@ class MapDeviceTest {
             }
             assertTrue("no way to Kimironko", ways > 0)
             shot("route")
+            var crowded = true
+            scenario.onActivity { crowded = it.routes.crowded }
+            assertTrue("the route panel covers the ways of going", !crowded)
             var corners = 0
             scenario.onActivity { corners = it.routes.ways.values.sumOf { way -> way.turns.count { turn -> turn.by.isNotEmpty() } } }
             assertTrue("no corner was named after anything", corners > 0)

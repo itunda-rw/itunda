@@ -6,10 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.RectF
 import android.location.LocationManager
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Gravity
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -41,7 +38,8 @@ class MapActivity : Activity() {
     private var map: MapLibreMap? = null
     private lateinit var looks: MapLooks
     private lateinit var search: EditText
-    private lateinit var results: LinearLayout
+    internal lateinit var find: SearchScreen
+        private set
     private lateinit var header: LinearLayout
     private lateinit var side: LinearLayout
     internal lateinit var tabs: Tabs
@@ -52,7 +50,6 @@ class MapActivity : Activity() {
     internal lateinit var nearby: NearbyPanel
         private set
     internal lateinit var navigator: Navigator
-    @Volatile private var asked = ""
     private var marked: List<Spot> = emptyList()
     private var line: DoubleArray? = null
     /** The edge of the area being looked at. */
@@ -107,21 +104,16 @@ class MapActivity : Activity() {
             setPadding(dp(18), dp(14), dp(18), dp(14))
             background = looks.rounded(looks.card)
             elevation = dp(5).toFloat()
-            setOnFocusChangeListener { _, focused -> if (focused && text.isBlank()) remembered() }
-            setOnClickListener { if (text.isBlank()) remembered() }
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) = look(s.toString())
-            })
         }
-        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        search.isFocusable = false
+        search.setOnClickListener {
+            find.open(search.hint.toString(), around = ::around) { spot -> spot?.let(::select) }
+        }
         header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipToPadding = false
             addView(search, LinearLayout.LayoutParams(-1, -2))
             addView(HorizontalScrollView(this@MapActivity).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; addView(chips()) })
-            addView(results, LinearLayout.LayoutParams(-1, -2))
         }
         side = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -149,7 +141,8 @@ class MapActivity : Activity() {
         sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
-        routes = RouteScreen(this, looks, root, ::here, ::drawRoute, ::guide) { clearMap() }
+        find = SearchScreen(this, looks, root, ::here)
+        routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
             clearMap()
         }
@@ -229,58 +222,9 @@ class MapActivity : Activity() {
         map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), zoom))
     }
 
-    private fun hideKeyboard() {
-        search.clearFocus()
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
-    }
-
-    private fun row(words: CharSequence, spot: Spot) = looks.pill("", 16f).apply {
-        text = words
-        gravity = Gravity.START
-        setPadding(looks.dp(18), looks.dp(13), looks.dp(18), looks.dp(13))
-        setOnClickListener { search.clearFocus(); search.setText(""); select(spot) }
-        results.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = looks.dp(4) })
-    }
-
-    /** Before anything is typed: home, work, saved places and the last few looked at. */
-    private fun remembered() {
-        results.removeAllViews()
-        val saved = SavedPlaces.all(this).take(6)
-        saved.forEach { (tag, spot) ->
-            val label = when (tag) { SavedPlaces.HOME -> t("Home", "Mu rugo") + "  ·  "; SavedPlaces.WORK -> t("Work", "Ku kazi") + "  ·  "; else -> "" }
-            row(Art.lead(this, SavedPlaces.art(tag), label + spot.name), spot)
-        }
-        SavedPlaces.recent(this).filter { recent -> saved.none { it.spot.name == recent.name } }.take(8 - saved.size)
-            .forEach { row(Art.lead(this, "clock", it.name), it) }
-    }
-
-    private fun look(query: String) {
-        asked = query
-        if (query.isBlank()) return if (search.hasFocus()) remembered() else results.removeAllViews()
-        val from = here()
-        thread {
-            val found = runCatching { PlaceSearch.find(applicationContext, query, from) }.getOrDefault(emptyList())
-            runOnUiThread {
-                if (query != asked) return@runOnUiThread
-                results.removeAllViews()
-                // A plot number that brings nothing back deserves a word, not silence.
-                if (found.isEmpty() && Parcels.upi(query) != null) results.addView(
-                    looks.pill(t("Plot not found. Looking one up needs internet.", "Ikibanza nticyabonetse. Bisaba interineti."), 14f),
-                )
-                found.take(6).forEach { spot ->
-                    // Many villages share a name: say which sector and district.
-                    val more = listOfNotNull(kindName(spot.kind).ifEmpty { null }, spot.street.takeIf { spot.kind == "umudugudu" }, from?.let { distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) })
-                    row((listOf(spot.name) + more).joinToString("  ·  "), spot)
-                }
-            }
-        }
-    }
-
     /** A tap on something drawn on the map opens its card; a tap on bare map closes it. */
     private fun tapped(at: LatLng): Boolean {
         val loaded = map ?: return false
-        hideKeyboard()
-        results.removeAllViews()
         val point = loaded.projection.toScreenLocation(at)
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
@@ -349,10 +293,7 @@ class MapActivity : Activity() {
     }
 
     private fun open(spot: Spot) {
-        asked = ""
         nearby.hide()
-        results.removeAllViews()
-        hideKeyboard()
         tabs.close()
         redraw()
         // The card takes the bottom of the screen; the corner buttons would peek out from behind it.
@@ -362,9 +303,6 @@ class MapActivity : Activity() {
 
     /** The directions screen takes over from the search box and the card. */
     internal fun directions(from: Spot?, to: Spot?) {
-        hideKeyboard()
-        results.removeAllViews()
-        search.setText("")
         sheet.hide()
         nearby.hide()
         chrome(false)
@@ -372,9 +310,7 @@ class MapActivity : Activity() {
     }
 
     internal fun around(category: Category) {
-        hideKeyboard()
         tabs.close()
-        results.removeAllViews()
         sheet.hide()
         nearby.search(category)
     }
@@ -451,11 +387,11 @@ class MapActivity : Activity() {
     override fun onBackPressed() {
         when {
             navigator.stop() -> Unit
+            find.shown -> find.close()
             routes.shown -> routes.close()
             tabs.shown -> tabs.close()
             sheet.shown -> { sheet.hide(); clearMap() }
             nearby.shown -> clearMap()
-            results.childCount > 0 -> search.setText("").also { results.removeAllViews() }
             else -> super.onBackPressed()
         }
     }

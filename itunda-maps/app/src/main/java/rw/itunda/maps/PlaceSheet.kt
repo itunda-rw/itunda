@@ -64,7 +64,7 @@ class PlaceSheet(
         view.addView(head)
         photo(place)
         val far = from?.let { distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
-        view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.ifEmpty { null }, far).joinToString(" · "), 14f, looks.faint))
+        view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.takeIf { it.isNotEmpty() && '/' !in it && it != place.name }, far).joinToString(" · "), 14f, looks.faint))
         if (place.street.isNotEmpty()) detail(place.street, looks.text) {}
         // Rwanda's clock, wherever the phone thinks it is.
         val clock = Calendar.getInstance(TimeZone.getTimeZone("Africa/Kigali"))
@@ -76,7 +76,7 @@ class PlaceSheet(
         if (place.phone.isNotEmpty()) detail(t("Call", "Hamagara") + " " + place.phone, looks.accent) {
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
-        if (place.website.startsWith("http")) detail(place.website, looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
+        if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
         if (place.kind == "pin" || place.kind == "plot") house(place)
         view.addView(saveRow(place), after(10))
         if (place.kind == "bus_stop") buses(place)

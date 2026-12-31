@@ -1,0 +1,217 @@
+package rw.itunda.maps
+
+import android.app.Activity
+import android.text.Editable
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import kotlin.concurrent.thread
+
+private class Line(val spot: Spot, val art: String, val where: String)
+
+/**
+ * Searching takes the whole screen, as in Korean map apps: the box at the top, then what was looked for before,
+ * and each answer on two lines so that places with the same name can be told apart. The box under the map and
+ * both ends of a journey are chosen here.
+ */
+class SearchScreen(
+    private val activity: Activity,
+    private val looks: MapLooks,
+    root: FrameLayout,
+    private val here: () -> Pair<Double, Double>?,
+) {
+    private val page = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(looks.card)
+        elevation = looks.dp(12).toFloat()
+        visibility = View.GONE
+        isClickable = true
+    }
+    private val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val field = EditText(activity).apply {
+        isSingleLine = true
+        textSize = 17f
+        setTextColor(looks.text)
+        setHintTextColor(looks.faint)
+        background = null
+        imeOptions = EditorInfo.IME_ACTION_SEARCH
+        setPadding(looks.dp(8), looks.dp(14), looks.dp(8), looks.dp(14))
+    }
+    private var picked: (Spot?) -> Unit = {}
+    private var category: ((Category) -> Unit)? = null
+    private var yours = false
+    private var first: Spot? = null
+
+    val shown get() = page.visibility == View.VISIBLE
+
+    /** For the tests: how many answers are listed. */
+    internal var count = 0
+        private set
+
+    init {
+        val bar = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        bar.addView(sign("←", t("Back", "Subira inyuma"), ::close), LinearLayout.LayoutParams(looks.dp(48), looks.dp(48)))
+        bar.addView(field, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(sign("✕", t("Clear", "Siba")) { field.setText("") }, LinearLayout.LayoutParams(looks.dp(48), looks.dp(48)))
+        page.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        page.addView(rule(), LinearLayout.LayoutParams(-1, looks.dp(1)))
+        page.addView(ScrollView(activity).apply { addView(rows) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) = look(s.toString())
+        })
+        field.setOnEditorActionListener { _, _, _ -> first?.let(::choose); true }
+    }
+
+    /**
+     * [chosen] gets the place, or null for "Your location", which is only offered when [mine] is set. The
+     * everyday categories are offered when there is a [around] to show them on the map.
+     */
+    fun open(hint: String, mine: Boolean = false, around: ((Category) -> Unit)? = null, chosen: (Spot?) -> Unit) {
+        picked = chosen
+        category = around
+        yours = mine
+        field.hint = hint
+        page.visibility = View.VISIBLE
+        page.bringToFront()
+        if (field.text.isEmpty()) usual() else field.setText("")
+        field.requestFocus()
+        field.post { keyboard(true) }
+    }
+
+    fun close() {
+        keyboard(false)
+        field.clearFocus()
+        page.visibility = View.GONE
+    }
+
+    /** For the tests. */
+    internal fun type(words: String) = field.setText(words)
+
+    private fun keyboard(up: Boolean) {
+        val input = activity.getSystemService(InputMethodManager::class.java)
+        if (up) input.showSoftInput(field, 0) else input.hideSoftInputFromWindow(field.windowToken, 0)
+    }
+
+    private fun choose(spot: Spot?) {
+        close()
+        picked(spot)
+    }
+
+    private fun text(words: CharSequence, size: Float, color: Int = looks.text) = TextView(activity).apply {
+        text = words
+        textSize = size
+        setTextColor(color)
+    }
+
+    private fun sign(mark: String, says: String, tap: () -> Unit) = text(mark, 20f).apply {
+        gravity = Gravity.CENTER
+        contentDescription = says
+        setOnClickListener { tap() }
+    }
+
+    private fun rule() = View(activity).apply { setBackgroundColor(looks.soft) }
+
+    /** A flat row with a picture, a name and a quieter line under it. */
+    private fun row(art: String, name: String, under: String, tap: () -> Unit) {
+        val row = LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = looks.dp(56)
+            setPadding(looks.dp(16), looks.dp(10), looks.dp(16), looks.dp(10))
+            setOnClickListener { tap() }
+        }
+        row.addView(text(Art.lead(activity, art, "", 20), 16f, looks.faint), LinearLayout.LayoutParams(looks.dp(32), -2))
+        val words = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(text(name, 16f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        if (under.isNotEmpty()) words.addView(text(under, 13f, looks.faint).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+        rows.addView(row)
+        rows.addView(rule(), LinearLayout.LayoutParams(-1, looks.dp(1)).apply { marginStart = looks.dp(48) })
+    }
+
+    private fun far(spot: Spot) = here()?.let { distance(PlaceSearch.meters(it.first, it.second, spot.lat, spot.lon)) }
+
+    private fun art(kind: String) = CATEGORIES.firstOrNull { kind in it.kinds }?.art ?: "line-pin"
+
+    /** Before anything is typed. */
+    private fun usual() {
+        rows.removeAllViews()
+        count = 0
+        first = null
+        category?.let(::categories)
+        if (yours) row("line-compass", t("Your location", "Aho uri"), "") { choose(null) }
+        val saved = SavedPlaces.all(activity).take(6)
+        saved.forEach { (tag, spot) ->
+            val label = when (tag) { SavedPlaces.HOME -> t("Home", "Mu rugo"); SavedPlaces.WORK -> t("Work", "Ku kazi"); else -> "" }
+            row(SavedPlaces.art(tag), spot.name, listOfNotNull(label.ifEmpty { null }, far(spot)).joinToString(" · ")) { choose(spot) }
+        }
+        val recent = SavedPlaces.recent(activity).filter { past -> saved.none { it.spot.name == past.name } }
+        recent.forEach { spot -> row("clock", spot.name, listOfNotNull(kindName(spot.kind).ifEmpty { null }, far(spot)).joinToString(" · ")) { choose(spot) } }
+        if (recent.isNotEmpty()) rows.addView(text(t("Clear recent places", "Siba aho waherutse kureba"), 14f, looks.faint).apply {
+            gravity = Gravity.CENTER
+            minHeight = looks.dp(48)
+            setOnClickListener { SavedPlaces.forget(activity); usual() }
+        })
+        if (rows.childCount == 0 || (saved.isEmpty() && recent.isEmpty())) rows.addView(help(t(
+            "Type a place, a street such as KN 78 Street, a village with its cell, a house code or a plot number.",
+            "Andika ahantu, umuhanda, umudugudu n'akagari, code y'inzu cyangwa nimero y'ikibanza.",
+        )))
+    }
+
+    private fun help(words: String) = text(words, 14f, looks.faint).apply { setPadding(looks.dp(16), looks.dp(20), looks.dp(16), looks.dp(20)) }
+
+    private fun categories(show: (Category) -> Unit) {
+        val line = LinearLayout(activity).apply { setPadding(looks.dp(14), looks.dp(10), looks.dp(14), looks.dp(10)) }
+        CATEGORIES.forEach { one ->
+            val chip = looks.pill("", fill = looks.soft).apply {
+                text = Art.lead(activity, one.art, t(one.english, one.rw), 17)
+                elevation = 0f
+                setOnClickListener { close(); show(one) }
+            }
+            line.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
+        }
+        rows.addView(HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false; addView(line) })
+        rows.addView(rule(), LinearLayout.LayoutParams(-1, looks.dp(1)))
+    }
+
+    private fun look(query: String) {
+        if (!shown) return
+        if (query.isBlank()) return usual()
+        val near = here()
+        val app = activity.applicationContext
+        thread {
+            val found = runCatching { PlaceSearch.find(app, query, near) }.getOrDefault(emptyList()).take(20).map { spot ->
+                // Many places share a name: say which sector and district each is in.
+                val where = spot.street.takeIf { spot.kind == "umudugudu" || spot.kind == "pin" || spot.kind == "plot" }
+                    ?: listOfNotNull(spot.street.ifEmpty { null }, Areas.at(app, spot.lat, spot.lon)?.first?.let { "${it.sector}, ${it.district}" })
+                        .joinToString(", ")
+                Line(spot, art(spot.kind), where)
+            }
+            rows.post {
+                if (query != field.text.toString()) return@post
+                rows.removeAllViews()
+                count = found.size
+                first = found.firstOrNull()?.spot
+                found.forEach { line ->
+                    val under = listOfNotNull(kindName(line.spot.kind).ifEmpty { null }, far(line.spot), line.where.ifEmpty { null })
+                    row(line.art, line.spot.name, under.joinToString(" · ")) { choose(line.spot) }
+                }
+                if (found.isEmpty()) rows.addView(help(
+                    if (Parcels.upi(query) != null) t("Plot not found. Looking one up needs internet.", "Ikibanza nticyabonetse. Bisaba interineti.")
+                    else t("Nothing found. Try a village with its cell, a house code, or go back and hold the map.", "Nta kintu kibonetse. Gerageza umudugudu n'akagari, cyangwa ufate ku ikarita."),
+                ))
+            }
+        }
+    }
+}
