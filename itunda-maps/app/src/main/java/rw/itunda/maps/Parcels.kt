@@ -46,6 +46,8 @@ object Parcels {
         line.connectTimeout = 15_000
         line.readTimeout = 20_000
         try {
+            // Said by number, so that a closed service can be told from a busy one.
+            check(line.responseCode < 400) { "HTTP ${line.responseCode}" }
             val answer = JSONObject(line.inputStream.bufferedReader().readText())
             check(!answer.has("error")) { answer.getJSONObject("error").optString("message", "refused") }
             return answer
