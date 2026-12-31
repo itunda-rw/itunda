@@ -1,0 +1,123 @@
+"""
+Adds what the Rwanda Ministry of Infrastructure's geoportal publishes (geoportal.mininfra.gov.rw, "Download GIS
+data"; no licence is stated) and the map does not have yet: health facilities, schools, cultural sites and bus
+terminals.
+
+    python3 -I gov.py PLACES.db MORE.geojson health=Health.zip education=Edu.zip culture=Cul.zip station=Bus.zip
+
+The archives are read in memory: nothing is unpacked onto the disk under a name of their choosing.
+"""
+import io
+import json
+import math
+import sqlite3
+import sys
+import zipfile
+from collections import Counter
+
+import shapefile  # pyshp
+from pyproj import CRS, Transformer
+
+BOX = (-2.85, 28.85, -1.04, 30.91)
+# Kinds that would be the same thing on the ground.
+ALIKE = {
+    "health": {"hospital", "clinic", "doctors", "dentist", "pharmacy"},
+    "education": {"school", "university", "college", "kindergarten"},
+    "culture": {"attraction", "museum", "memorial", "monument", "artwork"},
+    "station": {"bus_stop"},
+}
+
+
+def plain(text):
+    return "".join(c for c in text.lower() if c.isalnum())
+
+
+def records(path):
+    """Yields (fields with lower-case names, lat, lon) for each point of every shapefile in the archive."""
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        for name in (n for n in names if n.lower().endswith(".shp")):
+            stem = name[:-4]
+            part = {e: next((n for n in names if n.lower() == (stem + "." + e).lower()), None) for e in ("shp", "shx", "dbf", "prj")}
+            if not part["dbf"]:
+                continue
+            files = {e: io.BytesIO(archive.read(n)) for e, n in part.items() if n and e != "prj"}
+            reader = shapefile.Reader(encodingErrors="replace", **files)
+            turn = None
+            if part["prj"]:
+                prj = CRS.from_wkt(archive.read(part["prj"]).decode("utf-8", "replace"))
+                if not prj.is_geographic:
+                    turn = Transformer.from_crs(prj, 4326, always_xy=True)
+            print("GOV FIELDS:", name, len(reader), reader.record(0).as_dict() if len(reader) else {})
+            for item in reader.iterShapeRecords():
+                if not item.shape.points:
+                    continue
+                x, y = item.shape.points[0][:2]
+                if turn:
+                    x, y = turn.transform(x, y)
+                yield {k.lower(): str(v).strip() for k, v in item.record.as_dict().items() if v is not None}, y, x
+
+
+def name_of(fields):
+    for key in ("name", "facility_n", "facility", "fac_name", "school_nam", "schoolname", "school", "site_name", "sitename"):
+        if fields.get(key):
+            return fields[key]
+    return next((v for k, v in fields.items() if v and ("name" in k or k.startswith("nom")) and not any(
+        area in k for area in ("prov", "dist", "sect", "cell", "vill"))), "")
+
+
+def kind_of(group, name, fields):
+    words = plain(name + " " + " ".join(v for k, v in fields.items() if "type" in k or "categ" in k or "level" in k))
+    if group == "health":
+        return "pharmacy" if "pharmac" in words else "hospital" if "hospital" in words else "clinic"
+    if group == "education":
+        return "university" if "universit" in words or "college" in words or "polytechnic" in words else "school"
+    return "attraction" if group == "culture" else "bus_stop"
+
+
+def near(a, b, c, d):
+    return math.hypot(a - c, (b - d) * math.cos(math.radians(a))) * 111_320
+
+
+def main(places, more, sources):
+    db = sqlite3.connect(places)
+    with open(more, encoding="utf-8") as file:
+        drawn = json.load(file)
+    there = [(plain(n), k, lat, lon) for n, k, lat, lon in db.execute("SELECT name, kind, lat, lon FROM places")]
+    grid = {}
+    for row in there:
+        grid.setdefault((int(row[2] * 100), int(row[3] * 100)), []).append(row)
+    counts = Counter()
+    for group, path in sources:
+        for fields, lat, lon in records(path):
+            name = " ".join(name_of(fields).split())
+            if not name or not (BOX[0] <= lat <= BOX[2] and BOX[1] <= lon <= BOX[3]):
+                counts[group + " unnamed or outside"] += 1
+                continue
+            if name.isupper():
+                name = name.title()
+            gx, gy, key = int(lat * 100), int(lon * 100), plain(name)
+            twin = any(
+                (kind in ALIKE[group] and near(lat, lon, a, b) < 150) or (other == key and near(lat, lon, a, b) < 600)
+                for dx in (-1, 0, 1) for dy in (-1, 0, 1) for other, kind, a, b in grid.get((gx + dx, gy + dy), ()))
+            if twin:
+                counts[group + " already there"] += 1
+                continue
+            kind = kind_of(group, name, fields)
+            street = ", ".join(x for x in (fields.get("village"), fields.get("sector"), fields.get("district")) if x)
+            cursor = db.execute("INSERT INTO places VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                (name, "", kind, round(lat, 5), round(lon, 5), key, "", "", "", "", street))
+            db.execute("INSERT INTO added VALUES (?)", (cursor.lastrowid,))
+            grid.setdefault((gx, gy), []).append((key, kind, lat, lon))
+            drawn["features"].append({"type": "Feature", "properties": {"name": name, "kind": kind},
+                                      "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]}})
+            counts[group + " added"] += 1
+    db.commit()
+    db.close()
+    with open(more, "w", encoding="utf-8") as out:
+        json.dump(drawn, out, ensure_ascii=False, separators=(",", ":"))
+    print("GOV:", dict(counts))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], [a.split("=", 1) for a in sys.argv[3:]])

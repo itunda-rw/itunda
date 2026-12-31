@@ -46,6 +46,18 @@ python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-4.db" $SOUTH $WEST $NORTH $EAST
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojson --type=place -o "$WORK/overture.geojson"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-4.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-2.geojson"
+# The government's own points. Its site may not answer a build machine: the map is still made without them.
+gov=
+for set in health:Health_facilities education:Education_facilities culture:Cultural_sites station:Bus_stations; do
+    if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 --max-filesize 50000000 -o "$WORK/${set#*:}.zip" \
+        "https://geoportal.mininfra.gov.rw/fileadmin/user_upload/${set#*:}.zip"; then
+        gov="$gov ${set%:*}=$WORK/${set#*:}.zip"
+    else
+        echo "GOV: could not download ${set#*:}"
+    fi
+done
+# shellcheck disable=SC2086
+[ -z "$gov" ] || PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-4.db" "$OUT/more-2.geojson" $gov
 python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"
