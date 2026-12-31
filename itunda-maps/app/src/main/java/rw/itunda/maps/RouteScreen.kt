@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.concurrent.thread
 
@@ -31,8 +30,10 @@ class RouteScreen(
     private val here: () -> Pair<Double, Double>?,
     private val draw: (DoubleArray?, Int, Int) -> Unit,
     private val guide: (Spot, By, Prefer, Spot?) -> Unit,
+    private val look: (Double, Double, Int) -> Unit,
     private val closed: () -> Unit,
 ) {
+    private val written = StepList(activity, looks) { lat, lon -> look(lat, lon, bottomHeight() + looks.dp(24)) }
     private val top = panel()
     private val bottom = panel()
     private var from: Spot? = null
@@ -67,6 +68,11 @@ class RouteScreen(
         steps = true
         offer()
     }
+
+    /** For the tests: the corner a touch on the list would show. */
+    internal fun turnForTest(index: Int) = ways[prefer]?.turns?.getOrNull(index)?.let { look(it.lat, it.lon, bottomHeight() + looks.dp(24)) }
+
+    private fun bottomHeight() = bottom.height
 
     internal fun viaForTest(spot: Spot) {
         via = spot
@@ -209,19 +215,20 @@ class RouteScreen(
         val way = ways.getValue(prefer)
         val end = to ?: return
         bottom.removeAllViews()
-        if (ways.size > 1) bottom.addView(
+        // The other routes and the small print give way to the list while it is being read.
+        if (ways.size > 1 && !steps) bottom.addView(
             shares(ways.map { (p, one) -> chip("${p.words()}\n${duration(one.seconds)}", p == prefer) { prefer = p; offer() }.apply { gravity = Gravity.CENTER } }),
         )
-        if (way.onFoot >= 30) bottom.addView(text(t("The last ${distance(way.onFoot)} is on foot, off the road.", "${distance(way.onFoot)} za nyuma ni n'amaguru."), 13f, looks.faint))
+        if (way.onFoot >= 30 && !steps) bottom.addView(text(t("The last ${distance(way.onFoot)} is on foot, off the road.", "${distance(way.onFoot)} za nyuma ni n'amaguru."), 13f, looks.faint))
         bottom.addView(text("${duration(way.seconds)}  ·  ${distance(way.meters)}  ·  ${clock(way.seconds)}", 18f).apply { paint.isFakeBoldText = true }, below(8))
         val dirt = if (way.unpaved < 100) t("no dirt road marked on the map", "nta muhanda w'igitaka ugaragara") else t("${distance(way.unpaved)} unpaved", "${distance(way.unpaved)} nta kaburimbo")
-        bottom.addView(text("$dirt · ${t("estimate, without traffic", "ni ukugereranya")}", 13f, looks.faint))
-        if (mode == Mode.Moto) bottom.addView(
+        if (!steps) bottom.addView(text("$dirt · ${t("estimate, without traffic", "ni ukugereranya")}", 13f, looks.faint))
+        if (mode == Mode.Moto && !steps) bottom.addView(
             text(t("Fare about RWF ${Fares.moto(way.meters)}  ·  RURA meter rate of 2022", "Igiciro hafi RWF ${Fares.moto(way.meters)}  ·  RURA 2022"), 14f), below(4),
         )
         // Reading the steps needs room, so the ends of the journey step aside for them.
         top.visibility = if (steps) View.GONE else View.VISIBLE
-        if (steps) bottom.addView(stepList(way), LinearLayout.LayoutParams(-1, root.height * 2 / 5).apply { topMargin = looks.dp(6) })
+        if (steps) bottom.addView(written.of(way, name(from), end.name), LinearLayout.LayoutParams(-1, root.height * 9 / 20).apply { topMargin = looks.dp(6) })
         val buttons = mutableListOf<View>(chip(if (steps) t("Hide steps", "Hisha intambwe") else t("Steps", "Intambwe"), false) { steps = !steps; offer() })
         // Guidance follows the phone, so it is only offered from where the phone is.
         if (from == null) buttons.add(chip(t("Start", "Tangira"), true) {
@@ -233,21 +240,6 @@ class RouteScreen(
         bottom.addView(shares(buttons), below(10))
         bottom.visibility = View.VISIBLE
         show(way.line)
-    }
-
-    private fun stepList(way: Way): ScrollView {
-        val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        var last = 0.0
-        fun row(words: String, after: Double) = rows.addView(
-            LinearLayout(activity).apply {
-                setPadding(0, looks.dp(7), 0, looks.dp(7))
-                addView(text(words.replaceFirstChar { it.uppercase() }, 14f), LinearLayout.LayoutParams(0, -2, 1f))
-                addView(text(distance(after), 13f, looks.faint))
-            },
-        )
-        way.turns.forEach { turn -> row(turnWords(turn, Lang.rw), turn.at - last); last = turn.at }
-        row(t("Arrive", "Urahageze"), way.meters - last)
-        return ScrollView(activity).apply { addView(rows) }
     }
 
     private fun offerBus() {

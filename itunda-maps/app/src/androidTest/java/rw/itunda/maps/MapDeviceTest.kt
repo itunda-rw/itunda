@@ -99,6 +99,8 @@ class MapDeviceTest {
             assertTrue("no corner was named after anything", corners > 0)
             scenario.onActivity { it.routes.stepsForTest() }
             shot("steps")
+            scenario.onActivity { it.routes.turnForTest(1) }
+            shot("corner")
             var direct = 0.0
             scenario.onActivity { direct = it.routes.ways.values.first().meters }
             val market = PlaceSearch.find(context, "Zinia Market", null).first()

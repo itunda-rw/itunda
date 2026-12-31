@@ -21,6 +21,21 @@ class MapsTest {
         assertNotNull(router.route(-1.95, 30.06, -1.949, 30.061, By.Moto)!!.turns.firstOrNull())
     }
 
+    @Test fun saysACrossingDrawnAsSeveralCornersOnce() {
+        fun turn(kind: Turning, at: Double, was: String, onto: String, before: Double, after: Double) =
+            Turn(kind, at, onto, was = was, before = before, after = after)
+        // Left, then right again straight away, still on the same road: nothing to say.
+        val jog = listOf(turn(Turning.Left, 100.0, "A", "A", 0.0, -60.0), turn(Turning.Right, 150.0, "A", "A", -60.0, 0.0))
+        assertTrue(tidy(jog, 90.0).isEmpty())
+        // Two short corners that add up to one left turn onto another road.
+        val crossing = listOf(turn(Turning.Left, 100.0, "A", "", 0.0, -45.0), turn(Turning.Left, 140.0, "", "B", -45.0, -90.0))
+        val one = tidy(crossing, 90.0).single()
+        assertEquals(Turning.Left, one.kind)
+        assertEquals("turn left onto B", turnWords(one, false))
+        // Far enough apart, both are said.
+        assertEquals(2, tidy(listOf(crossing[0], crossing[1].copy(at = 600.0)), 90.0).size)
+    }
+
     @Test fun givesNoWayFromFarOffTheMap() = assertNull(router.route(-2.5, 29.0, -1.948, 30.062, By.Moto))
 
     @Test fun searchPutsTownsAndExactNamesFirst() {

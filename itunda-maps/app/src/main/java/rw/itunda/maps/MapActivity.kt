@@ -85,7 +85,7 @@ class MapActivity : Activity() {
             loaded.addOnMapClickListener { tapped(it) }
             loaded.addOnMapLongClickListener { pinned(it.latitude, it.longitude); true }
             loaded.setOnMarkerClickListener { marker ->
-                marked.firstOrNull { it.lat == marker.position.latitude && it.lon == marker.position.longitude }?.let(::open)
+                if (!routes.shown) marked.firstOrNull { it.lat == marker.position.latitude && it.lon == marker.position.longitude }?.let(::open)
                 true
             }
             if (MapStore.ready(this)) drawMap()
@@ -142,7 +142,7 @@ class MapActivity : Activity() {
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select)
         find = SearchScreen(this, looks, root, ::here)
-        routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide) { clearMap() }
+        routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide, ::corner) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
             clearMap()
         }
@@ -365,6 +365,13 @@ class MapActivity : Activity() {
         marked = emptyList()
         redraw()
         if (points != null) fit(points, above, below)
+    }
+
+    /** One corner of the way shown on the directions screen, close up, in the map left above its list. */
+    private fun corner(lat: Double, lon: Double, below: Int) {
+        marked = listOf(Spot("", "", "pin", lat, lon))
+        redraw()
+        fit(doubleArrayOf(lat - 0.0007, lon - 0.0007, lat + 0.0007, lon + 0.0007), 0, below)
     }
 
     private fun fit(points: DoubleArray, above: Int, below: Int) {

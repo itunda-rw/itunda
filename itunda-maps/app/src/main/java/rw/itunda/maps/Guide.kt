@@ -12,7 +12,36 @@ enum class Turning { Left, Right, BackLeft, BackRight, Around }
  * Turn [at] so many metres along the way, onto [onto] (empty when the road has no name). [lat] and [lon] are the
  * junction, and [by] is something standing there that says which one it is.
  */
-data class Turn(val kind: Turning, val at: Double, val onto: String, val lat: Double = 0.0, val lon: Double = 0.0, val by: String = "")
+data class Turn(
+    val kind: Turning, val at: Double, val onto: String, val lat: Double = 0.0, val lon: Double = 0.0, val by: String = "",
+    /** The road being left, and the compass headings into and out of the junction. */
+    val was: String = "", val before: Double = 0.0, val after: Double = 0.0,
+)
+
+/**
+ * A crossing of two-lane roads or a roundabout is drawn as several short corners. Those within [close] metres of
+ * one another are said as the one turn they add up to, or not at all when they lead straight on along the same road.
+ */
+internal fun tidy(turns: List<Turn>, close: Double): List<Turn> {
+    val out = ArrayList<Turn>()
+    var i = 0
+    while (i < turns.size) {
+        var j = i
+        while (j + 1 < turns.size && turns[j + 1].at - turns[j].at < close && turns[j + 1].at - turns[i].at < close * 2.5) j++
+        val first = turns[i]
+        val last = turns[j]
+        if (i == j) out.add(first) else {
+            val kind = turnKind(first.before, last.after)
+            when {
+                kind != null -> out.add(first.copy(kind = kind, onto = last.onto, after = last.after))
+                // A jog onto another road has to be said as it is.
+                last.onto != first.was -> out.addAll(turns.subList(i, j + 1))
+            }
+        }
+        i = j + 1
+    }
+    return out
+}
 
 /** Compass bearing in degrees from one point to the next, both as lat, lon millionths. */
 internal fun bearing(a: Pair<Int, Int>, b: Pair<Int, Int>): Double =
@@ -38,7 +67,12 @@ fun turnWords(turn: Turn, rw: Boolean): String {
         Turning.Around -> if (rw) "hindukira" else "turn around"
     }
     val where = if (turn.by.isEmpty()) what else if (rw) "$what hafi ya ${turn.by}" else "$what by ${turn.by}"
-    return if (turn.onto.isEmpty()) where else if (rw) "$where, ${turn.onto}" else "$where onto ${turn.onto}"
+    return when {
+        turn.onto.isEmpty() -> where
+        // The same road goes round the corner: saying "onto" would sound like a change of road.
+        turn.onto == turn.was -> if (rw) "$where ugume kuri ${turn.onto}" else "$where to stay on ${turn.onto}"
+        else -> if (rw) "$where, ${turn.onto}" else "$where onto ${turn.onto}"
+    }
 }
 
 /** Metres rounded the way a person says them. */
