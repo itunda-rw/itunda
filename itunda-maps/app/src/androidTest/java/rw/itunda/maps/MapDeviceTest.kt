@@ -436,7 +436,8 @@ class MapDeviceTest {
                 scenario.onActivity { ways = it.routes.ways.size }
             }
             assertTrue("no way to the house", ways > 0)
-            scenario.onActivity { it.move(house!!.first, house.second, 16.5) }
+            // The house near the top of the strip of map left between the two panels, so that the walk to it shows.
+            scenario.onActivity { it.move(house!!.first - 0.0016, house.second + 0.0004, 15.5) }
             shot("on-foot")
         }
     }
