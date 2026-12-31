@@ -129,6 +129,9 @@ class MapActivity : Activity() {
             round("+") { map?.animateCamera(CameraUpdateFactory.zoomIn()) }
             round("−") { map?.animateCamera(CameraUpdateFactory.zoomOut()) }
             round("◎", ::toMe)
+            gravity = Gravity.END
+            mine = SendMine(looks) { here()?.let { pinned(it.first, it.second) } }
+            addView(mine.view, 0)
         }
         val credit = TextView(this).apply {
             text = "© OpenStreetMap, Overture Maps"
@@ -231,8 +234,11 @@ class MapActivity : Activity() {
         map?.style?.let { if (allowed()) showMe(it) }
     }
 
-    private fun toMe() {
+    private lateinit var mine: SendMine
+
+    internal fun toMe() {
         val here = here() ?: return map?.style?.let(::showMe) ?: Unit
+        mine.offer()
         map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.first, here.second), 16.0), 300)
     }
 
@@ -389,9 +395,10 @@ class MapActivity : Activity() {
         }
         // Many places get small dots, one place a pin.
         val pin = IconFactory.getInstance(this).fromBitmap(if (marked.size > 1) looks.dot() else looks.pin())
+        val named = if (marked.size > 1) toName(marked) else emptySet()
         marked.forEachIndexed { at, spot ->
             // The first few answers carry their names, so that the map can be read without the list.
-            val icon = if (marked.size > 1 && at < NAMED) IconFactory.getInstance(this).fromBitmap(looks.drop(looks.accent, short(spot.name))) else pin
+            val icon = if (at in named) IconFactory.getInstance(this).fromBitmap(looks.drop(looks.accent, short(spot.name))) else pin
             loaded.addMarker(MarkerOptions().position(LatLng(spot.lat, spot.lon)).title(spot.name).icon(icon))
         }
     }
@@ -484,7 +491,6 @@ class MapActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); view.onSaveInstanceState(outState) }
 
     private companion object {
-        const val NAMED = 3
         fun short(name: String) = if (name.length > 18) name.take(17).trimEnd() + "…" else name
         const val OPENED = "rw.itunda.maps.opened"
     }

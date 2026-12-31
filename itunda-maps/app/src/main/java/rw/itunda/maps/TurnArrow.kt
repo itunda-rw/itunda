@@ -14,6 +14,16 @@ class TurnArrow(context: Context, private val color: Int) : View(context) {
             invalidate()
         }
 
+    private var exit = 0
+    private var bend = 0f
+
+    /** The arrow for a whole turn: at a roundabout, pointing the way one leaves it. */
+    fun show(of: Turn?) {
+        exit = of?.exit ?: 0
+        bend = of?.let { (it.after - it.before).toFloat() } ?: 0f
+        turn = of?.kind
+    }
+
     override fun onDraw(canvas: Canvas) {
         val s = minOf(width, height) / 48f
         canvas.scale(s, s)
@@ -42,10 +52,8 @@ class TurnArrow(context: Context, private val color: Int) : View(context) {
                 head.moveTo(34f, 17f); head.lineTo(34f, 30f); head.lineTo(21f, 30f)
             }
             Turning.Roundabout -> {
-                stem.moveTo(24f, 44f); stem.lineTo(24f, 32f)
-                stem.addCircle(24f, 22f, 10f, Path.Direction.CW)
-                stem.moveTo(31f, 15f); stem.lineTo(40f, 6f)
-                head.moveTo(30f, 6f); head.lineTo(40f, 6f); head.lineTo(40f, 16f)
+                stem.moveTo(24f, 47f); stem.lineTo(24f, 36f)
+                stem.addCircle(24f, 24f, 12f, Path.Direction.CW)
             }
             Turning.Around -> {
                 stem.moveTo(34f, 42f); stem.lineTo(34f, 20f); stem.cubicTo(34f, 6f, 14f, 6f, 14f, 20f); stem.lineTo(14f, 32f)
@@ -54,5 +62,25 @@ class TurnArrow(context: Context, private val color: Int) : View(context) {
         }
         canvas.drawPath(stem, paint)
         canvas.drawPath(head, paint)
+        if (turn == Turning.Roundabout) out(canvas, paint)
+    }
+
+    private fun out(canvas: Canvas, paint: Paint) {
+        canvas.save()
+        canvas.rotate(bend, 24f, 24f)
+        val arrow = Path().apply {
+            moveTo(24f, 12f); lineTo(24f, 3f)
+            moveTo(18f, 8f); lineTo(24f, 2f); lineTo(30f, 8f)
+        }
+        // Leaving the way one came in would lie on top of the way in.
+        if (kotlin.math.abs(((bend % 360) + 540) % 360 - 180) < 150) canvas.drawPath(arrow, paint)
+        canvas.restore()
+        if (exit > 0) {
+            paint.style = Paint.Style.FILL
+            paint.textSize = 16f
+            paint.textAlign = Paint.Align.CENTER
+            paint.isFakeBoldText = true
+            canvas.drawText("$exit", 24f, 29.5f, paint)
+        }
     }
 }

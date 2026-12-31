@@ -40,16 +40,16 @@ class StepList(private val activity: Activity, private val looks: MapLooks, priv
             rows.addView(row)
             rows.addView(View(activity).apply { setBackgroundColor(looks.soft) }, LinearLayout.LayoutParams(-1, looks.dp(1)).apply { marginStart = looks.dp(52) })
         }
-        fun arrow(turn: Turning?) = TurnArrow(activity, looks.accent).also { it.turn = turn }
+        fun arrow(turn: Turn) = TurnArrow(activity, looks.accent).also { it.show(turn) }
         fun end(sign: String) = text(sign, 16f, looks.accent).apply { gravity = Gravity.CENTER }
         fun go(meters: Double) = t("Go ${distance(meters)}", "Komeza ${distance(meters)}")
 
         val line = way.line
         val first = way.turns.firstOrNull()?.at ?: way.meters
-        row(end("●"), t("Start at $from", "Tangirira $from"), go(first), line[0], line[1])
+        row(end("●"), t("Start from ${from.replace("Your location", "your location")}", "Tangirira $from"), go(first), line[0], line[1])
         way.turns.forEachIndexed { i, turn ->
             val next = way.turns.getOrNull(i + 1)?.at ?: way.meters
-            row(arrow(turn.kind), turnWords(turn, Lang.rw), go(next - turn.at), turn.lat, turn.lon)
+            row(arrow(turn), turnWords(turn, Lang.rw).sentence(), go(next - turn.at), turn.lat, turn.lon)
         }
         row(end("◎"), t("Arrive at $to", "Uhageze: $to"), "", line[line.size - 2], line[line.size - 1])
         return ScrollView(activity).apply { addView(rows) }

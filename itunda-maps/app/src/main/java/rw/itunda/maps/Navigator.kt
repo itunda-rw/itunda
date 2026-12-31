@@ -179,13 +179,13 @@ class Navigator(
 
     private fun show(step: Guide.Step) {
         arrow.visibility = View.VISIBLE
-        arrow.turn = step.turn?.kind
+        arrow.show(step.turn)
         gap.textSize = 30f
         gap.text = distance(step.gap)
         road.visibility = View.VISIBLE
-        road.text = step.turn?.let { turnWords(it, Lang.rw) } ?: t("destination", "aho ujya")
+        road.text = step.turn?.let { turnWords(it, Lang.rw).sentence() } ?: t("Arrive", "Aho ujya")
         then.visibility = if (step.then == null) View.GONE else View.VISIBLE
-        then.text = step.then?.let { t("then ", "hanyuma ") + turnWords(it, Lang.rw) }.orEmpty()
+        then.text = step.then?.let { t("Then ", "Hanyuma ") + turnWords(it, Lang.rw) }.orEmpty()
         banner.visibility = View.VISIBLE
         val at = java.text.SimpleDateFormat("HH:mm", Locale.ENGLISH)
             .apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Kigali") }

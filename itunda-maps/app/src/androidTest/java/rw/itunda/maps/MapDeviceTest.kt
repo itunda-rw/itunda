@@ -220,6 +220,10 @@ class MapDeviceTest {
             scenario.onActivity { edges = it.border.size }
             assertTrue("a pressed point got no village outline", edges > 0)
             shot("address")
+            // Where one is, offered for sending: the address and code of the spot stood on.
+            scenario.onActivity { it.sheet.hide(); it.whereAmIForTest() }
+            Thread.sleep(2_000)
+            shot("where-am-i")
             // A friend's location arriving from another app, then the same spot fine-tuned under the pin.
             val sent = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, "Come over: ${PlusCode.of(-1.9500, 30.0590)}")
             scenario.onActivity { it.open(sent) }

@@ -22,6 +22,9 @@ object Lang {
 
 fun t(english: String, kinyarwanda: String) = if (Lang.rw) kinyarwanda else english
 
+/** Words that stand on their own begin with a capital. */
+fun String.sentence(): String = replaceFirstChar { it.uppercase() }
+
 fun distance(meters: Double): String = if (meters < 1000) "${meters.toInt()} m" else "%.1f km".format(meters / 1000)
 
 fun duration(seconds: Double): String {

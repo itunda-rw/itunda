@@ -232,4 +232,11 @@ class MapsTest {
         assertEquals("SP Station", nearby(around, -1.9500, 30.0600)?.first)
         assertNull(nearby(around.drop(2), -1.9500, 30.0600))
     }
+
+    @Test
+    fun `names are written only where they have room`() {
+        fun at(lat: Double) = Spot("x", "", "cafe", lat, 30.06)
+        assertEquals(setOf(0, 2), toName(listOf(at(-1.9500), at(-1.9501), at(-1.9600))))
+        assertEquals(setOf(0), toName(listOf(at(-1.95))))
+    }
 }

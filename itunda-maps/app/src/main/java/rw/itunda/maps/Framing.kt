@@ -24,3 +24,18 @@ internal fun keepAbove(map: MapLibreMap, view: View, card: View, at: LatLng, hea
     val to = PointF(middle.x + pin.x - view.width / 2f, middle.y + pin.y - (header + top) / 2f)
     map.animateCamera(CameraUpdateFactory.newLatLng(map.projection.fromScreenLocation(to)), 250)
 }
+
+/**
+ * Which of the first answers to write names on: at most [most], and none so close to one already named that the
+ * two would be written over each other. Closeness is judged against how much ground the first answers cover.
+ */
+internal fun toName(spots: List<Spot>, most: Int = 3): Set<Int> {
+    val shown = spots.take(8)
+    val across = shown.maxOfOrNull { a -> shown.maxOf { PlaceSearch.meters(a.lat, a.lon, it.lat, it.lon) } } ?: 0.0
+    val named = LinkedHashSet<Int>()
+    for ((at, spot) in shown.withIndex()) {
+        if (named.size == most) break
+        if (named.all { PlaceSearch.meters(spot.lat, spot.lon, spots[it].lat, spots[it].lon) > across * 0.2 }) named.add(at)
+    }
+    return named
+}

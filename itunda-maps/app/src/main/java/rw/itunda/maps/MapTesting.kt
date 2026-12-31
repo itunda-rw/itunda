@@ -8,6 +8,8 @@ import org.maplibre.android.camera.CameraUpdateFactory
 
 internal fun MapActivity.listedForTest(spots: List<Spot>, words: String) = listed(spots, words)
 
+internal fun MapActivity.whereAmIForTest() = toMe()
+
 internal fun MapActivity.tapFirstResultForTest() = nearby.tapFirst()
 
 /** The pin's and the card's height on the screen. */
