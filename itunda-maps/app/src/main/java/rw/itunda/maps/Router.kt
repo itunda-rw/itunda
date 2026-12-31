@@ -173,8 +173,6 @@ class Router(private val file: ByteBuffer) {
         val ahead = how == By.Walk || flags(door.edge) and 2 != 0
         val back = how == By.Walk || flags(door.edge) and 4 != 0
         val ends = listOfNotNull(from(door.edge).takeIf { ahead }, to(door.edge).takeIf { back })
-        fun arrived(node: Int) = node in ends
-        if (arrived(start)) return finish(Way(0.0, 0.0, doubleArrayOf(lat(start) / 1e6, lon(start) / 1e6)), start, door, toLat, toLon, how)
         val cost = FloatArray(edges * 2) { Float.MAX_VALUE }
         val came = IntArray(edges * 2) { -1 }
         val done = BooleanArray(edges * 2)
@@ -187,6 +185,13 @@ class Router(private val file: ByteBuffer) {
         val endLat = door.lat / 1e6
         val endLon = door.lon / 1e6
         val open = PriorityQueue<Pair<Double, Int>>(64) { a, b -> a.first.compareTo(b.first) }
+        // What is still to go along the last stretch from either of its ends, in the units the search counts in.
+        val tail = ends.associateWith { node ->
+            val road = length(along(door, node))
+            if (short) road else road / if (how == By.Walk) WALK_SPEED else kmh(door.edge) / 3.6 * if (how == By.Moto) MOTO else 1.0
+        }
+        // Reaching an end is not yet arriving: it is queued again with its tail, as a negative number.
+        tail[start]?.let { open.add(it to Int.MIN_VALUE) }
         fun leave(node: Int, arrivedBy: Int, sofar: Double) {
             for (i in first(node) until first(node + 1)) {
                 val e = link(i)
@@ -202,30 +207,46 @@ class Router(private val file: ByteBuffer) {
                 if (total < cost[state]) {
                     cost[state] = total
                     came[state] = arrivedBy
-                    open.add(total + meters(if (forward) to(e) else from(e), endLat, endLon) / top to state)
+                    val head = if (forward) to(e) else from(e)
+                    open.add(total + meters(head, endLat, endLon) / top to state)
+                    val last = tail[head] ?: continue
+                    if (how == By.Walk || pair(e, door.edge) !in banned) open.add(total + last to -state - 1)
                 }
             }
         }
         leave(start, -1, 0.0)
         while (open.isNotEmpty()) {
             val state = open.poll()!!.second
+            if (state == Int.MIN_VALUE) return finish(Way(0.0, 0.0, doubleArrayOf(lat(start) / 1e6, lon(start) / 1e6)), start, door, toLat, toLon, how)
+            if (state < 0) {
+                val reached = -state - 1
+                val node = if (reached and 1 == 0) to(reached shr 1) else from(reached shr 1)
+                return finish(way(reached, came, how), node, door, toLat, toLon, how)
+            }
             if (done[state]) continue
             done[state] = true
             val head = if (state and 1 == 0) to(state shr 1) else from(state shr 1)
-            if (arrived(head)) return finish(way(state, came, how), head, door, toLat, toLon, how)
             leave(head, state, cost[state].toDouble())
         }
         return null
     }
 
-    /** Carries a way that has reached one end of the last stretch along it to the kerb, and from there to the door. */
-    private fun finish(way: Way, node: Int, door: Kerb, lat: Double, lon: Double, how: By): Way {
+    /** The last stretch from one of its ends as far as the kerb, as lat, lon millionths. */
+    private fun along(door: Kerb, node: Int): List<Pair<Int, Int>> {
         val forward = node == from(door.edge)
         val points = points(door.edge * 2 + if (forward) 0 else 1)
         // How many of the stretch's points are passed before the kerb, coming from this end.
         val passed = if (forward) door.after else points.size - 2 - door.after
-        val along = points.take(passed + 1) + (door.lat to door.lon)
-        val road = (1 until along.size).sumOf { PlaceSearch.meters(along[it - 1].first / 1e6, along[it - 1].second / 1e6, along[it].first / 1e6, along[it].second / 1e6) }
+        return points.take(passed + 1) + (door.lat to door.lon)
+    }
+
+    private fun length(along: List<Pair<Int, Int>>) =
+        (1 until along.size).sumOf { PlaceSearch.meters(along[it - 1].first / 1e6, along[it - 1].second / 1e6, along[it].first / 1e6, along[it].second / 1e6) }
+
+    /** Carries a way that has reached one end of the last stretch along it to the kerb, and from there to the door. */
+    private fun finish(way: Way, node: Int, door: Kerb, lat: Double, lon: Double, how: By): Way {
+        val along = along(door, node)
+        val road = length(along)
         val line = ArrayList<Double>(way.line.toList())
         for ((y, x) in along.drop(1)) { line.add(y / 1e6); line.add(x / 1e6) }
         val off = door.meters.takeIf { it > 5.0 } ?: 0.0
