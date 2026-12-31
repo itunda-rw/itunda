@@ -40,7 +40,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 maps/cover.py "$WORK/cover.geojsonl" "$WORK/da
 cp maps/cover.yml "$WORK/data/cover.yml"
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/cover.yml \
-    --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=12 --output=/data/cover.pmtiles --tmpdir=/data/tmp
+    --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=11 --output=/data/cover.pmtiles --tmpdir=/data/tmp
 cp "$WORK/data/cover.pmtiles" "$OUT/cover-1.pmtiles"
 python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-4.db" $SOUTH $WEST $NORTH $EAST
