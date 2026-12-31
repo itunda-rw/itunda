@@ -80,10 +80,9 @@ class MapActivity : Activity() {
             map = loaded
             loaded.uiSettings.isAttributionEnabled = false
             loaded.uiSettings.isLogoEnabled = false
-            // A flat map with north up: lighter to draw and easier to read.
             loaded.uiSettings.isTiltGesturesEnabled = false
             loaded.uiSettings.isCompassEnabled = false
-            loaded.uiSettings.isRotateGesturesEnabled = false
+            tools.watch(loaded, view)
             val here = here()?.takeIf { onTheMap(it.first, it.second) }
             loaded.cameraPosition = CameraPosition.Builder()
                 .target(here?.let { LatLng(it.first, it.second) } ?: KIGALI)
@@ -146,6 +145,7 @@ class MapActivity : Activity() {
             addView(side, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12), dp(Tabs.BAR + 16)) })
             addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
         }
+        tools = MapTools(looks, root, side)
         // Added first, so that cards and lists lie over the bar.
         tabs = Tabs(this, looks, root, ::around, { directions(null, null) }, ::select, ::recreate)
         sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap(); nearby.resume() }
@@ -235,6 +235,7 @@ class MapActivity : Activity() {
     }
 
     internal lateinit var mine: SendMine
+    internal lateinit var tools: MapTools
 
     private val locate by lazy { Locate(this, { map }, mine) }
 
@@ -360,6 +361,7 @@ class MapActivity : Activity() {
         tabs.close()
         header.visibility = visible
         side.visibility = visible
+        tools.scale.visibility = visible
         tabs.bar.visibility = visible
     }
 

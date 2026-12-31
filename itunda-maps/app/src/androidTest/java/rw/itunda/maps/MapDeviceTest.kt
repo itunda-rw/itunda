@@ -441,5 +441,41 @@ class MapDeviceTest {
             shot("on-foot")
         }
     }
+
+    /** Turned by two fingers, the map shows where north is; a tap on the needle turns it back. */
+    @Test fun turnsBackNorthUpFromTheCompass() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            var ready = false
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ready = it.ready }
+            }
+            assertTrue("map never drew", ready)
+            var shown = false
+            var scale = ""
+            scenario.onActivity {
+                it.move(-1.9500, 30.0590, 16.0)
+                assertTrue("turning with two fingers is off", it.map!!.uiSettings.isRotateGesturesEnabled)
+                it.map!!.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.bearingTo(70.0))
+            }
+            Thread.sleep(1_500)
+            scenario.onActivity {
+                shown = it.tools.compass.isShown
+                scale = it.tools.scale.words
+            }
+            shot("turned")
+            assertTrue("no compass on a turned map", shown)
+            assertTrue("no scale: '$scale'", scale.endsWith(" m"))
+            scenario.onActivity { it.tools.compass.performClick() }
+            Thread.sleep(1_500)
+            var bearing = 1.0
+            scenario.onActivity {
+                bearing = it.map!!.cameraPosition.bearing
+                shown = it.tools.compass.isShown
+            }
+            assertTrue("still turned by $bearing", bearing < 0.5 || bearing > 359.5)
+            assertTrue("compass stayed", !shown)
+        }
+    }
 }
 

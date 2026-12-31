@@ -92,6 +92,10 @@ class MapsTest {
         assertTrue(dashes.size > 5)
     }
 
+    @Test fun theScaleIsARoundNumberThatFits() {
+        assertEquals(listOf(50, 100, 200, 500, 1000, 20000), listOf(99.0, 100.0, 499.0, 500.0, 1999.0, 26_000.0).map(::scaleStep))
+    }
+
     @Test fun givesNoWayFromFarOffTheMap() = assertNull(router.route(-2.5, 29.0, -1.948, 30.062, By.Moto))
 
     @Test fun searchPutsTownsAndExactNamesFirst() {
