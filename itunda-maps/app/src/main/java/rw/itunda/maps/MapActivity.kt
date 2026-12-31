@@ -454,8 +454,9 @@ class MapActivity : Activity() {
             Toast.makeText(this, t("No place in Rwanda found in that. Ask for the house code.", "Nta hantu mu Rwanda habonetsemo. Saba kode y'inzu."), Toast.LENGTH_LONG).show()
             return
         }
-        if (!MapStore.ready(this)) return
-        setIntent(Intent()) // Once is enough: a redrawn screen must not open it again.
+        if (!MapStore.ready(this) || intent.getBooleanExtra(OPENED, false)) return
+        // Once is enough: a redrawn screen must not open it again. An extra, so the intent still counts as the same one.
+        intent.putExtra(OPENED, true)
         chooser.close()
         navigator.stop()
         if (routes.shown) routes.close()
@@ -470,4 +471,8 @@ class MapActivity : Activity() {
     override fun onDestroy() { navigator.close(); view.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); view.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); view.onSaveInstanceState(outState) }
+
+    private companion object {
+        const val OPENED = "rw.itunda.maps.opened"
+    }
 }
