@@ -28,6 +28,12 @@ ALIKE = {
     "religion": {"place_of_worship"},
     "sport": {"stadium", "sports_centre", "pitch"},
     "industry": {"industrial"},
+    "banks": {"bank", "atm"},
+    "tourism": {"attraction", "museum", "monument", "viewpoint", "hotel", "guest_house", "park"},
+    "trade": {"marketplace"},
+    "office": {"government", "townhall"},
+    "memorial": {"memorial", "monument", "museum", "attraction"},
+    "airport": {"aerodrome"},
 }
 
 
@@ -36,7 +42,24 @@ def plain(text):
 
 
 def records(path):
-    """Yields (fields with lower-case names, lat, lon) for each point of every shapefile in the archive."""
+    """Yields (fields with lower-case names, lat, lon) for each thing in a GeoJSON file or an archive of shapefiles."""
+    if path.endswith(".geojson"):
+        with open(path, encoding="utf-8") as file:
+            found = json.load(file)["features"]
+        print("GOV FIELDS:", path.rsplit("/", 1)[-1], len(found), found[0]["properties"] if found else {})
+        for feature in found:
+            shape = feature.get("geometry")
+            if not shape:
+                continue
+            corners = shape["coordinates"]
+            while isinstance(corners[0], list) and isinstance(corners[0][0], list):
+                corners = [c for part in corners for c in part]
+            if not isinstance(corners[0], list):
+                corners = [corners]
+            xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+            fields = {k.lower(): str(v).strip() for k, v in feature["properties"].items() if v is not None}
+            yield fields, (min(ys) + max(ys)) / 2, (min(xs) + max(xs)) / 2
+        return
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         for name in (n for n in names if n.lower().endswith(".shp")):
@@ -98,7 +121,8 @@ def kind_of(group, name, fields):
     if group == "education":
         return "university" if "universit" in words or "college" in words or "polytechnic" in words else "school"
     return {"culture": "attraction", "religion": "place_of_worship", "sport": "sports_centre",
-            "industry": "industrial", "station": "bus_stop"}[group]
+            "industry": "industrial", "station": "bus_stop", "banks": "bank", "tourism": "attraction",
+            "trade": "marketplace", "office": "government", "memorial": "memorial", "airport": "aerodrome"}[group]
 
 
 def near(a, b, c, d):

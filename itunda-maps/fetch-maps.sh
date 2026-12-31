@@ -25,9 +25,11 @@ for url in https://download.geofabrik.de/africa/rwanda-latest.osm.pbf https://do
 done
 [ -n "$got" ]
 pip install --quiet osmium pmtiles overturemaps pyshp pyproj pillow numpy rasterio
-curl -fsSL --retry 5 --retry-all-errors -o "$WORK/villages.zip" https://datacatalogfiles.worldbank.org/ddh-published/0041453/1/DR0051759/rwa_villages.zip
-unzip -q "$WORK/villages.zip" -d "$WORK/villages"
-SHAPES=$(find "$WORK/villages" -name '*.shp' | head -1)
+# Villages of the 2022 census and other layers from the national server; kept like the Ministry's files below.
+KEPT=${GOV_CACHE:-$HOME/.cache/itunda-gov}
+mkdir -p "$KEPT"
+PYTHONDONTWRITEBYTECODE=1 python3 -I maps/nsdi.py "$KEPT"
+SHAPES=$KEPT/villages2022.shp
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=building -o "$WORK/buildings.geojsonl"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/buildings.py "$WORK/buildings.geojsonl" "$SHAPES" "$WORK/data/buildings"
 rm "$WORK/buildings.geojsonl"
@@ -43,13 +45,11 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthego
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=11 --output=/data/cover.pmtiles --tmpdir=/data/tmp
 cp "$WORK/data/cover.pmtiles" "$OUT/cover-1.pmtiles"
 python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
-python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-6.db" $SOUTH $WEST $NORTH $EAST
+python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-7.db" $SOUTH $WEST $NORTH $EAST
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojson --type=place -o "$WORK/overture.geojson"
-PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-6.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-4.geojson"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-7.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-5.geojson"
 # The government's own points. Its site does not always answer a build machine, so what has once been fetched is
 # kept, and a build without them stops here: publishing it would take places away from people who have them.
-KEPT=${GOV_CACHE:-$HOME/.cache/itunda-gov}
-mkdir -p "$KEPT"
 gov=
 for set in health:Health_facilities education:Education_facilities culture:Cultural_sites station:Bus_stations \
     religion:Religious_facilities sport:Sports_facilities industry:Industrial_parks; do
@@ -62,7 +62,8 @@ for set in health:Health_facilities education:Education_facilities culture:Cultu
     gov="$gov ${set%:*}=$file"
 done
 # shellcheck disable=SC2086
-PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-6.db" "$OUT/more-4.geojson" $gov
+for layer in banks tourism trade office memorial airport; do gov="$gov $layer=$KEPT/$layer.geojson"; done
+PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-7.db" "$OUT/more-5.geojson" $gov
 python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"
@@ -77,7 +78,7 @@ done
 SECTORS=$(find "$WORK/sector" -name '*.shp' | head -1)
 DISTRICTS=$(find "$WORK/district" -name '*.shp' | head -1)
 # Not the Ministry geoportal's village file: it is GADM's, which may not be used commercially, and has no cells.
-PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-2.db" "$SHAPES" "$SECTORS" "$DISTRICTS"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/areas.py "$OUT/areas-3.db" "$SHAPES" "$SECTORS" "$DISTRICTS"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/satellite.py "$OUT/satellite-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 rm -rf "$WORK"
 ls -l "$OUT"
