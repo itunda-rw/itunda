@@ -16,9 +16,9 @@ import java.util.zip.GZIPInputStream
  */
 object MapStore {
     internal const val FROM = "https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/"
-    private val FILES = listOf("rwanda-4.pmtiles", "places-6.db", "roads-2.bin", "bus-2.json.gz", "terrain-1.pmtiles", "more-4.geojson", "cover-1.pmtiles", "photos-1.db", "areas-2.db")
+    private val FILES = listOf("rwanda-4.pmtiles", "places-7.db", "roads-2.bin", "bus-2.json.gz", "terrain-1.pmtiles", "more-5.geojson", "cover-1.pmtiles", "photos-1.db", "areas-3.db")
     /** Map files of earlier versions, removed once the new ones are here. */
-    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db", "bus-1.json.gz", "rwanda-3.pmtiles", "more-1.geojson", "places-3.db", "places-4.db", "more-2.geojson", "places-5.db", "more-3.geojson", "areas-1.db")
+    private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db", "bus-1.json.gz", "rwanda-3.pmtiles", "more-1.geojson", "places-3.db", "places-4.db", "more-2.geojson", "places-5.db", "more-3.geojson", "areas-1.db", "places-6.db", "more-4.geojson", "areas-2.db")
 
     sealed interface State {
         data object Missing : State
