@@ -35,6 +35,13 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthego
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/rwanda.pmtiles --tmpdir=/data/tmp
 cp "$WORK/data/rwanda.pmtiles" "$OUT/rwanda-4.pmtiles"
+overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=land_cover -o "$WORK/cover.geojsonl"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/cover.py "$WORK/cover.geojsonl" "$WORK/data/cover"
+cp maps/cover.yml "$WORK/data/cover.yml"
+docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
+    generate-custom --schema=/data/cover.yml \
+    --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=12 --output=/data/cover.pmtiles --tmpdir=/data/tmp
+cp "$WORK/data/cover.pmtiles" "$OUT/cover-1.pmtiles"
 python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
 python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-4.db" $SOUTH $WEST $NORTH $EAST
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojson --type=place -o "$WORK/overture.geojson"

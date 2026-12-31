@@ -7,13 +7,13 @@ LOOKS = {
         land="#f4f2ed", green="#cbe8c4", water="#a7d1f4", building="#dcd5c6", outline="#bfb6a3",
         road="#ffffff", casing="#d4cfc2", main="#ffe495", main_casing="#e6bd55", fast="#ffc083", fast_casing="#e59047",
         foot="#b9b2a2", rail="#a9a59b", text="#45434d", faint="#77737f", halo="#ffffff", place="#25232e",
-        bus="#625fe6", dirt="#e6d3b3", school="#efe9d8", hospital="#f6e0e0", work="#eae7ef", airport="#e4e4ee", border="#9a8fc4", lake="#3d7bb8", shade="#6b6250", light="#ffffff",
+        bus="#625fe6", forest="#cde5c1", shrub="#dbeac6", grass="#e8eed3", crop="#efeed8", marsh="#d2e7da", dirt="#e6d3b3", school="#efe9d8", hospital="#f6e0e0", work="#eae7ef", airport="#e4e4ee", border="#9a8fc4", lake="#3d7bb8", shade="#6b6250", light="#ffffff",
     ),
     "dark": dict(
         land="#1a1924", green="#1d3027", water="#1d3254", building="#302d46", outline="#47436a",
         road="#3b3852", casing="#14131c", main="#6e6445", main_casing="#14131c", fast="#8a5f45", fast_casing="#14131c",
         foot="#57536b", rail="#5d5a6b", text="#d3d0e6", faint="#a5a1bd", halo="#13121b", place="#ffffff",
-        bus="#8f89ff", dirt="#6a5a46", school="#26242c", hospital="#2f2130", work="#232130", airport="#2a2a3a", border="#6f67a6", lake="#7fa8dc", shade="#000000", light="#4a4670",
+        bus="#8f89ff", forest="#1c3026", shrub="#1d2c24", grass="#1e2723", crop="#212421", marsh="#1a2b2f", dirt="#6a5a46", school="#26242c", hospital="#2f2130", work="#232130", airport="#2a2a3a", border="#6f67a6", lake="#7fa8dc", shade="#000000", light="#4a4670",
     ),
 }
 # Kinds of place and the picture each gets (drawn by PoiIcons.kt).
@@ -76,6 +76,11 @@ def style(look):
     ]
     layers = [
         {"id": "land", "type": "background", "paint": {"background-color": look["land"]}},
+        # What the countryside is covered with, as a satellite saw it; mapped parks and water lie on top.
+        {"id": "cover", "type": "fill", "source": "cover", "source-layer": "cover",
+         "paint": {"fill-antialias": False, "fill-color": ["match", ["get", "kind"], "forest", look["forest"], "mangrove", look["forest"],
+                                                          "shrub", look["shrub"], "grass", look["grass"], "crop", look["crop"],
+                                                          "wetland", look["marsh"], look["land"]]}},
         layer("green", "fill", "green", paint={"fill-color": look["green"]}),
         layer("area", "fill", "area", paint={"fill-color": ["case", ["has", "aeroway"], look["airport"],
               ["match", ["get", "class"], ["school", "university", "college"], look["school"], "hospital", look["hospital"], look["work"]]]}),
@@ -148,6 +153,7 @@ def style(look):
         "glyphs": "asset://map/fonts/{fontstack}/{range}.pbf",
         "sources": {
             "itunda": {"type": "vector", "url": "pmtiles://asset://map/rwanda.pmtiles"},
+            "cover": {"type": "vector", "url": "pmtiles://asset://map/cover.pmtiles"},
             "more": {"type": "geojson", "data": "asset://map/more.geojson"},
             "terrain": {"type": "raster-dem", "url": "pmtiles://asset://map/terrain.pmtiles", "encoding": "terrarium", "tileSize": 256},
         },

@@ -1,0 +1,17 @@
+# The countryside, in its own small file so that it can change without the rest being downloaded again.
+schema_name: itunda-cover
+schema_description: Land cover for itunda Maps
+attribution: "© ESA WorldCover (CC BY 4.0), Overture Maps Foundation"
+sources:
+  cover:
+    type: shapefile
+    local_path: /data/cover.shp
+layers:
+- id: cover
+  features:
+  - source: cover
+    geometry: polygon
+    min_zoom: 6
+    attributes:
+    - key: kind
+      tag_value: kind
