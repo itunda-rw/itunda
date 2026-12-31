@@ -33,13 +33,15 @@ class RouteScreen(
     root: FrameLayout,
     private val here: () -> Pair<Double, Double>?,
     private val draw: (DoubleArray?, Int, Int) -> Unit,
-    private val guide: (Spot, By, Prefer) -> Unit,
+    private val guide: (Spot, By, Prefer, Spot?) -> Unit,
     private val closed: () -> Unit,
 ) {
     private val top = panel()
     private val bottom = panel()
     private var from: Spot? = null
     private var to: Spot? = null
+    /** A stop on the way, for those who have an errand before they arrive. */
+    private var via: Spot? = null
     private var mode = Mode.Moto
     private var prefer = Prefer.Fastest
     private var steps = false
@@ -62,6 +64,12 @@ class RouteScreen(
     internal fun stepsForTest() {
         steps = true
         offer()
+    }
+
+    internal fun viaForTest(spot: Spot) {
+        via = spot
+        head()
+        find()
     }
 
     internal fun busForTest() {
@@ -101,6 +109,7 @@ class RouteScreen(
     fun open(start: Spot?, end: Spot?) {
         from = start
         to = end
+        via = null
         steps = false
         top.visibility = View.VISIBLE
         head()
@@ -133,12 +142,20 @@ class RouteScreen(
         val fields = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(end(t("From", "Uva"), from) { from = it })
+            via?.takeIf { mode != Mode.Bus }?.let { stop -> addView(end(t("Stop", "Aho unyura"), stop) { via = it }, below(6)) }
             addView(end(t("To", "Ujya"), to) { to = it }, below(6))
         }
         val side = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(chip("✕", false, ::close))
             addView(chip("⇅", false) { from = to.also { to = from }; head(); find() }, below(6))
+            // Adds a stop, or takes it away again. Buses go where they go.
+            if (mode != Mode.Bus) addView(
+                chip(if (via == null) "+" else "−", false) {
+                    if (via == null) pick(t("Stop", "Aho unyura")) { via = it } else { via = null; head(); find() }
+                },
+                below(6),
+            )
         }
         top.addView(LinearLayout(activity).apply {
             addView(fields, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(8) })
@@ -216,6 +233,7 @@ class RouteScreen(
         val start = point(from) ?: return say(t("Allow location, or choose where you start.", "Emera location, cyangwa uhitemo aho uhera."))
         say(t("Finding the way…", "Ndashaka inzira…"))
         val by = mode.by
+        val stop = via
         thread {
             val app = activity.applicationContext
             if (by == null) {
@@ -226,7 +244,7 @@ class RouteScreen(
                 // On foot there is nothing to prefer: paved or not, the shortest way is the way.
                 val wanted = if (by == By.Walk) listOf(Prefer.Fastest) else Prefer.entries
                 val result = wanted.mapNotNull { p ->
-                    runCatching { router?.route(start.first, start.second, end.lat, end.lon, by, p)?.withLandmarks(app) }.getOrNull()?.let { p to it }
+                    runCatching { router?.trip(start, stop, end, by, p)?.withLandmarks(app) }.getOrNull()?.let { p to it }
                 }.toMap()
                 bottom.post { if (mine == asked) { ways = result; offer() } }
             }
@@ -254,8 +272,9 @@ class RouteScreen(
         // Guidance follows the phone, so it is only offered from where the phone is.
         if (from == null) buttons.add(chip(t("Start", "Tangira"), true) {
             val by = mode.by ?: return@chip
+            val stop = via
             close()
-            guide(end, by, prefer)
+            guide(end, by, prefer, stop)
         })
         bottom.addView(shares(buttons), below(10))
         bottom.visibility = View.VISIBLE

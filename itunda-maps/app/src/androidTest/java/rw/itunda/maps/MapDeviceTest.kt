@@ -4,6 +4,7 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.util.Base64
 import android.util.Log
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,6 +85,15 @@ class MapDeviceTest {
             assertTrue("no corner was named after anything", corners > 0)
             scenario.onActivity { it.routes.stepsForTest() }
             shot("steps")
+            var direct = 0.0
+            scenario.onActivity { direct = it.routes.ways.values.first().meters }
+            val market = PlaceSearch.find(context, "Zinia Market", null).first()
+            scenario.onActivity { it.routes.viaForTest(market) }
+            Thread.sleep(8_000)
+            var longer = 0.0
+            scenario.onActivity { longer = it.routes.ways.values.firstOrNull()?.meters ?: 0.0 }
+            assertTrue("a stop off the way did not lengthen it: $direct then $longer", longer > direct)
+            shot("stop")
             scenario.onActivity { it.routes.close() }
             val street = PlaceSearch.find(context, "KN 4 Ave", -1.9441 to 30.0619)
             assertTrue("streets are not searchable", street.any { it.kind == "street" })
@@ -112,7 +122,17 @@ class MapDeviceTest {
             shot("guide")
             scenario.onActivity { it.navigator.stop(); it.move(-2.0300, 30.1500, 15.3) }
             shot("village-light")
-            Satellite.download(context)
+            // By hand, as someone would: the Map tab, then its satellite row.
+            scenario.onActivity { it.tabs.bar.getChildAt(2).performClick() }
+            shot("saved")
+            scenario.onActivity { it.tabs.bar.getChildAt(3).performClick() }
+            shot("settings")
+            var tapped = false
+            scenario.onActivity { activity ->
+                val rows = (0 until activity.tabs.panel.childCount).map { activity.tabs.panel.getChildAt(it) }
+                tapped = rows.filterIsInstance<TextView>().firstOrNull { it.text.contains("Satellite view") }?.performClick() == true
+            }
+            assertTrue("no satellite row to tap", tapped)
             var waited = 0
             while (!Satellite.here(context) && waited++ < 240) { Satellite.progress(context); Thread.sleep(1_000) }
             assertTrue("the satellite picture never arrived", Satellite.here(context))

@@ -404,11 +404,11 @@ class MapActivity : Activity() {
         map?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all).build(), looks.dp(48), above.coerceAtMost(room / 2), looks.dp(48), under), 300)
     }
 
-    internal fun guide(spot: Spot, by: By, prefer: Prefer = Prefer.Fastest) {
+    internal fun guide(spot: Spot, by: By, prefer: Prefer = Prefer.Fastest, via: Spot? = null) {
         nearby.hide()
         sheet.hide()
         chrome(false)
-        navigator.start(spot, by, prefer)
+        navigator.start(spot, by, prefer, via)
     }
 
     @Deprecated("Deprecated in Java")

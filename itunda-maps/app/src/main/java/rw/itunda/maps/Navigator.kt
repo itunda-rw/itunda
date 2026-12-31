@@ -18,6 +18,9 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 
+/** This close to the stop, in metres, counts as having made it. */
+private const val AT_THE_STOP = 60.0
+
 /** Guidance on the map screen: a banner and a voice. It needs the map open. */
 class Navigator(
     private val activity: Activity,
@@ -32,6 +35,7 @@ class Navigator(
     private var target: Spot? = null
     private var how = By.Walk
     private var prefer = Prefer.Fastest
+    private var via: Spot? = null
     private var guide: Guide? = null
     private var positions: Positions? = null
     private var heardAny = false
@@ -109,9 +113,10 @@ class Navigator(
         loaded.animateCamera(CameraUpdateFactory.newCameraPosition(ahead.build()), 900)
     }
 
-    fun start(spot: Spot, by: By, wanted: Prefer = Prefer.Fastest) {
+    fun start(spot: Spot, by: By, wanted: Prefer = Prefer.Fastest, stopAt: Spot? = null) {
         stop()
         target = spot
+        via = stopAt
 
         if (!allowed()) return
         how = by
@@ -188,6 +193,13 @@ class Navigator(
     internal fun at(location: Location) {
         heardAny = true
         if (location.hasAccuracy() && location.accuracy > SHARP) return rough(location)
+        // Past the stop, a new way must not lead back to it.
+        via?.let {
+            if (PlaceSearch.meters(location.latitude, location.longitude, it.lat, it.lon) < AT_THE_STOP) {
+                via = null
+                say(t("You've reached your stop, ${it.name}.", "Wageze aho wanyuraga, ${it.name}."))
+            }
+        }
         val current = guide ?: return find(location)
         val step = current.update(location.latitude, location.longitude)
         if (step.arrived || step.lost) show(step.banner, if (step.arrived) "face-party" else "face-think") else {
@@ -221,8 +233,9 @@ class Navigator(
         if (finding || System.currentTimeMillis() - found < 8_000) return
         finding = true
         val by = how
+        val stop = via
         thread {
-            val way = runCatching { MapStore.router(activity.applicationContext)?.route(from.latitude, from.longitude, to.lat, to.lon, by, prefer)?.withLandmarks(activity.applicationContext) }.getOrNull()
+            val way = runCatching { MapStore.router(activity.applicationContext)?.trip(from.latitude to from.longitude, stop, to, by, prefer)?.withLandmarks(activity.applicationContext) }.getOrNull()
             activity.runOnUiThread {
                 finding = false
                 found = System.currentTimeMillis()

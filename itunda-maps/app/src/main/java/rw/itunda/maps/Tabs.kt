@@ -50,6 +50,9 @@ class Tabs(
 
     val shown get() = sheet.visibility == View.VISIBLE
 
+    /** For the tests: the open sheet. */
+    internal val panel: LinearLayout get() = sheet
+
     init {
         tab("line-compass", t("Nearby", "Hafi")) { toggle("nearby", ::nearby) }
         tab("line-pin", t("Directions", "Inzira")) { close(); directions() }

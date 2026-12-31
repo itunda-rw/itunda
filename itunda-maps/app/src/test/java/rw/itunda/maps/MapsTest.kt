@@ -99,4 +99,15 @@ class MapsTest {
         assertEquals(false, shows(photo, "Memorial Cafe", -1.9302, 30.0605))
         assertEquals(false, shows(photo, "Kigali Genocide Memorial", -2.6000, 29.7400))
     }
+
+    @Test
+    fun `two halves of a journey count on from one another`() {
+        val first = Way(100.0, 10.0, doubleArrayOf(1.0, 2.0), listOf(Turn(Turning.Left, 40.0, "A")), 5.0)
+        val second = Way(200.0, 20.0, doubleArrayOf(3.0, 4.0), listOf(Turn(Turning.Right, 50.0, "B")), 0.0)
+        val both = first.then(second)
+        assertEquals(300.0, both.meters, 0.0)
+        assertEquals(listOf(40.0, 150.0), both.turns.map { it.at })
+        assertEquals(4, both.line.size)
+        assertEquals(5.0, both.unpaved, 0.0)
+    }
 }
