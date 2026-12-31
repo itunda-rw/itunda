@@ -13,6 +13,7 @@ data class Spot(
     val phone: String = "", val hours: String = "", val website: String = "", val street: String = "",
 )
 
+private val BUSINESSES = setOf("hotel", "guest_house", "business", "shop", "company", "commercial", "yes")
 private val TOWNS = setOf("city", "town", "suburb", "village", "district", "sector", "cell")
 
 /** The places of the map, searched on the phone. */
@@ -56,7 +57,23 @@ object PlaceSearch {
             understood.sure -> named + understood.spots
             else -> named.ifEmpty { understood.spots }
         }
-        return found.distinct().take(20)
+        val all = found.distinct()
+        return (if (understood.sure) all else areasFirst(all, Areas.sectors(context), wanted, near)).take(20)
+    }
+
+    /**
+     * Someone typing an area's name means the area: its sector or district is offered with it, and a hotel or
+     * shop that carries nothing but the area's name goes to the end.
+     */
+    internal fun areasFirst(found: List<Spot>, sectors: List<Spot>, wanted: String, near: Pair<Double, Double>? = null): List<Spot> {
+        fun called(spot: Spot) = plain(spot.name) == wanted || plain(spot.english) == wanted
+        val from = near?.takeIf { it.first in -2.9..-1.0 && it.second in 28.8..31.0 } ?: (-1.95 to 30.06)
+        val areas = found.filter { it.kind in TOWNS && called(it) }
+        val wider = sectors.filter(::called).sortedBy { meters(from.first, from.second, it.lat, it.lon) }.take(3)
+        if (areas.isEmpty() && wider.isEmpty()) return found
+        val rest = found - areas.toSet()
+        val bare = rest.filter { it.kind in BUSINESSES && called(it) }
+        return areas + wider + (rest - bare.toSet()) + bare
     }
 
     private var held: List<Spot>? = null

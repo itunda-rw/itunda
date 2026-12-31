@@ -169,18 +169,19 @@ class SearchScreen(
         first = null
         listed = emptyList()
         category?.let(::categories)
+        shortcuts()
         if (yours) row("line-compass", t("Your location", "Aho uri"), "") { choose(null) }
         row("line-pin", t("Choose on the map", "Hitamo ku ikarita"), t("Slide the map to the exact spot", "Imura ikarita ugere aho ushaka")) {
             val then = picked
             close()
             onMap(then)
         }
-        val saved = SavedPlaces.all(activity).take(6)
+        val saved = SavedPlaces.all(activity).filter { it.tag == SavedPlaces.STAR }.take(6)
         saved.forEach { (tag, spot) ->
-            val label = when (tag) { SavedPlaces.HOME -> t("Home", "Mu rugo"); SavedPlaces.WORK -> t("Work", "Ku kazi"); else -> "" }
-            row(SavedPlaces.art(tag), spot.name, listOfNotNull(label.ifEmpty { null }, far(spot)).joinToString(" · ")) { choose(spot) }
+            row(SavedPlaces.art(tag), spot.name, far(spot).orEmpty()) { choose(spot) }
         }
-        val recent = SavedPlaces.recent(activity).filter { past -> saved.none { it.spot.name == past.name } }
+        val kept = SavedPlaces.all(activity)
+        val recent = SavedPlaces.recent(activity).filter { past -> kept.none { it.spot.name == past.name } }
         recent.forEach { spot -> row("clock", spot.name, listOfNotNull(kindName(spot.kind).ifEmpty { null }, far(spot)).joinToString(" · ")) { choose(spot) } }
         if (recent.isNotEmpty()) rows.addView(text(t("Clear recent places", "Siba aho waherutse kureba"), 14f, looks.faint).apply {
             gravity = Gravity.CENTER
@@ -191,6 +192,35 @@ class SearchScreen(
             "Type a place, a street such as KN 78 Street, a village with its cell, a house code or a plot number.",
             "Andika ahantu, umuhanda, umudugudu n'akagari, code y'inzu cyangwa nimero y'ikibanza.",
         )))
+    }
+
+    /** Home and work, one tap each; until they are set, the tap sets them under the pin. */
+    private fun shortcuts() {
+        val line = LinearLayout(activity).apply { setPadding(looks.dp(14), looks.dp(10), looks.dp(14), looks.dp(4)) }
+        val kept = SavedPlaces.all(activity)
+        listOf(
+            Triple(SavedPlaces.HOME, t("Home", "Mu rugo"), t("Set home", "Shyiraho mu rugo")),
+            Triple(SavedPlaces.WORK, t("Work", "Ku kazi"), t("Set work", "Shyiraho ku kazi")),
+        ).forEach { (tag, name, set) ->
+            val spot = kept.firstOrNull { it.tag == tag }?.spot
+            val chip = looks.pill("", 15f, looks.soft, if (spot == null) looks.faint else looks.text).apply {
+                text = Art.lead(activity, SavedPlaces.art(tag), if (spot == null) set else listOfNotNull(name, far(spot)).joinToString(" · "), 18)
+                elevation = 0f
+                minHeight = looks.dp(48)
+                gravity = Gravity.CENTER
+                setOnClickListener {
+                    if (spot != null) return@setOnClickListener choose(spot)
+                    val then = picked
+                    close()
+                    onMap { at ->
+                        if (at != null) SavedPlaces.toggle(activity, tag, at)
+                        then(at)
+                    }
+                }
+            }
+            line.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(8) })
+        }
+        rows.addView(line)
     }
 
     private fun help(words: String) = text(words, 14f, looks.faint).apply { setPadding(looks.dp(16), looks.dp(20), looks.dp(16), looks.dp(20)) }

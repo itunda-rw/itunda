@@ -239,4 +239,14 @@ class MapsTest {
         assertEquals(setOf(0, 2), toName(listOf(at(-1.9500), at(-1.9501), at(-1.9600))))
         assertEquals(setOf(0), toName(listOf(at(-1.95))))
     }
+
+    @Test
+    fun `an area's name means the area before a hotel that borrows it`() {
+        val suburb = Spot("Kimironko", "", "suburb", -1.94, 30.13)
+        val hotel = Spot("Kimironko", "", "hotel", -1.95, 30.12)
+        val market = Spot("Kimironko Market", "", "marketplace", -1.95, 30.126)
+        val sector = Spot("Kimironko", "", "sector", -1.93, 30.12)
+        assertEquals(listOf(suburb, sector, market, hotel), PlaceSearch.areasFirst(listOf(suburb, hotel, market), listOf(sector), "kimironko"))
+        assertEquals(listOf(hotel), PlaceSearch.areasFirst(listOf(hotel), emptyList(), "kimironko"))
+    }
 }
