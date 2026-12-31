@@ -50,6 +50,7 @@ object PlaceSearch {
         // Words are only puzzled over when the names themselves fall short, or the words ask for a kind or a street.
         val understood = understand(everything(context), Areas.sectors(context), query, near)
         val first = named.firstOrNull()?.let { plain(it.name).startsWith(wanted) || plain(it.english).startsWith(wanted) } == true
+        area = query to understood.around
         val found = when {
             understood.sure && (!first || words(query).size == 1) -> understood.spots + named
             understood.sure -> named + understood.spots
@@ -59,6 +60,12 @@ object PlaceSearch {
     }
 
     private var held: List<Spot>? = null
+
+    @Volatile
+    private var area: Pair<String, Spot?> = "" to null
+
+    /** The area the last search for these words looked around; its results are measured from there. */
+    fun searchedAround(query: String): Spot? = area.takeIf { it.first == query }?.second
 
     /** Every place, read once. */
     private fun everything(context: Context): List<Spot> = held ?: query(context, "1", emptyArray()).also { if (it.isNotEmpty()) held = it }

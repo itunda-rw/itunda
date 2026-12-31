@@ -209,8 +209,11 @@ class SearchScreen(
                 rows.removeAllViews()
                 count = found.size
                 first = found.firstOrNull()?.spot
+                val around = PlaceSearch.searchedAround(query)
                 found.forEach { line ->
-                    val under = listOfNotNull(kindName(line.spot.kind).ifEmpty { null }, far(line.spot), line.where.ifEmpty { null })
+                    // "Near an area" is listed by how close to that area, so that is the distance to show.
+                    val measured = around?.let { distance(PlaceSearch.meters(it.lat, it.lon, line.spot.lat, line.spot.lon)) + t(" from ${it.name}", " uvuye ${it.name}") }
+                    val under = listOfNotNull(kindName(line.spot.kind).ifEmpty { null }, measured ?: far(line.spot), line.where.ifEmpty { null })
                     row(line.art, line.spot.name, under.joinToString(" · ")) { choose(line.spot) }
                 }
                 if (found.isEmpty()) rows.addView(help(

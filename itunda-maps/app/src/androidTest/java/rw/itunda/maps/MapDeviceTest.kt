@@ -204,6 +204,10 @@ class MapDeviceTest {
             scenario.onActivity { it.open(sent) }
             Thread.sleep(5_000)
             shot("shared")
+            // The card does not lie over the place it is about.
+            var heights = 0f to 0
+            scenario.onActivity { heights = it.pinAndCardForTest() }
+            assertTrue("the pin at ${heights.first} is under the card at ${heights.second}", heights.first < heights.second)
             var shownCard = false
             scenario.onActivity { shownCard = it.sheet.shown; it.sheet.hide(); it.chooser.open {}; it.move(-1.9500, 30.0590, 17.5) }
             assertTrue("a shared house code opened nothing", shownCard)

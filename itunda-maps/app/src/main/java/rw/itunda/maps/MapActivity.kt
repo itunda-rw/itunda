@@ -148,6 +148,10 @@ class MapActivity : Activity() {
         sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select) { directions(null, it) }
+        // The card grows as its picture and nearby landmark arrive, so the pin is looked after each time it does.
+        sheet.view.addOnLayoutChangeListener { card, _, top, _, _, _, oldTop, _, _ ->
+            if (top != oldTop) { card.removeCallbacks(clearPin); card.postDelayed(clearPin, 400) }
+        }
         chooser = Chooser(this, looks, root, { map }) { on ->
             if (routes.shown) routes.aside(on) else {
                 // The pin of whatever was open before would be taken for the one being placed.
@@ -288,6 +292,15 @@ class MapActivity : Activity() {
         outline(spot)
     }
 
+    private val clearPin = Runnable { map?.let { m -> carded()?.let { keepAbove(m, view, sheet.view, it, looks.dp(140)) } } }
+
+    /** The one place whose card is open, unless it is an area or plot that is fitted whole. */
+    private fun carded(): LatLng? = marked.singleOrNull()
+        ?.takeIf { sheet.shown && line == null && it.kind !in setOf("sector", "district", "umudugudu", "plot") }?.let { LatLng(it.lat, it.lon) }
+
+    /** For the tests: the pin's and the card's height on the screen. */
+    internal fun pinAndCardForTest() = onMap(map!!, view, sheet.view, carded()!!).let { it.first.y to it.second }
+
     /** For the tests: the camera padded at the bottom, and what is then mid-screen against the camera's target. */
     internal fun padForTest(bottom: Int) {
         val now = map?.cameraPosition ?: return
@@ -323,6 +336,8 @@ class MapActivity : Activity() {
         // The card takes the bottom of the screen; the corner buttons would peek out from behind it.
         side.visibility = android.view.View.GONE
         sheet.show(spot, here())
+        // Once the camera has arrived; a card as tall as the last one would not be noticed below.
+        sheet.view.postDelayed(clearPin, 700)
     }
 
     /** The directions screen takes over from the search box and the card. */

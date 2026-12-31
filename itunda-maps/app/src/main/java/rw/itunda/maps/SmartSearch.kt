@@ -50,7 +50,7 @@ internal fun words(query: String): List<String> = java.text.Normalizer.normalize
 private val CODE = Regex("^(kn|kk|kg)(\\d+)(street|road|avenue|boulevard)?$")
 
 /** The answers found by understanding the words; [sure] when they should come before plain name matches. */
-internal class Understood(val spots: List<Spot>, val sure: Boolean)
+internal class Understood(val spots: List<Spot>, val sure: Boolean, val around: Spot? = null)
 
 /**
  * [areas] are sectors and the like that the places list does not hold. [near] is where the person is; when that
@@ -94,7 +94,7 @@ internal fun understand(places: List<Spot>, areas: List<Spot>, query: String, ne
         if (rest.isEmpty()) return Understood(those.sortedBy { meters(it) }.take(limit), true)
         val there = area(rest) ?: continue
         val found = around(there, those)
-        if (found.isNotEmpty()) return Understood(found.take(limit), true)
+        if (found.isNotEmpty()) return Understood(found.take(limit), true, there)
     }
 
     val meant = typed.filter { it !in JOINING }
@@ -102,7 +102,7 @@ internal fun understand(places: List<Spot>, areas: List<Spot>, query: String, ne
     for (cut in 1 until meant.size) {
         val there = area(meant.drop(cut)) ?: continue
         val found = around(there, places.filter { spot -> names(spot).let { (a, b) -> meant.take(cut).all { it in a || it in b } } })
-        if (found.isNotEmpty()) return Understood(found.take(limit), true)
+        if (found.isNotEmpty()) return Understood(found.take(limit), true, there)
     }
 
     // The same words in any order.
