@@ -247,13 +247,23 @@ class Router(private val file: ByteBuffer) {
     private fun finish(way: Way, node: Int, door: Kerb, lat: Double, lon: Double, how: By): Way {
         val along = along(door, node)
         val road = length(along)
+        // The turn into the last stretch is said here, since that stretch is no part of the way searched.
+        val turns = ArrayList(way.turns)
+        val size = way.line.size
+        val on = along.firstOrNull { PlaceSearch.meters(along[0].first / 1e6, along[0].second / 1e6, it.first / 1e6, it.second / 1e6) > 1.0 }
+        if (size >= 4 && on != null && first(node + 1) - first(node) > 2) {
+            val before = (way.line[size - 4] * 1e6).toInt() to (way.line[size - 3] * 1e6).toInt()
+            turnKind(bearing(before, along[0]), bearing(along[0], on))?.let {
+                turns.add(Turn(it, way.meters, name(street(door.edge)), along[0].first / 1e6, along[0].second / 1e6))
+            }
+        }
         val line = ArrayList<Double>(way.line.toList())
         for ((y, x) in along.drop(1)) { line.add(y / 1e6); line.add(x / 1e6) }
         val off = door.meters.takeIf { it > 5.0 } ?: 0.0
         if (off > 0) { line.add(lat); line.add(lon) }
         val speed = if (how == By.Walk) WALK_SPEED else kmh(door.edge) / 3.6 * if (how == By.Moto) MOTO else 1.0
         return Way(
-            way.meters + road + off, way.seconds + road / speed + off / WALK_SPEED, line.toDoubleArray(), way.turns,
+            way.meters + road + off, way.seconds + road / speed + off / WALK_SPEED, line.toDoubleArray(), turns,
             way.unpaved + if (flags(door.edge) and UNPAVED != 0) road else 0.0, off,
         )
     }
