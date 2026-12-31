@@ -91,7 +91,28 @@ class MapDeviceTest {
             scenario.onActivity { it.find.type("pharmacy kimironko") }
             Thread.sleep(5_000)
             shot("search-kind")
-            scenario.onActivity { it.find.close() }
+            // The search key lays them all on the map; a card opened from the list gives the list back.
+            scenario.onActivity { it.find.close(); it.find.open("Search places in Rwanda", around = {}, all = it::listedForTest) {}; it.find.type("pharmacy kimironko") }
+            Thread.sleep(5_000)
+            scenario.onActivity { it.find.enter() }
+            Thread.sleep(3_000)
+            var listed = 0
+            scenario.onActivity { listed = it.nearby.count }
+            assertTrue("the search key listed $listed places", listed > 1)
+            shot("results-map")
+            scenario.onActivity { it.nearby.offerForTest() }
+            shot("search-here")
+            scenario.onActivity { it.nearby.searchHere() }
+            Thread.sleep(3_000)
+            var here = 0
+            scenario.onActivity { here = it.nearby.count }
+            assertTrue("searching this area found nothing", here > 0)
+            scenario.onActivity { it.tapFirstResultForTest() }
+            Thread.sleep(3_000)
+            var back = false
+            scenario.onActivity { it.onBackPressed(); back = it.nearby.shown && !it.sheet.shown }
+            assertTrue("closing the card did not bring the list back", back)
+            scenario.onActivity { it.onBackPressed() }
 
             val found = PlaceSearch.find(context, "kimironko", -1.9441 to 30.0619)
             assertTrue("Kimironko not found", found.isNotEmpty())

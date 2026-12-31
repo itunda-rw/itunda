@@ -51,6 +51,8 @@ class SearchScreen(
     private var category: ((Category) -> Unit)? = null
     private var yours = false
     private var first: Spot? = null
+    private var listed: List<Spot> = emptyList()
+    private var everything: ((List<Spot>, String) -> Unit)? = null
 
     val shown get() = page.visibility == View.VISIBLE
 
@@ -72,14 +74,29 @@ class SearchScreen(
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) = look(s.toString())
         })
-        field.setOnEditorActionListener { _, _, _ -> first?.let(::choose); true }
+        field.setOnEditorActionListener { _, _, _ -> submit(); true }
     }
+
+    /** A name that means one place goes straight to it; anything broader is laid out on the map. */
+    private fun submit() {
+        val best = first ?: return
+        val query = field.text.toString()
+        val all = everything
+        val one = listed.size == 1 || PlaceSearch.searchedKinds(query) == null && PlaceSearch.means(best, listed, query)
+        if (all == null || one) return choose(best)
+        close()
+        all(listed, query)
+    }
+
+    /** For the tests: the keyboard's search key. */
+    internal fun enter() = submit()
 
     /**
      * [chosen] gets the place, or null for "Your location", which is only offered when [mine] is set. The
      * everyday categories are offered when there is a [around] to show them on the map.
      */
-    fun open(hint: String, mine: Boolean = false, around: ((Category) -> Unit)? = null, chosen: (Spot?) -> Unit) {
+    fun open(hint: String, mine: Boolean = false, around: ((Category) -> Unit)? = null, all: ((List<Spot>, String) -> Unit)? = null, chosen: (Spot?) -> Unit) {
+        everything = all
         picked = chosen
         category = around
         yours = mine
@@ -150,6 +167,7 @@ class SearchScreen(
         rows.removeAllViews()
         count = 0
         first = null
+        listed = emptyList()
         category?.let(::categories)
         if (yours) row("line-compass", t("Your location", "Aho uri"), "") { choose(null) }
         row("line-pin", t("Choose on the map", "Hitamo ku ikarita"), t("Slide the map to the exact spot", "Imura ikarita ugere aho ushaka")) {
@@ -209,6 +227,10 @@ class SearchScreen(
                 rows.removeAllViews()
                 count = found.size
                 first = found.firstOrNull()?.spot
+                listed = found.map { it.spot }
+                if (everything != null && found.size > 1) {
+                    row("line-pin", t("Show all ${found.size} on the map", "Erekana byose ${found.size} ku ikarita"), "") { val all = everything; close(); all?.invoke(listed, query) }
+                }
                 val around = PlaceSearch.searchedAround(query)
                 found.forEach { line ->
                     // "Near an area" is listed by how close to that area, so that is the distance to show.

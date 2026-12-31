@@ -55,6 +55,14 @@ class NearbyPanel(
     }
     private val scroll = ScrollView(context).apply { addView(rows) }
     private var asked = 0
+    private var kinds: Set<String>? = null
+    private var found: List<Spot> = emptyList()
+    private var kept = false
+    private var watched: MapLibreMap? = null
+    private val again = looks.pill(t("Search this area", "Shakisha hano"), 14f, looks.card, looks.accent).apply {
+        visibility = View.GONE
+        setOnClickListener { searchHere() }
+    }
 
     /** For the tests, and for a tap on the handle: the list pulled up or let down. */
     internal var tall = false
@@ -70,6 +78,9 @@ class NearbyPanel(
     }
 
     val shown get() = list.visibility == View.VISIBLE
+
+    /** For the tests: the first row pressed. */
+    internal fun tapFirst() = rows.getChildAt(0).performClick()
 
     /** For the tests: how many places are listed. */
     internal val count get() = rows.childCount
@@ -105,16 +116,69 @@ class NearbyPanel(
         list.addView(handle(), LinearLayout.LayoutParams(-1, -2))
         list.addView(scroll, LinearLayout.LayoutParams(-1, looks.dp(190)))
         root.addView(list, FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM).apply { setMargins(looks.dp(8), 0, looks.dp(8), looks.dp(8)) })
+        root.addView(again, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = looks.dp(150) })
     }
 
     fun hide() {
         asked++
         list.visibility = View.GONE
+        again.visibility = View.GONE
+    }
+
+    /** The list put back after a card opened from it is closed; false when there was none. */
+    fun resume(): Boolean {
+        if (!kept) return false
+        kept = false
+        mark(found)
+        list.visibility = View.VISIBLE
+        return true
+    }
+
+    fun forget() {
+        kept = false
+    }
+
+    /** Offers to ask again once a finger has moved the map away from where the answers are. */
+    private fun watch() {
+        val now = map() ?: return
+        if (watched === now) return
+        watched = now
+        now.addOnCameraMoveStartedListener { why ->
+            if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && shown && kinds != null) again.visibility = View.VISIBLE
+        }
+    }
+
+    /** For the tests. */
+    internal val offersAgain get() = again.visibility == View.VISIBLE
+    internal fun offerForTest() = run { again.visibility = View.VISIBLE }
+
+    /** The same kinds of place in what the screen shows now; the map is left where it is. */
+    internal fun searchHere() {
+        val wanted = kinds ?: return
+        val seen = map()?.projection?.visibleRegion?.latLngBounds ?: return
+        val at = seen.center
+        val reach = PlaceSearch.meters(at.latitude, at.longitude, seen.latitudeNorth, seen.longitudeEast).coerceAtMost(20_000.0)
+        val mine = ++asked
+        again.visibility = View.GONE
+        thread {
+            val there = runCatching { PlaceSearch.around(context.applicationContext, wanted, at.latitude, at.longitude, 60, reach) }.getOrDefault(emptyList())
+                .filter { seen.contains(LatLng(it.lat, it.lon)) }.take(30)
+            rows.post { if (mine == asked) show(there, at, move = false) }
+        }
+    }
+
+    /** What the search box found, in its own order, all of it on the map at once. */
+    fun results(spots: List<Spot>, words: String, of: Set<String>?, near: Spot?) {
+        asked++
+        kinds = of
+        val at = near?.let { LatLng(it.lat, it.lon) } ?: LatLng(spots.first().lat, spots.first().lon)
+        show(spots, at, heading = t("${spots.size} results for “$words”", "Ibisubizo ${spots.size} bya “$words”"), ordered = true, near = near)
     }
 
     fun search(category: Category) {
         val at = map()?.cameraPosition?.target ?: return
         val mine = ++asked
+        kinds = category.kinds
         thread {
             val app = context.applicationContext
             fun within(meters: Double) = runCatching { PlaceSearch.around(app, category.kinds, at.latitude, at.longitude, 30, meters) }.getOrDefault(emptyList())
@@ -124,23 +188,31 @@ class NearbyPanel(
         }
     }
 
-    private fun show(found: List<Spot>, at: LatLng) {
+    private fun show(spots: List<Spot>, at: LatLng, move: Boolean = true, heading: String? = null, ordered: Boolean = false, near: Spot? = null) {
+        watch()
+        kept = false
+        found = spots
+        again.visibility = View.GONE
         mark(found)
         rows.removeAllViews()
         tall = false
         // How far from where they are when that is known and close by; otherwise from the middle of the map.
         val me = here()?.takeIf { PlaceSearch.meters(it.first, it.second, at.latitude, at.longitude) < 3_000 }
-        val from = me ?: (at.latitude to at.longitude)
+        val from = near?.let { it.lat to it.lon } ?: me ?: (at.latitude to at.longitude)
         val whose = if (me != null) t("you", "aho uri") else t("the map's centre", "hagati y'ikarita")
         title.text = if (found.isEmpty()) Art.lead(context, "face-sad", t("None on the map within 20 km", "Nta na kimwe kiri ku ikarita muri km 20"), 22)
-        else t("${found.size} places, nearest to $whose first", "Ahantu ${found.size}, uhereye hafi ya $whose")
-        found.sortedBy { PlaceSearch.meters(from.first, from.second, it.lat, it.lon) }.forEach { spot ->
-            val away = distance(PlaceSearch.meters(from.first, from.second, spot.lat, spot.lon))
+        else heading ?: t("${found.size} places, nearest to $whose first", "Ahantu ${found.size}, uhereye hafi ya $whose")
+        val inOrder = if (ordered) found else found.sortedBy { PlaceSearch.meters(from.first, from.second, it.lat, it.lon) }
+        inOrder.forEach { spot ->
+            val away = distance(PlaceSearch.meters(from.first, from.second, spot.lat, spot.lon)) +
+                near?.let { t(" from ${it.name}", " uvuye ${it.name}") }.orEmpty()
             rows.addView(row(spot, listOfNotNull(kindName(spot.kind).ifEmpty { null }, away).joinToString(" · ")))
         }
         list.visibility = View.VISIBLE
-        if (found.isEmpty()) return
-        val points = found.sortedBy { PlaceSearch.meters(from.first, from.second, it.lat, it.lon) }.take(8).map { LatLng(it.lat, it.lon) } + at
+        if (found.isEmpty() || !move) return
+        val points = inOrder.take(8).map { LatLng(it.lat, it.lon) } + if (ordered && near == null) emptyList() else listOf(at)
+        // One point has no bounds to fit.
+        if (points.distinct().size < 2) return run { map()?.animateCamera(CameraUpdateFactory.newLatLngZoom(points.first(), 16.0), 300) }
         map()?.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), looks.dp(40), looks.dp(160), looks.dp(40), looks.dp(250)), 300)
     }
 
@@ -161,7 +233,7 @@ class NearbyPanel(
     private fun row(spot: Spot, more: String) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(looks.dp(18), looks.dp(10), looks.dp(12), looks.dp(10))
-        setOnClickListener { picked(spot) }
+        setOnClickListener { kept = true; picked(spot) }
         val about = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         about.addView(words(spot.name, 16f, looks.text))
         // Rwanda's clock, wherever the phone thinks it is.

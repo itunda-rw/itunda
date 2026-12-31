@@ -50,7 +50,7 @@ internal fun words(query: String): List<String> = java.text.Normalizer.normalize
 private val CODE = Regex("^(kn|kk|kg)(\\d+)(street|road|avenue|boulevard)?$")
 
 /** The answers found by understanding the words; [sure] when they should come before plain name matches. */
-internal class Understood(val spots: List<Spot>, val sure: Boolean, val around: Spot? = null)
+internal class Understood(val spots: List<Spot>, val sure: Boolean, val around: Spot? = null, val kinds: Set<String>? = null)
 
 /**
  * [areas] are sectors and the like that the places list does not hold. [near] is where the person is; when that
@@ -91,10 +91,10 @@ internal fun understand(places: List<Spot>, areas: List<Spot>, query: String, ne
         val kinds = SAID[typed.subList(start, start + size).joinToString(" ")] ?: continue
         val rest = typed.filterIndexed { i, word -> i !in start until start + size && word !in JOINING }
         val those = places.filter { it.kind in kinds }
-        if (rest.isEmpty()) return Understood(those.sortedBy { meters(it) }.take(limit), true)
+        if (rest.isEmpty()) return Understood(those.sortedBy { meters(it) }.take(limit), true, kinds = kinds)
         val there = area(rest) ?: continue
         val found = around(there, those)
-        if (found.isNotEmpty()) return Understood(found.take(limit), true, there)
+        if (found.isNotEmpty()) return Understood(found.take(limit), true, there, kinds)
     }
 
     val meant = typed.filter { it !in JOINING }

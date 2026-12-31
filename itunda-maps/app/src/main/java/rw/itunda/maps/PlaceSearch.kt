@@ -50,7 +50,7 @@ object PlaceSearch {
         // Words are only puzzled over when the names themselves fall short, or the words ask for a kind or a street.
         val understood = understand(everything(context), Areas.sectors(context), query, near)
         val first = named.firstOrNull()?.let { plain(it.name).startsWith(wanted) || plain(it.english).startsWith(wanted) } == true
-        area = query to understood.around
+        asked = query to understood
         val found = when {
             understood.sure && (!first || words(query).size == 1) -> understood.spots + named
             understood.sure -> named + understood.spots
@@ -62,10 +62,15 @@ object PlaceSearch {
     private var held: List<Spot>? = null
 
     @Volatile
-    private var area: Pair<String, Spot?> = "" to null
+    private var asked: Pair<String, Understood?> = "" to null
+
+    private fun meant(query: String) = asked.takeIf { it.first == query }?.second
 
     /** The area the last search for these words looked around; its results are measured from there. */
-    fun searchedAround(query: String): Spot? = area.takeIf { it.first == query }?.second
+    fun searchedAround(query: String): Spot? = meant(query)?.around
+
+    /** The kinds of place these words asked for, if they asked for a kind. */
+    fun searchedKinds(query: String): Set<String>? = meant(query)?.kinds
 
     /** Every place, read once. */
     private fun everything(context: Context): List<Spot> = held ?: query(context, "1", emptyArray()).also { if (it.isNotEmpty()) held = it }
@@ -152,6 +157,13 @@ object PlaceSearch {
                 .thenBy { if (it.first.kind in TOWNS) 0 else 1 }
                 .thenBy { near?.let { from -> meters(from.first, from.second, it.first.lat, it.first.lon) } ?: it.third.toDouble() },
         ).take(20).map { it.first }
+    }
+
+    /** Whether [best] is plainly the one place [query] names: an area called that, or the only thing called that. */
+    internal fun means(best: Spot, all: List<Spot>, query: String): Boolean {
+        val wanted = plain(query)
+        fun called(spot: Spot) = plain(spot.name) == wanted || plain(spot.english) == wanted
+        return called(best) && (best.kind in TOWNS || all.count(::called) == 1)
     }
 
     /** Straight-line distance. */

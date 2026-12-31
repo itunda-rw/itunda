@@ -36,8 +36,8 @@ fun onTheMap(lat: Double, lon: Double) = lat in -2.9..-1.0 && lon in 28.8..31.0
 /** itunda Maps: search, places nearby, a card for each place and guidance to it. All of it on the phone. */
 @Suppress("DEPRECATION") // MapLibre's simple markers and lines are enough here.
 class MapActivity : Activity() {
-    private lateinit var view: MapView
-    private var map: MapLibreMap? = null
+    internal lateinit var view: MapView
+    internal var map: MapLibreMap? = null
     private lateinit var looks: MapLooks
     private lateinit var search: EditText
     internal lateinit var chooser: Chooser
@@ -114,7 +114,7 @@ class MapActivity : Activity() {
         }
         search.isFocusable = false
         search.setOnClickListener {
-            find.open(search.hint.toString(), around = ::around) { spot -> spot?.let(::select) }
+            find.open(search.hint.toString(), around = ::around, all = ::listed) { spot -> spot?.let(::select) }
         }
         header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -145,7 +145,7 @@ class MapActivity : Activity() {
         }
         // Added first, so that cards and lists lie over the bar.
         tabs = Tabs(this, looks, root, ::around, { directions(null, null) }, ::select, ::recreate)
-        sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap() }
+        sheet = PlaceSheet(this, looks, ::directions, ::draw) { clearMap(); nearby.resume() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select) { directions(null, it) }
         // The card grows as its picture and nearby landmark arrive, so the pin is looked after each time it does.
@@ -295,24 +295,8 @@ class MapActivity : Activity() {
     private val clearPin = Runnable { map?.let { m -> carded()?.let { keepAbove(m, view, sheet.view, it, looks.dp(140)) } } }
 
     /** The one place whose card is open, unless it is an area or plot that is fitted whole. */
-    private fun carded(): LatLng? = marked.singleOrNull()
+    internal fun carded(): LatLng? = marked.singleOrNull()
         ?.takeIf { sheet.shown && line == null && it.kind !in setOf("sector", "district", "umudugudu", "plot") }?.let { LatLng(it.lat, it.lon) }
-
-    /** For the tests: the pin's and the card's height on the screen. */
-    internal fun pinAndCardForTest() = onMap(map!!, view, sheet.view, carded()!!).let { it.first.y to it.second }
-
-    /** For the tests: the camera padded at the bottom, and what is then mid-screen against the camera's target. */
-    internal fun padForTest(bottom: Int) {
-        val now = map?.cameraPosition ?: return
-        map?.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(now).padding(0.0, 0.0, 0.0, bottom.toDouble()).build()))
-    }
-
-    internal fun middleAndTargetForTest() = map!!.let {
-        it.projection.fromScreenLocation(android.graphics.PointF(view.width / 2f, view.height / 2f)) to it.cameraPosition.target!!
-    }
-
-    /** For the tests: how far the camera's centre is pushed down. */
-    internal fun cameraTopForTest() = map?.cameraPosition?.padding?.getOrNull(1) ?: 0.0
 
     /** A village, sector or district is shown whole, with its edge drawn. A dropped pin gets its village's edge. */
     private fun outline(spot: Spot) {
@@ -342,6 +326,7 @@ class MapActivity : Activity() {
 
     /** The directions screen takes over from the search box and the card. */
     internal fun directions(from: Spot?, to: Spot?) {
+        nearby.forget()
         sheet.hide()
         nearby.hide()
         chrome(false)
@@ -352,6 +337,12 @@ class MapActivity : Activity() {
         tabs.close()
         sheet.hide()
         nearby.search(category)
+    }
+
+    internal fun listed(spots: List<Spot>, words: String) {
+        tabs.close()
+        sheet.hide()
+        nearby.results(spots, words, PlaceSearch.searchedKinds(words), PlaceSearch.searchedAround(words))
     }
 
     /** The search box, corner buttons and bar, hidden while directions have the screen. */
@@ -449,7 +440,7 @@ class MapActivity : Activity() {
             chooser.shown -> chooser.close()
             routes.shown -> routes.close()
             tabs.shown -> tabs.close()
-            sheet.shown -> { sheet.hide(); clearMap() }
+            sheet.shown -> { sheet.hide(); clearMap(); nearby.resume() }
             nearby.shown -> clearMap()
             else -> super.onBackPressed()
         }
