@@ -40,8 +40,18 @@ object PlaceSearch {
         }
     }
 
-    /** Call off the main thread. Exact names are fetched first, so a common word cannot crowd them out. */
+    /** Call off the main thread. Also answers to what a spot is called in the street. */
     fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> {
+        Nicknames.official(query)?.let { return lookUp(context, it, near) }
+        val found = lookUp(context, query, near)
+        val bare = Nicknames.bare(query) ?: return found
+        // A place really called "Kwa Mutwe" is meant by its own name.
+        if (found.any { plain(it.name) == plain(query) }) return found
+        return (lookUp(context, bare, near) + found).distinct().take(20)
+    }
+
+    /** Exact names are fetched first, so a common word cannot crowd them out. */
+    private fun lookUp(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
         typed(context, query)?.let { return it }
         val wanted = plain(query)
         if (wanted.length < 2) return emptyList()

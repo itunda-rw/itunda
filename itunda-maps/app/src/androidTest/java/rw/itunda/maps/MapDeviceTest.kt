@@ -140,6 +140,12 @@ class MapDeviceTest {
             assertTrue("closing the card did not bring the list back", back)
             scenario.onActivity { it.onBackPressed() }
 
+            // Spoken names, on the real list of places.
+            fun first(typed: String) = PlaceSearch.find(context, typed, -1.9441 to 30.0619).firstOrNull()?.name.orEmpty()
+            mapOf("kwa rubangura" to "Rubangura", "kwa lando" to "Chez Lando", "peyaje" to "KN 3", "kwa kanti" to "Kandt", "kwa mutwe" to "Kwa mutwe",
+                "umuhanda wo kwa makuza" to "KN 48", "diplomate" to "Serena").forEach { (typed, meant) ->
+                assertTrue("$typed gave '${first(typed)}'", meant.lowercase() in first(typed).lowercase())
+            }
             val found = PlaceSearch.find(context, "kimironko", -1.9441 to 30.0619)
             assertTrue("Kimironko not found", found.isNotEmpty())
             scenario.onActivity { it.select(found.first()) }
