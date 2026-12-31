@@ -2,10 +2,12 @@ package rw.itunda.maps
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Calendar
@@ -60,6 +62,7 @@ class PlaceSheet(
         head.addView(text(place.name, 21f, looks.text).apply { paint.isFakeBoldText = true }, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(looks.pill("✕", fill = looks.soft).apply { elevation = 0f; setOnClickListener { hide(); closed() } })
         view.addView(head)
+        photo(place)
         val far = from?.let { distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.ifEmpty { null }, far).joinToString(" · "), 14f, looks.faint))
         if (place.street.isNotEmpty()) detail(place.street, looks.text) {}
@@ -88,6 +91,26 @@ class PlaceSheet(
             ends.addView(it, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = looks.dp(6) })
         }
         view.addView(ends, after(12))
+    }
+
+    /** A picture, when there is a free one of this very place, above what is written about it. */
+    private fun photo(place: Spot) {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        view.addView(box)
+        thread {
+            val (photo, bytes) = Photos.of(context, place) ?: return@thread
+            val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@thread
+            view.post {
+                if (spot != place) return@post
+                val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageBitmap(picture) }
+                box.addView(image, LinearLayout.LayoutParams(-1, looks.dp(130)).apply { topMargin = looks.dp(8) })
+                val credit = listOf(photo.author, photo.licence, "Wikimedia Commons").filter { it.isNotEmpty() }.joinToString(" · ")
+                box.addView(text(credit, 11f, looks.faint).apply {
+                    maxLines = 2
+                    setOnClickListener { open(Intent(Intent.ACTION_VIEW, Uri.parse(photo.page))) }
+                }, after(3))
+            }
+        }
     }
 
     private fun detail(words: String, color: Int, tap: () -> Unit) {

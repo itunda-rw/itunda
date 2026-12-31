@@ -112,6 +112,15 @@ class MapDeviceTest {
             shot("guide")
             scenario.onActivity { it.navigator.stop(); it.move(-2.0300, 30.1500, 15.3) }
             shot("village-light")
+            val matched = Photos.all(context).mapNotNull { photo ->
+                PlaceSearch.find(context, photo.name, null).firstOrNull { shows(photo, it.name, it.lat, it.lon) }
+            }
+            Log.i("MapsShot", "PHOTOS MATCHED ${matched.size} of ${Photos.all(context).size}")
+            assertTrue("no photo belongs to any place", matched.isNotEmpty())
+            val seen = matched.firstOrNull { it.name.contains("Memorial") || it.name.contains("Convention") } ?: matched.first()
+            scenario.onActivity { it.move(seen.lat, seen.lon, 15.5); it.sheet.show(seen, null) }
+            shot("photo")
+            scenario.onActivity { it.sheet.hide() }
             scenario.onActivity { it.getSharedPreferences("map", 0).edit().putBoolean("dark", true).commit() }
             scenario.recreate()
             var dark = false

@@ -144,7 +144,7 @@ class Tabs(
         sheet.addView(words("© OpenStreetMap contributors (ODbL). Buildings also Google and Microsoft, through Overture (ODbL). Places: Overture Maps Foundation (CDLA Permissive 2.0), " +
                 "including Foursquare Labs (Apache 2.0). Villages: World Bank / NISR (CC BY 4.0). " +
                 "Some Kigali bus routes: Digital Transport for Africa, 2019 survey. " +
-                "Land cover: ESA WorldCover (CC BY 4.0). Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
+                "Photos: Wikimedia Commons, each credited on its card. Land cover: ESA WorldCover (CC BY 4.0). Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
     }
 
     companion object {

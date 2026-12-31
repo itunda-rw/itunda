@@ -91,4 +91,12 @@ class MapsTest {
         assertEquals(null, openNow("sunrise-sunset", 0, 600))
         assertEquals(null, openNow("", 0, 600))
     }
+
+    @Test
+    fun `a photo is shown only for the place it names`() {
+        val photo = Photo("Kigali Genocide Memorial", -1.9302, 30.0605, "A", "CC BY 4.0", "page")
+        assertEquals(true, shows(photo, "Kigali Genocide Memorial", -1.9308, 30.0607))
+        assertEquals(false, shows(photo, "Memorial Cafe", -1.9302, 30.0605))
+        assertEquals(false, shows(photo, "Kigali Genocide Memorial", -2.6000, 29.7400))
+    }
 }
