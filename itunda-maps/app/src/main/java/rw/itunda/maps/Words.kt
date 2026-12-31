@@ -59,6 +59,8 @@ fun kindName(kind: String): String = when (kind) {
     "motorcycle_taxi" -> t("Moto stand", "Aho abamotari bahagarara")
     "school", "university", "college" -> t("School", "Ishuri")
     "place_of_worship" -> t("Place of worship", "Urusengero")
+    "stadium", "sports_centre", "pitch" -> t("Sports", "Imikino")
+    "industrial" -> t("Industrial park", "Icyanya cy'inganda")
     "hotel", "guest_house" -> t("Hotel", "Hoteli")
     else -> ""
 }
