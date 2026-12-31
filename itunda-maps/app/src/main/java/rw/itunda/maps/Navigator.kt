@@ -188,6 +188,7 @@ class Navigator(
         then.text = step.then?.let { t("then ", "hanyuma ") + turnWords(it, Lang.rw) }.orEmpty()
         banner.visibility = View.VISIBLE
         val at = java.text.SimpleDateFormat("HH:mm", Locale.ENGLISH)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Kigali") }
             .format(java.util.Date(System.currentTimeMillis() + (step.seconds * 1000).toLong()))
         arrival.text = t("Arrive $at", "Uragera $at")
         rest.text = duration(step.seconds) + " · " + distance(step.left)

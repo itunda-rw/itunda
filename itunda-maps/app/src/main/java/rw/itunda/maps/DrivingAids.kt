@@ -5,6 +5,7 @@ import android.location.Location
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 import org.maplibre.android.maps.MapLibreMap
@@ -35,12 +36,18 @@ class DrivingAids(
         private set
 
     init {
+        // The warning sits above the speed, so that neither covers the other.
+        val left = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            clipToPadding = false
+            addView(camera, LinearLayout.LayoutParams(-2, -2))
+            addView(speed, LinearLayout.LayoutParams(-2, -2).apply { topMargin = looks.dp(8) })
+        }
         fun place(view: View, side: Int) = root.addView(
             view,
             FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or side).apply { setMargins(looks.dp(14), 0, looks.dp(14), looks.dp(110)) },
         )
-        place(speed, Gravity.START)
-        place(camera, Gravity.CENTER_HORIZONTAL)
+        place(left, Gravity.START)
         place(back, Gravity.END)
         hide()
     }
