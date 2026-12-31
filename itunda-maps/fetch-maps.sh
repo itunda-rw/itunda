@@ -64,7 +64,13 @@ done
 # shellcheck disable=SC2086
 for layer in tourism trade office memorial airport; do gov="$gov $layer=$KEPT/$layer.geojson"; done
 PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-7.db" "$OUT/more-5.geojson" $gov
-python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-2.bin" $SOUTH $WEST $NORTH $EAST
+# Cameras, kept like the government's files so that their site being away does not stop a build.
+if [ ! -s "$KEPT/cameras.geojson" ]; then
+    curl -fsSL --retry 5 --retry-all-errors --max-filesize 5000000 -o "$KEPT/cameras.part" https://mapatlas.eu/data/camera-index/RW.geojson
+    mv "$KEPT/cameras.part" "$KEPT/cameras.geojson"
+fi
+PYTHONDONTWRITEBYTECODE=1 python3 -I maps/cameras.py "$KEPT/cameras.geojson" "$OUT/cameras-1.json"
+python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-3.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"
 PYTHONDONTWRITEBYTECODE=1 python3 -I maps/gtfs.py "$OUT/bus-2.json.gz" "$WORK/kigali-gtfs.zip"
