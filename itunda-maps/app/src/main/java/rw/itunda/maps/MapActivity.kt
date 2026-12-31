@@ -181,6 +181,7 @@ class MapActivity : Activity() {
         map?.setStyle(Style.Builder().fromJson(style)) {
             PoiIcons.add(this, it, looks.dark)
             if (!prefs.getBoolean("hills", true)) it.removeLayer("hills")
+            if (Satellite.on(this)) Satellite.lay(this, it)
             ready = true
             showMe(it)
         }

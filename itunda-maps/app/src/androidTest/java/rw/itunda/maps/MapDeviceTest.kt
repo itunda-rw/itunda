@@ -112,6 +112,17 @@ class MapDeviceTest {
             shot("guide")
             scenario.onActivity { it.navigator.stop(); it.move(-2.0300, 30.1500, 15.3) }
             shot("village-light")
+            Satellite.download(context)
+            var waited = 0
+            while (!Satellite.here(context) && waited++ < 240) { Satellite.progress(context); Thread.sleep(1_000) }
+            assertTrue("the satellite picture never arrived", Satellite.here(context))
+            scenario.recreate()
+            Thread.sleep(6_000)
+            scenario.onActivity { it.move(-1.9500, 30.0590, 14.5) }
+            shot("satellite")
+            Satellite.show(context, false)
+            scenario.recreate()
+            Thread.sleep(6_000)
             val matched = Photos.all(context).mapNotNull { photo ->
                 PlaceSearch.find(context, photo.name, null).firstOrNull { shows(photo, it.name, it.lat, it.lon) }
             }

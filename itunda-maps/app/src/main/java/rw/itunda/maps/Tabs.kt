@@ -140,14 +140,45 @@ class Tabs(
         val hills = prefs.getBoolean("hills", true)
         line(if (hills) t("Hide hills", "Hisha imisozi") else t("Show hills", "Erekana imisozi")) { swap("hills", hills) }
         line(if (looks.dark) t("Light map", "Ikarita yera") else t("Dark map", "Ikarita yijimye")) { swap("dark", looks.dark) }
+        satellite()
         line(if (Lang.rw) "English" else "Kinyarwanda") { Lang.swap(context); changed() }
         sheet.addView(words("© OpenStreetMap contributors (ODbL). Buildings also Google and Microsoft, through Overture (ODbL). Places: Overture Maps Foundation (CDLA Permissive 2.0), " +
                 "including Foursquare Labs (Apache 2.0). Villages: World Bank / NISR (CC BY 4.0). " +
                 "Some Kigali bus routes: Digital Transport for Africa, 2019 survey. " +
-                "Photos: Wikimedia Commons, each credited on its card. Land cover: ESA WorldCover (CC BY 4.0). Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
+                "Satellite: ESA WorldCover 2021, modified Copernicus Sentinel data (CC BY 4.0). Photos: Wikimedia Commons, each credited on its card. Land cover: ESA WorldCover (CC BY 4.0). Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
+    }
+
+    /** Turns the satellite picture on and off, fetching it the first time. */
+    private fun satellite() {
+        if (Satellite.here(context)) {
+            val on = Satellite.on(context)
+            line(if (on) t("Drawn map", "Ikarita ishushanyije") else t("Satellite view", "Ifoto ya satelite")) {
+                Satellite.show(context, !on)
+                changed()
+            }
+            return
+        }
+        val row = line("") {}
+        val tick = object : Runnable {
+            override fun run() {
+                if (!row.isAttachedToWindow) return
+                val done = Satellite.progress(context)
+                if (Satellite.here(context)) return changed()
+                row.text = if (done == null) t("Satellite view · download $SATELLITE_MB MB", "Ifoto ya satelite · kura MB $SATELLITE_MB")
+                else t("Downloading satellite", "Satelite iramanuka") + " $done / $SATELLITE_MB MB"
+                if (done != null) row.postDelayed(this, 1_000)
+            }
+        }
+        row.setOnClickListener {
+            if (Satellite.progress(context) == null) Satellite.download(context)
+            tick.run()
+        }
+        row.text = t("Satellite view · download $SATELLITE_MB MB", "Ifoto ya satelite · kura MB $SATELLITE_MB")
+        row.post(tick)
     }
 
     companion object {
         const val BAR = 58
+        private const val SATELLITE_MB = 16
     }
 }

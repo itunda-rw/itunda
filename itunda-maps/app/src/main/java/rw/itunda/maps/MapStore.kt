@@ -15,7 +15,7 @@ import java.util.zip.GZIPInputStream
  * Android's DownloadManager does the work, so it resumes and carries on with the app closed.
  */
 object MapStore {
-    private const val FROM = "https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/"
+    internal const val FROM = "https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/"
     private val FILES = listOf("rwanda-4.pmtiles", "places-4.db", "roads-2.bin", "bus-2.json.gz", "terrain-1.pmtiles", "more-2.geojson", "cover-1.pmtiles", "photos-1.db")
     /** Map files of earlier versions, removed once the new ones are here. */
     private val OLD = listOf("rwanda.pmtiles", "rwanda-2.pmtiles", "places.db", "roads.bin", "places-2.db", "bus-1.json.gz", "rwanda-3.pmtiles", "more-1.geojson", "places-3.db")
