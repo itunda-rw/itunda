@@ -47,6 +47,7 @@ class RouteScreen(
     private var steps = false
     private var asked = 0
     private var bus = 0
+    private var far: Intercity? = null
 
     val shown get() = top.visibility == View.VISIBLE
 
@@ -238,7 +239,8 @@ class RouteScreen(
             val app = activity.applicationContext
             if (by == null) {
                 val result = runCatching { MapStore.bus(app)?.trips(start.first, start.second, end.lat, end.lon) }.getOrNull().orEmpty()
-                bottom.post { if (mine == asked) { trips = result; bus = 0; offerBus() } }
+                val long = if (result.isEmpty()) runCatching { intercity(app, start, end) }.getOrNull() else null
+                bottom.post { if (mine == asked) { trips = result; far = long; bus = 0; offerBus() } }
             } else {
                 val router = runCatching { MapStore.router(app) }.getOrNull()
                 // On foot there is nothing to prefer: paved or not, the shortest way is the way.
@@ -297,7 +299,8 @@ class RouteScreen(
     }
 
     private fun offerBus() {
-        if (trips.isEmpty()) return say(t("No bus on the map goes this way with one change or less.", "Nta bisi iri ku ikarita ijyayo."))
+        if (trips.isEmpty()) return far?.let { say(between(it)) }
+            ?: say(t("No bus on the map goes this way with one change or less.", "Nta bisi iri ku ikarita ijyayo."))
         bottom.removeAllViews()
         bottom.addView(
             shares(trips.mapIndexed { i, trip ->
@@ -330,6 +333,14 @@ class RouteScreen(
             bottom.post { if (mine == asked && chosen == bus) show(line) }
         }
     }
+
+    private fun between(way: Intercity) = listOfNotNull(
+        t("Between towns, buses leave from bus parks.", "Hagati y'imijyi, bisi zihagurukira muri gare."),
+        way.from?.let { t("Board at ${it.name}", "Fatira bisi kuri ${it.name}") },
+        way.to?.let { t("Get off at ${it.name}", "Viramo kuri ${it.name}") },
+        t("Fare about RWF ${way.fare} for ${distance(way.meters)} by road  ·  RURA April 2026 rate", "Igiciro hafi RWF ${way.fare} (${distance(way.meters)})  ·  RURA 2026"),
+        t("The map has no list of these lines: ask at the park, you may have to change.", "Baza muri gare: ushobora guhindura bisi."),
+    ).joinToString("\n\n")
 
     /** The line, fitted into the map left showing between the two panels. */
     private fun show(line: DoubleArray) {

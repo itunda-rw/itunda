@@ -67,6 +67,13 @@ object PlaceSearch {
         arrayOf(lat - 0.003, lat + 0.003, lon - 0.004, lon + 0.004).map { it.toString() }.toTypedArray(),
     )
 
+    /** The bus parks between which buses run from town to town: stops whose names say so. */
+    fun terminals(context: Context): List<Spot> = query(
+        context,
+        "kind = 'bus_stop' AND (name LIKE ? OR name LIKE ? OR name LIKE ? OR name LIKE ?)",
+        arrayOf("%taxi park%", "%bus park%", "%bus station%", "%bus terminal%"),
+    )
+
     /** What OpenStreetMap itself has around a point, without the listings added from elsewhere. */
     fun surveyed(context: Context, lat: Double, lon: Double): List<Spot> = query(
         context,

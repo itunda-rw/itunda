@@ -31,6 +31,9 @@ object Fares {
         return (59.28 * times * km).roundToInt()
     }
 
+    /** A seat on a bus between towns, at the rate approved on 5 April 2026. The published fare for a line may differ a little. */
+    fun intercityBus(meters: Double): Int = (41.58 * meters / 1000).roundToInt()
+
     /** Both ends inside the box around Kigali, where the city bus fare applies. */
     fun inKigali(lat: Double, lon: Double) = lat in -2.08..-1.84 && lon in 29.98..30.28
 }

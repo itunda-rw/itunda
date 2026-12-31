@@ -126,6 +126,12 @@ class MapDeviceTest {
             scenario.onActivity { top = it.cameraTopForTest() }
             assertEquals("the map stayed off centre after guidance", 0.0, top, 0.0)
             shot("village-light")
+            val musanze = PlaceSearch.find(context, "Musanze", null).first()
+            scenario.onActivity { it.directions(Spot("Kigali", "", "city", -1.9441, 30.0619), musanze) }
+            scenario.onActivity { it.routes.busForTest() }
+            Thread.sleep(10_000)
+            shot("intercity")
+            scenario.onActivity { it.routes.close() }
             // Pressing the map says which village it is, and draws that village.
             scenario.onActivity { it.pinned(-1.9500, 30.0590) }
             Thread.sleep(5_000)

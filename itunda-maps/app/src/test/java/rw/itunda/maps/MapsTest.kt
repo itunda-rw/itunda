@@ -126,4 +126,9 @@ class MapsTest {
         assertFalse(Areas.inside(5.0, 5.0, outline))
         assertFalse(Areas.inside(11.0, 5.0, outline))
     }
+
+    @Test
+    fun `a journey between towns is charged by the kilometre`() {
+        assertEquals(3867, Fares.intercityBus(93_000.0))
+    }
 }

@@ -147,7 +147,7 @@ class Tabs(
         line(if (Lang.rw) "English" else "Kinyarwanda") { Lang.swap(context); changed() }
         sheet.addView(words("© OpenStreetMap contributors (ODbL). Buildings also Google and Microsoft, through Overture (ODbL). Places: Overture Maps Foundation (CDLA Permissive 2.0), " +
                 "including Foursquare Labs (Apache 2.0). Villages: World Bank / NISR (CC BY 4.0). " +
-                "Some Kigali bus routes: Digital Transport for Africa, 2019 survey. " +
+                "Some health facilities, schools, sites and bus parks: Rwanda Ministry of Infrastructure geoportal (2015 to 2019 surveys). Some Kigali bus routes: Digital Transport for Africa, 2019 survey. " +
                 "Satellite: ESA WorldCover 2021, modified Copernicus Sentinel data (CC BY 4.0). Photos: Wikimedia Commons, each credited on its card. Land cover: ESA WorldCover (CC BY 4.0). Terrain: SRTM, GMTED2010 courtesy of the U.S. Geological Survey.", 11f, looks.faint))
     }
 
