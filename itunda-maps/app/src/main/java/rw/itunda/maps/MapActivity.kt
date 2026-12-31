@@ -91,7 +91,7 @@ class MapActivity : Activity() {
             loaded.addOnMapClickListener { tapped(it) }
             loaded.addOnMapLongClickListener { pinned(it.latitude, it.longitude); true }
             loaded.setOnMarkerClickListener { marker ->
-                if (!routes.shown) marked.firstOrNull { it.lat == marker.position.latitude && it.lon == marker.position.longitude }?.let(::open)
+                if (!routes.shown) marked.firstOrNull { it.lat == marker.position.latitude && it.lon == marker.position.longitude }?.let { nearby.keep(); open(it) }
                 true
             }
             if (MapStore.ready(this)) drawMap()
@@ -389,7 +389,11 @@ class MapActivity : Activity() {
         }
         // Many places get small dots, one place a pin.
         val pin = IconFactory.getInstance(this).fromBitmap(if (marked.size > 1) looks.dot() else looks.pin())
-        marked.forEach { loaded.addMarker(MarkerOptions().position(LatLng(it.lat, it.lon)).title(it.name).icon(pin)) }
+        marked.forEachIndexed { at, spot ->
+            // The first few answers carry their names, so that the map can be read without the list.
+            val icon = if (marked.size > 1 && at < NAMED) IconFactory.getInstance(this).fromBitmap(looks.drop(looks.accent, short(spot.name))) else pin
+            loaded.addMarker(MarkerOptions().position(LatLng(spot.lat, spot.lon)).title(spot.name).icon(icon))
+        }
     }
 
     /** A bus number's way, drawn from the card of a stop. */
@@ -480,6 +484,8 @@ class MapActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); view.onSaveInstanceState(outState) }
 
     private companion object {
+        const val NAMED = 3
+        fun short(name: String) = if (name.length > 18) name.take(17).trimEnd() + "…" else name
         const val OPENED = "rw.itunda.maps.opened"
     }
 }

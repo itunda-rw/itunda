@@ -134,6 +134,11 @@ class NearbyPanel(
         return true
     }
 
+    /** A card is about to be opened from a pin of the list: the list is to come back after it. */
+    fun keep() {
+        if (shown) kept = true
+    }
+
     fun forget() {
         kept = false
     }
@@ -191,9 +196,7 @@ class NearbyPanel(
     private fun show(spots: List<Spot>, at: LatLng, move: Boolean = true, heading: String? = null, ordered: Boolean = false, near: Spot? = null) {
         watch()
         kept = false
-        found = spots
         again.visibility = View.GONE
-        mark(found)
         rows.removeAllViews()
         tall = false
         // How far from where they are when that is known and close by; otherwise from the middle of the map.
@@ -203,6 +206,8 @@ class NearbyPanel(
         title.text = if (found.isEmpty()) Art.lead(context, "face-sad", t("None on the map within 20 km", "Nta na kimwe kiri ku ikarita muri km 20"), 22)
         else heading ?: t("${found.size} places, nearest to $whose first", "Ahantu ${found.size}, uhereye hafi ya $whose")
         val inOrder = if (ordered) found else found.sortedBy { PlaceSearch.meters(from.first, from.second, it.lat, it.lon) }
+        found = inOrder
+        mark(found)
         inOrder.forEach { spot ->
             val away = distance(PlaceSearch.meters(from.first, from.second, spot.lat, spot.lon)) +
                 near?.let { t(" from ${it.name}", " uvuye ${it.name}") }.orEmpty()
