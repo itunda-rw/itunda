@@ -448,6 +448,7 @@ class MapActivity : Activity() {
 
     /** A location another app sent here: its house is shown with its card, ready to go to. */
     internal fun open(intent: Intent?) {
+        if (intent == null) return
         val text = handedOver(intent) ?: return
         val spot = spotIn(text)
         if (spot == null) {
