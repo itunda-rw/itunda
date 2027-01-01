@@ -59,6 +59,7 @@ object PlaceSearch {
     /** Exact names are fetched first, so a common word cannot crowd them out. */
     private fun lookUp(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
         typed(context, query)?.let { return it }
+        numbered(context, query, near).let { if (it.isNotEmpty()) return it }
         val wanted = plain(query)
         if (wanted.length < 2) return emptyList()
         val exact = query(context, "key = ?1 OR english_key = ?1 LIMIT 300", arrayOf(wanted))
@@ -128,6 +129,20 @@ object PlaceSearch {
         val (lat, lon) = PlusCode.read(query) ?: coordinates(query) ?: return Areas.villages(context, query).ifEmpty { null }
         val where = fullAddress(context, lat, lon)
         return listOf(Spot(query.trim().uppercase(), "", "pin", lat, lon, street = where))
+    }
+
+    /** A house number with its street or village: a number someone has really mapped comes before an estimate. */
+    private fun numbered(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
+        val typed = words(query)
+        if (typed.size < 2 || typed.none { word -> word.all { it.isDigit() } }) return emptyList()
+        // "13 KN 27" is what is mapped as "13 KN 27 Street".
+        fun bare(said: List<String>) = said.joinToString("").removeSuffix("street").removeSuffix("road").removeSuffix("avenue").removeSuffix("boulevard")
+        val wanted = bare(typed)
+        val real = query(context, "street GLOB '[0-9]*'", emptyArray()).filter { bare(words(it.street.substringBefore(','))) == wanted }
+        if (real.isNotEmpty()) return real
+        return Numbers.of(context)?.find(query, near).orEmpty().map {
+            Spot(it.label(), "", "pin", it.lat, it.lon, street = t("itunda estimate, may differ", "Igereranyo rya itunda") + " · " + fullAddress(context, it.lat, it.lon))
+        }
     }
 
     /** The closest places of these kinds, within a few kilometres. Call off the main thread. */

@@ -99,7 +99,7 @@ class Chooser(
                 if (!shown || under() != at) return@post
                 address = found
                 words.text = (found.ifEmpty { t("Slide the map to put the pin on the door.", "Imura ikarita.") }) +
-                    "\n" + t("House code", "Kode y'inzu") + ": " + PlusCode.of(at.latitude, at.longitude)
+                    "\n" + t("Location code", "Kode y'ahantu") + ": " + PlusCode.of(at.latitude, at.longitude)
             }
         }
     }

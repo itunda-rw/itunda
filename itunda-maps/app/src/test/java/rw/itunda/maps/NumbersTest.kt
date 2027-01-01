@@ -1,0 +1,32 @@
+package rw.itunda.maps
+
+import java.nio.ByteBuffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** numbers.bin was written by maps/house_numbers.py, so this also checks that the two agree. */
+class NumbersTest {
+    private val numbers = Numbers(ByteBuffer.wrap(javaClass.getResourceAsStream("/numbers.bin")!!.readBytes()))
+
+    @Test fun readsTheNumberOfTheBuildingAtASpot() {
+        val house = numbers.at(-1.9501, 30.0715)!!
+        assertEquals("2 KG 1 Avenue", house.label())
+        assertNull(numbers.at(-1.9480, 30.0650))
+    }
+
+    @Test fun findsAStreetNumberHoweverItIsTyped() {
+        for (typed in listOf("1 KG 1 Avenue", "1 kg 1 ave", "KG 1 Ave 1", "1 KG 1")) {
+            assertEquals(typed, -1.9499, numbers.find(typed).single().lat, 0.0001)
+        }
+        assertTrue(numbers.find("KG 1").isEmpty())
+        assertTrue(numbers.find("3 KG 1 Avenue").isEmpty())
+    }
+
+    @Test fun findsANumberInAVillage() {
+        val house = numbers.find("12 Amahoro").single()
+        assertEquals("No. 12, Amahoro village, Remera", house.label())
+        assertEquals(1, numbers.find("Amahoro village Remera 12").size)
+    }
+}

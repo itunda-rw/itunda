@@ -212,5 +212,26 @@ class MapMoreDeviceTest {
         }
         assertTrue(PlaceSearch.find(context, "mamas hou").none { it.name == "Mama's house" })
     }
-}
 
+    /** A house number, real or itunda's own estimate, typed with its street or village. */
+    @Test fun findsAHouseByItsNumber() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            var ready = false
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ready = it.ready }
+            }
+            assertTrue("map never drew", ready)
+            val mapped = PlaceSearch.find(context, "13 KN 27 Street")
+            assertTrue("a mapped number was not found", mapped.isNotEmpty() && mapped.none { "itunda" in it.street })
+            val village = PlaceSearch.find(context, "438 Nyiraruhengeri")
+            assertTrue("no village number found: $village", village.any { "itunda estimate" in it.street })
+            val street = PlaceSearch.find(context, "138 KG 7 Avenue")
+            assertTrue("no street number found: $street", street.isNotEmpty())
+            scenario.onActivity { it.select(street.first()) }
+            shot("house-number")
+            scenario.onActivity { it.select(village.first()) }
+            shot("village-number")
+        }
+    }
+}
