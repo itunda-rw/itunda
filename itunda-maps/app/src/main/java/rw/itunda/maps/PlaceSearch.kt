@@ -42,6 +42,12 @@ object PlaceSearch {
 
     /** Call off the main thread. Also answers to what a spot is called in the street. */
     fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> {
+        // The person's own names for places come before anything on the map.
+        val mine = SavedPlaces.named(context, query)
+        return (mine + public(context, query, near)).distinctBy { it.lat to it.lon }.take(20)
+    }
+
+    private fun public(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
         Nicknames.official(query)?.let { return lookUp(context, it, near) }
         val found = lookUp(context, query, near)
         val bare = Nicknames.bare(query) ?: return found

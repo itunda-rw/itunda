@@ -1,5 +1,7 @@
 package rw.itunda.maps
 
+import android.widget.EditText
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -78,7 +80,9 @@ class PlaceSheet(
         }
         if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
         if (place.kind == "pin" || place.kind == "plot") house(place)
-        view.addView(saveRow(place), after(10))
+        val naming = LinearLayout(context)
+        view.addView(saveRow(place) { naming(naming, place, from) }, after(10))
+        view.addView(naming)
         if (place.kind == "bus_stop") buses(place)
         val ends = LinearLayout(context)
         listOf(
@@ -186,10 +190,33 @@ class PlaceSheet(
         }
     }
 
-    private fun saveRow(place: Spot): LinearLayout {
+    /** Once saved, a place can be given the person's own name, which search then knows. */
+    private fun naming(row: LinearLayout, place: Spot, from: Pair<Double, Double>?) {
+        row.removeAllViews()
+        if (SavedPlaces.tags(context, place).isEmpty()) return
+        val own = SavedPlaces.ownName(context, place)
+        val words = if (own.isEmpty()) t("✎ Give it your own name", "✎ Yihe izina ryawe") else t("✎ Rename “$own”", "✎ Hindura “$own”")
+        row.addView(text(words, 14f, looks.accent).apply {
+            setPadding(0, looks.dp(10), looks.dp(16), looks.dp(4))
+            setOnClickListener {
+                val field = EditText(context).apply { setText(own.ifEmpty { place.name }); setSingleLine(); selectAll() }
+                AlertDialog.Builder(context).setTitle(t("What do you call it?", "Uyita ute?")).setView(field)
+                    .setPositiveButton(t("Save", "Bika")) { _, _ -> rename(place, field.text.toString(), from) }
+                    .setNegativeButton(t("Cancel", "Reka"), null).show()
+            }
+        })
+    }
+
+    private fun rename(place: Spot, words: String, from: Pair<Double, Double>?) {
+        SavedPlaces.rename(context, place, words)
+        show(place.copy(name = words.trim().take(60).ifEmpty { place.name }), from)
+    }
+
+    private fun saveRow(place: Spot, changed: () -> Unit): LinearLayout {
         val row = LinearLayout(context)
         fun fill() {
             row.removeAllViews()
+            changed()
             val on = SavedPlaces.tags(context, place)
             listOf(
                 SavedPlaces.STAR to t("Save", "Bika"), SavedPlaces.HOME to t("Home", "Mu rugo"), SavedPlaces.WORK to t("Work", "Ku kazi"),

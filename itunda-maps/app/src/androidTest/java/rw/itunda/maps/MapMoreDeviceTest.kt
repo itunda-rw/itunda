@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -182,4 +183,34 @@ class MapMoreDeviceTest {
             RecentRoutes.forget(context)
         }
     }
+
+    /** A house saved under one's own name is found by typing it, even though no map knows it. */
+    @Test fun findsASavedHouseByTheNameOneGaveIt() {
+        val pin = Spot("Dropped pin", "", "pin", -1.9561, 30.0655)
+        if (SavedPlaces.STAR !in SavedPlaces.tags(context, pin)) SavedPlaces.toggle(context, SavedPlaces.STAR, pin)
+        try {
+            SavedPlaces.rename(context, pin, "Mama's house")
+            val first = PlaceSearch.find(context, "mamas hou").first()
+            assertEquals("Mama's house", first.name)
+            assertEquals(pin.lat, first.lat, 1e-9)
+            // Still the same saved place under either name, and a second tag keeps the name.
+            assertTrue(SavedPlaces.STAR in SavedPlaces.tags(context, first) && SavedPlaces.STAR in SavedPlaces.tags(context, pin))
+            ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+                var ready = false
+                repeat(60) {
+                    Thread.sleep(500)
+                    scenario.onActivity { ready = it.ready }
+                }
+                assertTrue("map never drew", ready)
+                scenario.onActivity { it.select(first) }
+                Thread.sleep(1_500)
+                shot("named")
+                scenario.onActivity { assertNotNull("no way to rename it", saying(it.window.decorView, "Rename")) }
+            }
+        } finally {
+            if (SavedPlaces.STAR in SavedPlaces.tags(context, pin)) SavedPlaces.toggle(context, SavedPlaces.STAR, pin)
+        }
+        assertTrue(PlaceSearch.find(context, "mamas hou").none { it.name == "Mama's house" })
+    }
 }
+
