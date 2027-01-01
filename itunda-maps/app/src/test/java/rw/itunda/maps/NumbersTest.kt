@@ -31,6 +31,15 @@ class NumbersTest {
         assertEquals(-1.9496, numbers.find("KG 1 Ave 13-1").single().lat, 0.0001)
     }
 
+    @Test fun takesOnlyAHouseNumberBeforeAStreetForAnAddress() {
+        for (real in listOf("13 KN 27 Street, Ishema", "8 KG 7St, Kacyiru", "7, Boulevard de l'Umuganda", "12A Umuganda Road")) {
+            assertTrue(real, Address.numbered(real))
+        }
+        for (other in listOf("5th Floor/, Blue Star House, Kacyiru", "2nd floor, KN 4 Ave", "1000 Kigali", "KG 7 Avenue")) {
+            assertTrue(other, !Address.numbered(other))
+        }
+    }
+
     @Test fun findsANumberInAVillage() {
         val house = numbers.find("12 Amahoro").single()
         assertEquals("No. 12, Amahoro village, Remera", house.label())
