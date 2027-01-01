@@ -126,13 +126,28 @@ object PlaceSearch {
             val where = Areas.at(context, lat, lon)?.first?.let(::address).orEmpty()
             return listOf(Spot("UPI ${plot.upi}", "", "plot", lat, lon, street = where))
         }
-        val (lat, lon) = PlusCode.read(query) ?: coordinates(query) ?: return Areas.villages(context, query).ifEmpty { null }
+        // A whole shared message pasted in: its link says where.
+        val linked = query.takeIf { "://" in it || it.startsWith("geo:") }?.let(::spotIn)
+        val (lat, lon) = linked ?: PlusCode.read(query) ?: coordinates(query) ?: return Areas.villages(context, query).ifEmpty { null }
         val where = fullAddress(context, lat, lon)
-        return listOf(Spot(query.trim().uppercase(), "", "pin", lat, lon, street = where))
+        return listOf(Spot(if (linked != null) t("Shared location", "Ahantu hoherejwe") else query.trim().uppercase(), "", "pin", lat, lon, street = where))
+    }
+
+    /** An address as typed or pasted, with or without the areas it is in. */
+    private fun numbered(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
+        for (reading in AddressText.readings(query)) {
+            val found = numberedAs(context, reading.main, near)
+            if (found.isEmpty()) continue
+            val there = found.filter { AddressText.isWithin(fullAddress(context, it.lat, it.lon), reading.within) }
+            if (there.isNotEmpty()) return there
+            // An area set off by a comma may be misremembered; one only guessed from the words must fit.
+            if (!reading.must) return found
+        }
+        return emptyList()
     }
 
     /** A house number with its street or village: a number someone has really mapped comes before an estimate. */
-    private fun numbered(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
+    private fun numberedAs(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
         val typed = words(query)
         if (typed.size < 2 || typed.none { word -> word.all { it.isDigit() } }) return emptyList()
         // "13 KN 27" is what is mapped as "13 KN 27 Street".

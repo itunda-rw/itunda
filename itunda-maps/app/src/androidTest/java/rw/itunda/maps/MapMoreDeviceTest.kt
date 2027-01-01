@@ -227,6 +227,10 @@ class MapMoreDeviceTest {
             assertTrue("a mapped number was not found", mapped.isNotEmpty() && mapped.none { "itunda" in it.street })
             val village = PlaceSearch.find(context, "438 Nyiraruhengeri")
             assertTrue("no village number found: $village", village.any { "itunda estimate" in Address.line(context, it).orEmpty() })
+            // The map reads back what it writes, and a sector after an address does not lose it.
+            for (pasted in listOf("No. 438, Nyiraruhengeri village, Cyuve", "136 KG 7 Avenue, Kacyiru", "136 KG 7 Avenue Kacyiru Gasabo")) {
+                assertTrue("not found: $pasted", PlaceSearch.find(context, pasted).isNotEmpty())
+            }
             val street = PlaceSearch.find(context, "136 KG 7 Avenue")
             assertTrue("no street number found: $street", street.isNotEmpty())
             scenario.onActivity { it.select(street.first()) }
