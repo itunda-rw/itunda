@@ -142,6 +142,36 @@ class MapMoreDeviceTest {
         else -> null
     }
 
+    /** A business has a full address like a dropped pin, and what is copied from it leads search back there. */
+    @Test fun copiesAPlacesAddressThatSearchThenFinds() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            var ready = false
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ready = it.ready }
+            }
+            assertTrue("map never drew", ready)
+            val house = PlaceSearch.find(context, "136 KG 7 Avenue").first()
+            val shop = Spot("A shop", "", "cafe", house.lat, house.lon, street = "KG 7 Avenue")
+            scenario.onActivity { it.move(shop.lat, shop.lon, 17.0); it.sheet.show(shop, null) }
+            var asked = false
+            repeat(40) {
+                Thread.sleep(500)
+                if (!asked) scenario.onActivity { asked = saying(it.sheet.view, "Copy address")?.performClick() == true }
+            }
+            assertTrue("no address to copy on a shop's card", asked)
+            var copy = ""
+            scenario.onActivity {
+                copy = it.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
+            }
+            shot("shop-address")
+            assertTrue("no district in '$copy'", "district" in copy)
+            val back = PlaceSearch.find(context, copy).firstOrNull()
+            assertNotNull("search did not find what was copied: $copy", back)
+            assertTrue("found somewhere else for $copy", PlaceSearch.meters(back!!.lat, back.lon, house.lat, house.lon) < 100)
+        }
+    }
+
     /** Home and the last journey are a tap away on the directions screen before anything is typed. */
     @Test fun offersHomeAndTheLastJourneyBeforeAnythingIsTyped() {
         val home = Spot("Our house", "", "pin", -1.9550, 30.0640)

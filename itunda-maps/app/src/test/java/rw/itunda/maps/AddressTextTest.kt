@@ -29,4 +29,13 @@ class AddressTextTest {
         assertTrue(!AddressText.isWithin(address, listOf("Kacyi")))
         assertTrue(!AddressText.isWithin(address, listOf("Remera")))
     }
+
+    @Test fun searchReadsBackWhatIsCopied() {
+        val area = "Amahoro village, Kagina cell, Remera sector, Gasabo district"
+        val numbered = AddressText.readings(copied("136 KG 7 Avenue", "KG 7 Avenue", area)).single()
+        assertEquals("136 KG 7 Avenue", numbered.main)
+        val village = AddressText.readings(copied("No. 12, Amahoro village, Remera", "KG 7 Avenue", area)).single()
+        assertEquals("12 Amahoro village", village.main)
+        assertEquals("KG 7 Avenue, $area", copied(null, "KG 7 Avenue", area))
+    }
 }

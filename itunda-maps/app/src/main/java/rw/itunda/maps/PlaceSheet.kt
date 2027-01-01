@@ -79,7 +79,7 @@ class PlaceSheet(
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
         if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
-        if (place.kind == "pin" || place.kind == "plot") house(place)
+        AddressCard(context, looks).add(view, place) { spot == place }
         val naming = LinearLayout(context)
         view.addView(saveRow(place) { naming(naming, place, from) }, after(10))
         view.addView(naming)
@@ -96,42 +96,6 @@ class PlaceSheet(
             ends.addView(it, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = looks.dp(6) })
         }
         view.addView(ends, after(12))
-    }
-
-    /** What finds a house again: its number and what it is near; its plot number, if asked for and the server answers. */
-    private fun house(place: Spot) {
-        val near = text("", 14f, looks.text).apply { visibility = View.GONE }
-        view.addView(near, after(6))
-        val number = text("", 16f, looks.text).apply { visibility = View.GONE; paint.isFakeBoldText = true }
-        view.addView(number, after(6))
-        thread {
-            val words = Address.line(context, place)
-            // A place searched by its number has it as its title already: only whose number it is remains to say.
-            val shown = words?.removePrefix(place.name)?.removePrefix(" · ")
-            view.post { if (spot == place && !shown.isNullOrEmpty()) { number.text = shown; number.visibility = View.VISIBLE } }
-        }
-        thread {
-            val words = nearWords(context, place.lat, place.lon)
-            view.post { if (spot == place && words.isNotEmpty()) { near.text = words; near.visibility = View.VISIBLE } }
-        }
-        if (place.kind == "plot") return
-        val ask = text(t("Find this plot's UPI (uses internet)", "Shaka UPI y'iki kibanza (interineti)"), 14f, looks.accent)
-        ask.setOnClickListener {
-            ask.setOnClickListener(null)
-            ask.text = t("Asking the land registry…", "Turabaza…")
-            thread {
-                val found = runCatching { Parcels.at(context, place.lat, place.lon) }
-                view.post {
-                    ask.text = found.fold(
-                        { it?.let { plot -> "UPI ${plot.upi}" } ?: t("No registered plot found here", "Nta kibanza kibonetse") },
-                        { t("Could not reach the land registry", "Ntibishobotse kubaza") + " (${it.javaClass.simpleName})" },
-                    )
-                }
-            }
-        }
-        view.addView(ask, after(6))
-        // With the plot lines on, someone is looking at land: the number comes without being asked for.
-        if (PlotLines.on(context)) ask.performClick()
     }
 
     /** A picture, when there is a free one of this very place, above what is written about it. */
