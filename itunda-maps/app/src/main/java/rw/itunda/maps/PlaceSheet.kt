@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Calendar
 import java.util.TimeZone
@@ -33,8 +34,17 @@ class PlaceSheet(
         isClickable = true
     }
     private var spot: Spot? = null
+    /** What is written about the place. It scrolls, so that the card never grows over the map. */
+    private var body = LinearLayout(context)
 
     val shown get() = view.visibility == View.VISIBLE
+
+    private fun atMost(content: View, share: Float) = object : ScrollView(context) {
+        override fun onMeasure(width: Int, height: Int) {
+            val most = (resources.displayMetrics.heightPixels * share).toInt()
+            super.onMeasure(width, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST))
+        }
+    }.apply { addView(content) }
 
     private fun text(words: CharSequence, size: Float, color: Int) = TextView(context).apply {
         text = words
@@ -64,9 +74,11 @@ class PlaceSheet(
         head.addView(text(place.name, 21f, looks.text).apply { paint.isFakeBoldText = true }, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(looks.pill("✕", fill = looks.soft).apply { elevation = 0f; setOnClickListener { hide(); closed() } })
         view.addView(head)
+        body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        view.addView(atMost(body, 0.3f))
         photo(place)
         val far = from?.let { distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
-        view.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.takeIf { it.isNotEmpty() && '/' !in it && it != place.name }, far).joinToString(" · "), 14f, looks.faint))
+        body.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.takeIf { it.isNotEmpty() && '/' !in it && it != place.name }, far).joinToString(" · "), 14f, looks.faint))
         if (place.street.isNotEmpty()) detail(place.street, looks.text) {}
         // Rwanda's clock, wherever the phone thinks it is.
         val clock = Calendar.getInstance(TimeZone.getTimeZone("Africa/Kigali"))
@@ -79,7 +91,7 @@ class PlaceSheet(
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
         if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
-        AddressCard(context, looks).add(view, place) { spot == place }
+        AddressCard(context, looks).add(body, place) { spot == place }
         val naming = LinearLayout(context)
         view.addView(saveRow(place) { naming(naming, place, from) }, after(10))
         view.addView(naming)
@@ -101,7 +113,7 @@ class PlaceSheet(
     /** A picture, when there is a free one of this very place, above what is written about it. */
     private fun photo(place: Spot) {
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        view.addView(box)
+        body.addView(box)
         thread {
             val (photo, bytes) = Photos.of(context, place) ?: return@thread
             val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@thread
@@ -119,7 +131,7 @@ class PlaceSheet(
     }
 
     private fun detail(words: String, color: Int, tap: () -> Unit) {
-        view.addView(text(words, 14f, color).apply { setOnClickListener { tap() } }, after(6))
+        body.addView(text(words, 14f, color).apply { setOnClickListener { tap() } }, after(6))
     }
 
     private fun open(intent: Intent) {
@@ -129,7 +141,7 @@ class PlaceSheet(
     /** The numbers that call at this stop; tapping one draws the rest of its way. */
     private fun buses(place: Spot) {
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        view.addView(box, after(10))
+        body.addView(box, after(10))
         thread {
             val legs = runCatching { MapStore.bus(context)?.calling(place.lat, place.lon) }.getOrNull().orEmpty()
             view.post {
