@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -232,6 +233,35 @@ class MapMoreDeviceTest {
             shot("house-number")
             scenario.onActivity { it.select(village.first()) }
             shot("village-number")
+        }
+    }
+
+    /** Plot lines come from the government's server, so this says nothing when that cannot be reached. */
+    @Test fun drawsPlotLinesWhenSwitchedOn() {
+        val reachable = runCatching { Parcels.within(context, -1.9446, 30.0900, -1.9436, 30.0912).second }
+        assumeTrue("land registry not reachable: ${reachable.exceptionOrNull()}", reachable.isSuccess)
+        assertTrue("no plot in a built-up block", reachable.getOrThrow() > 0)
+        PlotLines.show(context, true)
+        try {
+            ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+                var ready = false
+                repeat(60) {
+                    Thread.sleep(500)
+                    scenario.onActivity { ready = it.ready }
+                }
+                assertTrue("map never drew", ready)
+                val house = PlaceSearch.find(context, "136 KG 7 Avenue").first()
+                scenario.onActivity { it.select(house) }
+                var count = 0
+                repeat(60) {
+                    Thread.sleep(500)
+                    count = PlotLines.drawn
+                }
+                assertTrue("no plot lines drawn", count > 0)
+                shot("plot-lines")
+            }
+        } finally {
+            PlotLines.show(context, false)
         }
     }
 }

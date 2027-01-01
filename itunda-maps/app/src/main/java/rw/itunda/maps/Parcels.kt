@@ -6,12 +6,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+/** Plots as GeoJSON: the server's rings are already longitude first, as a polygon's are. */
+internal object GeoJson {
+    fun of(plots: List<Pair<String, String>>) = plots.joinToString(",", """{"type":"FeatureCollection","features":[""", "]}") { (number, rings) ->
+        val safe = number.filter { it.isLetterOrDigit() }
+        """{"type":"Feature","properties":{"plot":"$safe"},"geometry":{"type":"Polygon","coordinates":$rings}}"""
+    }
+}
+
 /** One registered plot: its number from the land title, and its edge. */
 class Plot(val upi: String, val outline: Outline)
 
 /**
- * Plots from the National Land Authority's map server, asked one at a time and only when someone looks one up: there
- * are millions, far too many to carry. No owner's name is asked for or shown. The server states no terms of use.
+ * Plots from the National Land Authority's map server, asked only when someone looks one up or has plot lines
+ * switched on: there are millions, far too many to carry. No owner's name is asked for or shown. The server states no terms of use.
  */
 object Parcels {
     private const val ROOT = "https://geodata.rw/server/rest/services/LAISData/"
@@ -84,6 +92,25 @@ object Parcels {
         }
         synchronized(shapes) { shapes[number] = outline }
         return Plot(number, outline)
+    }
+
+    /**
+     * The plots touching a box, as GeoJSON with each plot's own number (the end of its UPI), and how many there
+     * are. Sends the box to the server. Off the main thread.
+     */
+    fun within(context: Context, south: Double, west: Double, north: Double, east: Double): Pair<String, Int> {
+        val district = Areas.at(context, (south + north) / 2, (west + east) / 2)?.first?.district ?: return GeoJson.of(emptyList()) to 0
+        val layer = synchronized(this) { layer(service(district)) }
+        val found = get(
+            "${layer.url}/query?geometry=$west%2C$south%2C$east%2C$north&geometryType=esriGeometryEnvelope&inSR=4326" +
+                "&spatialRel=esriSpatialRelIntersects&outFields=${layer.field}&returnGeometry=true&outSR=4326&geometryPrecision=6&resultRecordCount=2000&f=json",
+        ).getJSONArray("features")
+        val plots = (0 until found.length()).mapNotNull { i ->
+            val one = found.getJSONObject(i)
+            val rings = one.optJSONObject("geometry")?.optJSONArray("rings") ?: return@mapNotNull null
+            one.getJSONObject("attributes").optString(layer.field).substringAfterLast('/') to rings.toString()
+        }
+        return GeoJson.of(plots) to plots.size
     }
 
     /** The plot with this number. Null if the registry has none; throws if it cannot be asked. Off the main thread. */

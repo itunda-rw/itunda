@@ -130,6 +130,8 @@ class PlaceSheet(
             }
         }
         view.addView(ask, after(6))
+        // With the plot lines on, someone is looking at land: the number comes without being asked for.
+        if (PlotLines.on(context)) ask.performClick()
     }
 
     /** A picture, when there is a free one of this very place, above what is written about it. */

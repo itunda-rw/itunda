@@ -99,6 +99,7 @@ internal class MapTools(private val looks: MapLooks, root: FrameLayout, side: Li
         }
         map.addOnCameraMoveListener(::read)
         map.addOnCameraIdleListener(::read)
+        PlotLines.watch(map, view)
         compass.setOnClickListener {
             map.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(map.cameraPosition).bearing(0.0).build()), 300)
         }
