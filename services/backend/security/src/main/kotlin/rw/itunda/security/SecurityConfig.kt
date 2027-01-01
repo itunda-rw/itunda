@@ -136,6 +136,9 @@ class SecurityConfig(
                     // itself only ever returns bookmarks the owner explicitly marked
                     // public, so this permitAll never exposes a private folder.
                     .requestMatchers(HttpMethod.GET, "/api/v1/maps/shared/**").permitAll()
+                    // Places people added to itunda Maps that an admin has approved. The map app is
+                    // used without signing in; sending places in stays authenticated.
+                    .requestMatchers(HttpMethod.GET, "/api/v1/maps/community-places").permitAll()
                     // Real USSD gateway webhook (item 231, 2026-08-02) -- same exact
                     // reasoning as /api/v1/partners/**/pay/** above: the real USSD gateway
                     // itself (Africa's Talking-style, the real East African regional
