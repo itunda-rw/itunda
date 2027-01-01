@@ -30,15 +30,17 @@ KEPT=${GOV_CACHE:-$HOME/.cache/itunda-gov}
 mkdir -p "$KEPT"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/nsdi.py "$KEPT"
 SHAPES=$KEPT/villages2022.shp
+# Kigali's surveyed street names go into the roads that lack one, before anything is made from them.
+PYTHONDONTWRITEBYTECODE=1 python3 maps/survey.py "$KEPT" "$WORK/data/rwanda.osm.pbf"
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=building -o "$WORK/buildings.geojsonl"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/buildings.py "$WORK/buildings.geojsonl" "$SHAPES" "$WORK/data/buildings"
 rm "$WORK/buildings.geojsonl"
 # itunda's estimated house numbers, from the same buildings and the streets.
-PYTHONDONTWRITEBYTECODE=1 python3 maps/house_numbers.py "$WORK/data/rwanda.osm.pbf" "$WORK/data/buildings" "$SHAPES" "$OUT/numbers-1.bin" $SOUTH $WEST $NORTH $EAST
+PYTHONDONTWRITEBYTECODE=1 python3 maps/house_numbers.py "$WORK/data/rwanda.osm.pbf" "$WORK/data/buildings" "$SHAPES" "$OUT/numbers-2.bin" $SOUTH $WEST $NORTH $EAST
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/rwanda.pmtiles --tmpdir=/data/tmp
-cp "$WORK/data/rwanda.pmtiles" "$OUT/rwanda-4.pmtiles"
+cp "$WORK/data/rwanda.pmtiles" "$OUT/rwanda-5.pmtiles"
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=land_cover -o "$WORK/cover.geojsonl"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/cover.py "$WORK/cover.geojsonl" "$WORK/data/cover"
 cp maps/cover.yml "$WORK/data/cover.yml"
@@ -47,9 +49,9 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthego
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=11 --output=/data/cover.pmtiles --tmpdir=/data/tmp
 cp "$WORK/data/cover.pmtiles" "$OUT/cover-1.pmtiles"
 python3 maps/terrain.py "$OUT/terrain-1.pmtiles" $SOUTH $WEST $NORTH $EAST
-python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-7.db" $SOUTH $WEST $NORTH $EAST
+python3 maps/index.py "$WORK/data/rwanda.osm.pbf" "$OUT/places-8.db" $SOUTH $WEST $NORTH $EAST
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojson --type=place -o "$WORK/overture.geojson"
-PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-7.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-5.geojson"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/extra.py "$OUT/places-8.db" "$SHAPES" "$WORK/overture.geojson" "$OUT/more-5.geojson"
 # The government's own points. Its site does not always answer a build machine, so what has once been fetched is
 # kept, and a build without them stops here: publishing it would take places away from people who have them.
 gov=
@@ -65,14 +67,15 @@ for set in health:Health_facilities education:Education_facilities culture:Cultu
 done
 # shellcheck disable=SC2086
 for layer in tourism trade office memorial airport; do gov="$gov $layer=$KEPT/$layer.geojson"; done
-PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-7.db" "$OUT/more-5.geojson" $gov
+gov="$gov building=$KEPT/survey-buildings.geojson"
+PYTHONDONTWRITEBYTECODE=1 python3 maps/gov.py "$OUT/places-8.db" "$OUT/more-5.geojson" $gov
 # Cameras, kept like the government's files so that their site being away does not stop a build.
 if [ ! -s "$KEPT/cameras.geojson" ]; then
     curl -fsSL --retry 5 --retry-all-errors --max-filesize 5000000 -o "$KEPT/cameras.part" https://mapatlas.eu/data/camera-index/RW.geojson
     mv "$KEPT/cameras.part" "$KEPT/cameras.geojson"
 fi
 PYTHONDONTWRITEBYTECODE=1 python3 -I maps/cameras.py "$KEPT/cameras.geojson" "$OUT/cameras-1.json"
-python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-3.bin" $SOUTH $WEST $NORTH $EAST
+python3 maps/roads.py "$WORK/data/rwanda.osm.pbf" "$OUT/roads-4.bin" $SOUTH $WEST $NORTH $EAST
 python3 maps/bus.py "$WORK/data/rwanda.osm.pbf" "$OUT/bus-2.json.gz"
 curl -fsSL --retry 5 --retry-all-errors -o "$WORK/kigali-gtfs.zip" "https://gitlab.com/digitaltransport/data/africa/kigali/-/raw/main/GTFS%20Datasets/Kigali_GTFS.zip"
 PYTHONDONTWRITEBYTECODE=1 python3 -I maps/gtfs.py "$OUT/bus-2.json.gz" "$WORK/kigali-gtfs.zip"

@@ -33,6 +33,7 @@ ALIKE = {
     "office": {"government", "townhall"},
     "memorial": {"memorial", "monument", "museum", "attraction"},
     "airport": {"aerodrome"},
+    "building": set(),  # only its name can tell whether it is already there
 }
 
 
@@ -130,7 +131,7 @@ def kind_of(group, name, fields):
         return "university" if "universit" in words or "college" in words or "polytechnic" in words else "school"
     return {"culture": "attraction", "religion": "place_of_worship", "sport": "sports_centre",
             "industry": "industrial", "station": "bus_stop", "tourism": "attraction",
-            "trade": "marketplace", "office": "government", "memorial": "memorial", "airport": "aerodrome"}[group]
+            "trade": "marketplace", "office": "government", "memorial": "memorial", "airport": "aerodrome", "building": "building"}[group]
 
 
 def near(a, b, c, d):
@@ -173,7 +174,9 @@ def main(places, more, sources):
                                 (name, "", kind, round(lat, 5), round(lon, 5), key, "", "", "", "", street))
             db.execute("INSERT INTO added VALUES (?)", (cursor.lastrowid,))
             grid.setdefault((gx, gy), []).append((key, kind, lat, lon))
-            drawn["features"].append({"type": "Feature", "properties": {"name": name, "kind": kind},
+            # Thousands of building names are for search; as dots they would bury the map.
+            if group != "building":
+                drawn["features"].append({"type": "Feature", "properties": {"name": name, "kind": kind},
                                       "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]}})
             counts[group + " added"] += 1
     db.commit()
