@@ -33,6 +33,8 @@ SHAPES=$KEPT/villages2022.shp
 overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=building -o "$WORK/buildings.geojsonl"
 PYTHONDONTWRITEBYTECODE=1 python3 maps/buildings.py "$WORK/buildings.geojsonl" "$SHAPES" "$WORK/data/buildings"
 rm "$WORK/buildings.geojsonl"
+# itunda's estimated house numbers, from the same buildings and the streets.
+PYTHONDONTWRITEBYTECODE=1 python3 maps/house_numbers.py "$WORK/data/rwanda.osm.pbf" "$WORK/data/buildings" "$SHAPES" "$OUT/numbers-1.bin" $SOUTH $WEST $NORTH $EAST
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/rwanda.pmtiles --tmpdir=/data/tmp
