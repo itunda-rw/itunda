@@ -1,13 +1,16 @@
 package rw.itunda.maps
 
+import android.Manifest
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.net.ServerSocket
@@ -17,6 +20,11 @@ import kotlin.concurrent.thread
 /** Added places, against a stand-in for itunda's server that answers on the phone itself. */
 @RunWith(AndroidJUnit4::class)
 class MapCommunityDeviceTest {
+    // Without it Android's own question about location covers the form.
+    @get:Rule
+    val permissions: GrantPermissionRule =
+        GrantPermissionRule.grant(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val server = ServerSocket(0)
     private val asked = Collections.synchronizedList(mutableListOf<String>())
