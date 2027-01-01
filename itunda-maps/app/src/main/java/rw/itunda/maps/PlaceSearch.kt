@@ -40,6 +40,11 @@ object PlaceSearch {
         }
     }
 
+    /** The mapped places in a box whose street begins with a real house number. */
+    internal fun numberedWithin(context: Context, south: Double, west: Double, north: Double, east: Double): List<Spot> =
+        query(context, "lat BETWEEN $south AND $north AND lon BETWEEN $west AND $east AND street GLOB '[0-9]*'", emptyArray())
+            .filter { Address.numbered(it.street) }
+
     /** Call off the main thread. Also answers to what a spot is called in the street. */
     fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> {
         // The person's own names for places come before anything on the map.

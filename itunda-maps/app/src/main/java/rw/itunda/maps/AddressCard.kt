@@ -32,8 +32,9 @@ internal fun copied(number: String?, street: String, area: String): String = whe
  * copy of it, what is near, the plot's UPI from the land registry, and a way to say that the map is wrong.
  */
 internal class AddressCard(private val context: Context, private val looks: MapLooks) {
-    fun add(card: LinearLayout, place: Spot, current: () -> Boolean) {
-        if (place.kind !in AREAS) address(card, place, current)
+    /** [written] is the card's own line for the place's street, put away when the full address says it. */
+    fun add(card: LinearLayout, place: Spot, written: View?, current: () -> Boolean) {
+        if (place.kind !in AREAS) address(card, place, written, current)
         report(card, place)
     }
 
@@ -50,9 +51,10 @@ internal class AddressCard(private val context: Context, private val looks: MapL
         visibility = View.VISIBLE
     }
 
-    private fun address(card: LinearLayout, place: Spot, current: () -> Boolean) {
+    private fun address(card: LinearLayout, place: Spot, written: View?, current: () -> Boolean) {
         val stop = place.kind == "bus_stop"
         val number = line(card, "", 16f, looks.text).apply { paint.isFakeBoldText = true }
+        val note = line(card, "", 12f, looks.faint)
         val full = line(card, "", 14f, looks.text)
         val copy = line(card, "", 14f, looks.accent)
         val near = line(card, "", 14f, looks.text)
@@ -63,14 +65,15 @@ internal class AddressCard(private val context: Context, private val looks: MapL
             val around = nearWords(context, place.lat, place.lon)
             card.post {
                 if (!current()) return@post
-                // A place searched by its number has it as its title already: only whose number it is remains to say.
-                val shown = words?.removePrefix(place.name)?.removePrefix(" · ").orEmpty()
-                if (shown.isNotEmpty()) number.say(shown)
+                val label = words?.substringBefore(" · ")
+                // A place searched by its number has it as its title already.
+                if (label != null && label != place.name) number.say(label)
+                if (words != null && " · " in words) note.say(t("Number estimated by itunda; the house may show another", "Nimero yagereranyijwe na itunda"))
                 val whole = listOf(street, area).filter { it.isNotEmpty() }.joinToString(", ")
                 // A dropped pin's card has it already.
                 if (whole.isNotEmpty() && whole != place.street) full.say(whole)
                 if (around.isNotEmpty()) near.say(around)
-                val label = words?.substringBefore(" · ")
+                if (place.street != whole && place.street.isNotEmpty() && place.street in whole) written?.visibility = View.GONE
                 val text = copied(label, street, area)
                 if (text.isEmpty()) return@post
                 copy.say(t("Copy address", "Koporora aderesi"))

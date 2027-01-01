@@ -144,6 +144,11 @@ class Tabs(
         line(if (hills) t("Hide hills", "Hisha imisozi") else t("Show hills", "Erekana imisozi")) { swap("hills", hills) }
         line(if (looks.dark) t("Light map", "Ikarita yera") else t("Dark map", "Ikarita yijimye")) { swap("dark", looks.dark) }
         satellite()
+        val numbers = NumberLabels.on(context)
+        line(if (numbers) t("Hide house numbers", "Hisha nimero z'inzu") else t("Show house numbers", "Erekana nimero z'inzu")) {
+            NumberLabels.show(context, !numbers)
+            changed()
+        }
         val plots = PlotLines.on(context)
         line(if (plots) t("Hide plot lines", "Hisha imbibi z'ibibanza") else t("Show plot lines (uses internet)", "Erekana imbibi z'ibibanza (interineti)")) {
             PlotLines.show(context, !plots)

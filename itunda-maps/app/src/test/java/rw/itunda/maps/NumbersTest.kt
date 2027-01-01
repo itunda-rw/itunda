@@ -46,6 +46,13 @@ class NumbersTest {
         assertEquals(-1.9501, numbers.find("2 KG 1 Avenue").single().lat, 0.0001)
     }
 
+    @Test fun listsTheNumbersToWriteInABoxOncePerPlot() {
+        val shown = numbers.within(-1.9510, 30.0700, -1.9490, 30.0730).map { it.text }
+        assertTrue("$shown", "13-1" in shown)
+        assertEquals("$shown", 1, shown.count { it == "2" })
+        assertTrue(numbers.within(-1.9480, 30.0640, -1.9470, 30.0650).isEmpty())
+    }
+
     @Test fun findsANumberInAVillage() {
         val house = numbers.find("12 Amahoro").single()
         assertEquals("No. 12, Amahoro village, Remera", house.label())

@@ -79,7 +79,7 @@ class PlaceSheet(
         photo(place)
         val far = from?.let { distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
         body.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.takeIf { it.isNotEmpty() && '/' !in it && it != place.name }, far).joinToString(" · "), 14f, looks.faint))
-        if (place.street.isNotEmpty()) detail(place.street, looks.text) {}
+        val written = place.street.takeIf { it.isNotEmpty() }?.let { detail(it, looks.text) {} }
         // Rwanda's clock, wherever the phone thinks it is.
         val clock = Calendar.getInstance(TimeZone.getTimeZone("Africa/Kigali"))
         val minute = clock[Calendar.HOUR_OF_DAY] * 60 + clock[Calendar.MINUTE]
@@ -91,7 +91,7 @@ class PlaceSheet(
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
         if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
-        AddressCard(context, looks).add(body, place) { spot == place }
+        AddressCard(context, looks).add(body, place, written) { spot == place }
         val naming = LinearLayout(context)
         view.addView(saveRow(place) { naming(naming, place, from) }, after(10))
         view.addView(naming)
@@ -130,8 +130,9 @@ class PlaceSheet(
         }
     }
 
-    private fun detail(words: String, color: Int, tap: () -> Unit) {
-        body.addView(text(words, 14f, color).apply { setOnClickListener { tap() } }, after(6))
+    private fun detail(words: String, color: Int, tap: () -> Unit) = text(words, 14f, color).apply {
+        setOnClickListener { tap() }
+        body.addView(this, after(6))
     }
 
     private fun open(intent: Intent) {

@@ -265,6 +265,15 @@ class MapMoreDeviceTest {
             assertTrue("no street number found: $street", street.isNotEmpty())
             scenario.onActivity { it.select(street.first()) }
             shot("house-number")
+            // Close up, the buildings carry their numbers.
+            scenario.onActivity { it.sheet.hide(); it.move(street.first().lat, street.first().lon, 18.0) }
+            var written = 0
+            repeat(30) {
+                Thread.sleep(500)
+                written = NumberLabels.drawn
+            }
+            shot("numbers")
+            assertTrue("no house number written on the map", written > 0)
             scenario.onActivity { it.select(village.first()) }
             shot("village-number")
         }

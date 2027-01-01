@@ -77,6 +77,22 @@ class Numbers(private val data: ByteBuffer) {
         return best
     }
 
+    /** What is written on a building. */
+    data class Label(val text: String, val lat: Double, val lon: Double)
+
+    /** The numbers of the buildings in a box; a plot's number once, on its front building. */
+    fun within(south: Double, west: Double, north: Double, east: Double, limit: Int = 1500): List<Label> {
+        val found = mutableListOf<Label>()
+        fun millionths(degrees: Double) = floor(degrees * 1e6).toInt()
+        scan(millionths(south), millionths(west), millionths(north), millionths(east)) { at, lat, lon ->
+            if (found.size < limit && byte(at + 4) < 128 && lat in south..north && lon in west..east) {
+                val sub = byte(at + 4)
+                found += Label(if (sub == 0) "${short(at + 2)}" else "${short(at + 2)}-$sub", lat, lon)
+            }
+        }
+        return found
+    }
+
     /** "13 KG 1 Avenue", "KG 1 Ave 13", "12 Amahoro": the buildings that go by it, nearest [near] first. */
     fun find(query: String, near: Pair<Double, Double>? = null, limit: Int = 10): List<House> {
         // "13-1" is one number; taken apart here, before the words are.
