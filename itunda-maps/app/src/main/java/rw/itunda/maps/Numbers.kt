@@ -14,7 +14,7 @@ import kotlin.math.floor
  */
 class Numbers(private val data: ByteBuffer) {
     data class House(val number: Int, val sub: Int, val name: String, val inVillage: Boolean, val lat: Double, val lon: Double) {
-        /** "13 KG 1 Avenue" ("13-1" for the next building of the same section), or "No. 12, Amahoro village, Remera". */
+        /** "13 KG 1 Avenue" ("13-1" for the next plot of the same section), or "No. 12, Amahoro village, Remera". */
         fun label(): String {
             if (!inVillage) return (if (sub == 0) "$number" else "$number-$sub") + " $name"
             val (village, sector) = name.split(", ").let { it[0] to it.getOrElse(1) { "" } }
@@ -61,7 +61,7 @@ class Numbers(private val data: ByteBuffer) {
     }
 
     private fun house(at: Int, lat: Double, lon: Double) =
-        names[short(at + 5)].let { House(short(at + 2), byte(at + 4), it.text, it.village, lat, lon) }
+        names[short(at + 5)].let { House(short(at + 2), byte(at + 4) and 127, it.text, it.village, lat, lon) }
 
     /** The numbered building nearest to a point, if one is within [within] metres. */
     fun at(lat: Double, lon: Double, within: Double = 20.0): House? {
@@ -106,8 +106,13 @@ class Numbers(private val data: ByteBuffer) {
         for (i in meant) {
             val name = names[i]
             var hit: House? = null
+            var main = false
             scan(name.south, name.west, name.north, name.east) { at, lat, lon ->
-                if (hit == null && short(at + 5) == i && short(at + 2) == number && byte(at + 4) == sub) hit = house(at, lat, lon)
+                if (!main && short(at + 5) == i && short(at + 2) == number && byte(at + 4) and 127 == sub) {
+                    // A plot's buildings share its number; the one at the front is where a search should go.
+                    main = byte(at + 4) < 128
+                    if (main || hit == null) hit = house(at, lat, lon)
+                }
             }
             hit?.let(found::add)
         }

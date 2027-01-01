@@ -4,18 +4,20 @@ itunda's estimated house numbers. NOT official addresses: the app says so wherev
 Along a named street: odd on the left, even on the right, counted from the start of the street, as the City of
 Kigali's rule has it (Instructions 01/2012, Official Gazette 31 of 2013). That rule does not say which end is the
 start, nor how to keep numbers still when a house is built. For those, as in Korea: the street is cut into 20 m
-sections, a building takes the number of its section, and others in the same section get -1, -2. The start is the
-end nearer the middle of Kigali. Away from streets, buildings are numbered within their village. Both of those
+sections, a plot takes the number of its section, and others in the same section get -1, -2. All the buildings of
+one registered plot have that one number, as they would one plate on one gate; where plots are not known (outside
+Kigali) each building counts by itself. The start is the end nearer the middle of Kigali. Away from streets, buildings are numbered within their village. Both of those
 are itunda's own conventions.
 
 Numbers are for good: a building that was in the last file keeps the number it had there.
 
 File "NUM2", big-endian: magic, rows, cols, south, west (millionths), names N, records R
 rows*cols+1 ints: where each square's records start
-R records of 7 bytes: north and east within the square (1/256 of it), number (u16), sub-number (u8), name (u16)
+R records of 7 bytes: north and east within the square (1/256 of it), number (u16), sub-number (u8, plus 128 for a building that is not the one a
+search should go to), name (u16)
 N names: kind (0 street, 1 village), south, west, north, east (millionths), length (u16), UTF-8
 
-    python3 house_numbers.py RWANDA.osm.pbf BUILDINGS(.shp) VILLAGES.shp OUT.bin SOUTH WEST NORTH EAST [LAST.bin]
+    python3 house_numbers.py RWANDA.osm.pbf BUILDINGS(.shp) VILLAGES.shp OUT.bin SOUTH WEST NORTH EAST [LAST.bin [PLOTS]]
 """
 import heapq
 import math
@@ -114,7 +116,7 @@ def hilbert(x, y, side=1024):
 class Last:
     """The numbers already given out, found again by name and place."""
 
-    def __init__(self, data=None):
+    def __init__(self, data=None, streets=True):
         self.cells = defaultdict(list)
         self.highest = defaultdict(int)  # (kind, name) -> the largest number given
         if not data:
@@ -133,6 +135,9 @@ class Last:
             row, col = divmod(square, cols)
             for i in range(starts[square], starts[square + 1]):
                 y, x, no, sub, name = struct.unpack_from(">BBHBH", data, records + 7 * i)
+                if not (streets or names[name][0]):
+                    continue
+                sub &= 127
                 self.add(names[name], (south + row * SQUARE + (y + 0.5) * SQUARE / 256) / 1e6,
                          (west + col * SQUARE + (x + 0.5) * SQUARE / 256) / 1e6, no, sub)
 
@@ -160,9 +165,9 @@ class Last:
         return best[1].pop(best[2])[2:]
 
 
-def number(streets, buildings, village_at, last=None):
+def number(streets, buildings, village_at, last=None, plot_at=None):
     """streets: {name: [way, ...]}; buildings: iterable of (lat, lon); village_at: point -> name or None;
-    last: the numbers given before. Returns ([(kind, name)], [(lat, lon, number, sub, name index)])."""
+    last: the numbers given before; plot_at: point -> which plot, or None. Returns ([(kind, name)], [(lat, lon, number, sub, name index)])."""
     last = last or Last()
     names, segments, grid = [], [], defaultdict(list)
     for name, ways in streets.items():
@@ -175,43 +180,58 @@ def number(streets, buildings, village_at, last=None):
                     for col in range(math.floor((min(a[1], b[1]) - pad) / BUCKET), math.floor((max(a[1], b[1]) + pad) / BUCKET) + 1):
                         grid[row, col].append(i)
             names.append((0, name))
-    sides, villages, ids = defaultdict(list), defaultdict(list), {}
-    for lat, lon in buildings:
+    plots, villages, ids = defaultdict(list), defaultdict(list), {}
+    for i, (lat, lon) in enumerate(buildings):
         best = None
-        for i in grid.get((math.floor(lat / BUCKET), math.floor(lon / BUCKET)), ()):
-            a, b, start, street = segments[i]
+        for s in grid.get((math.floor(lat / BUCKET), math.floor(lon / BUCKET)), ()):
+            a, b, start, street = segments[s]
             off, on, left = place((lat, lon), a, b)
             if off <= REACH and (best is None or off < best[0]):
                 best = (off, start + on, left, street)
-        if best:
-            sides[best[3], best[2]].append((best[1], lat, lon))
-        else:
+        plot = plot_at(lat, lon) if plot_at else None
+        plots[("plot", plot) if plot is not None else ("alone", i)].append((best, lat, lon))
+    # A plot is on the street its front building is nearest to; with no building near a street, in its village.
+    units = []
+    for here in plots.values():
+        front = min((p for p in here if p[0]), key=lambda p: p[0][0], default=None)
+        if front:
+            _, on, left, street = front[0]
+            spots = [(front[1], front[2])] + [(lat, lon) for best, lat, lon in here if (lat, lon) != (front[1], front[2])]
+            units.append((street, on, not left, spots))
+            continue
+        for _, lat, lon in here:
             village = village_at(lat, lon)
             if village:
                 villages[village].append((lat, lon))
     records = []
-    # Streets of one name share the register, so that no two of their buildings are given the same number.
-    taken, fresh = defaultdict(set), []
-    for (street, left), row in sides.items():
-        name = names[street]
-        # Buildings that have not moved claim their numbers first, so that a new one beside them cannot.
-        waiting = sorted(row)
-        for within in (1.0, SAME):
-            still = []
-            for on, lat, lon in waiting:
-                old = last.take(name, lat, lon, within)
+    # Streets of one name share the register, so that no two of their plots are given the same number.
+    taken, waiting = defaultdict(set), sorted(units)
+
+    def give(street, no, sub, spots):
+        taken[street].add((no, sub))
+        records.extend((lat, lon, no, sub | (128 if i else 0), street) for i, (lat, lon) in enumerate(spots))
+
+    # What has not moved claims its number first, so that something new beside it cannot.
+    for within in (1.0, SAME):
+        still = []
+        for unit in waiting:
+            street, _, _, spots = unit
+            held = None
+            for lat, lon in spots:
+                old = last.take(names[street], lat, lon, within)
                 if old and old not in taken[street]:
-                    taken[street].add(old)
-                    records.append((lat, lon, *old, street))
-                else:
-                    still.append((on, lat, lon))
-            waiting = still
-        fresh += [(street, 2 * int(on // SECTION) + (1 if left else 2), lat, lon) for on, lat, lon in waiting]
-    for street, no, lat, lon in fresh:
-        sub = next((s for s in range(256) if (no, s) not in taken[street]), None)
+                    held = old
+                    break
+            if held:
+                give(street, *held, spots)
+            else:
+                still.append(unit)
+        waiting = still
+    for street, on, right, spots in waiting:
+        no = 2 * int(on // SECTION) + (2 if right else 1)
+        sub = next((s for s in range(128) if (no, s) not in taken[street]), None)
         if sub is not None and no <= 65_535:
-            taken[street].add((no, sub))
-            records.append((lat, lon, no, sub, street))
+            give(street, no, sub, spots)
     for village in sorted(villages):
         here = villages[village]
         south, west = min(p[0] for p in here), min(p[1] for p in here)
@@ -269,7 +289,7 @@ def pack(names, records, box):
     return bytes(out)
 
 
-def main(source, footprints, shapes, target, box, previous=None):
+def main(source, footprints, shapes, target, box, previous=None, parcels=None):
     import osmium
     import shapefile
     from extra import Villages, read_villages
@@ -303,16 +323,24 @@ def main(source, footprints, shapes, target, box, previous=None):
     last = None
     if previous:
         with open(previous, "rb") as file:
-            last = Last(file.read())
-    names, records = number(streets, buildings(), village_at, last)
+            # A file from before plots were used keeps only its village numbers: its street numbers were per building.
+            last = Last(file.read(), streets=not previous.endswith("before-plots.bin"))
+    plot_at = None
+    if parcels:
+        from plots import read
+
+        plot_at = read(parcels).at
+    names, records = number(streets, buildings(), village_at, last, plot_at)
     data = pack(names, records, box)
     with open(target, "wb") as out:
         out.write(data)
     on_street = sum(1 for r in records if names[r[4]][0] == 0)
+    addresses = [r for r in records if names[r[4]][0] == 0 and r[3] < 128]
+    print("ADDRESSES:", len(addresses), "along streets;", sum(1 for r in addresses if r[3]), "with a sub-number")
     print("NUMBERS:", len(records), "buildings,", on_street, "along streets;", len(names), "names;", len(data), "bytes")
     if len(records) < 500_000:
         sys.exit("far too few numbered buildings")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5], tuple(float(x) for x in sys.argv[5:9]), *sys.argv[9:10])
+    main(*sys.argv[1:5], tuple(float(x) for x in sys.argv[5:9]), *sys.argv[9:11])

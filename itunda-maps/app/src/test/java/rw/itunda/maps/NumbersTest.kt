@@ -40,6 +40,12 @@ class NumbersTest {
         }
     }
 
+    @Test fun goesToTheFrontBuildingOfAPlot() {
+        // The building behind is found by a tap, and says the same number; a search goes to the front one.
+        assertEquals("2 KG 1 Avenue", numbers.at(-1.9503, 30.0715, 5.0)!!.label())
+        assertEquals(-1.9501, numbers.find("2 KG 1 Avenue").single().lat, 0.0001)
+    }
+
     @Test fun findsANumberInAVillage() {
         val house = numbers.find("12 Amahoro").single()
         assertEquals("No. 12, Amahoro village, Remera", house.label())

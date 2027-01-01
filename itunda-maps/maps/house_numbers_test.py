@@ -3,6 +3,7 @@ import struct
 import unittest
 
 from house_numbers import Last, number, pack
+from plots import Plots, inside
 
 STREET = [(-1.950, 30.070), (-1.950, 30.073)]  # east of the centre, so it starts at its western end
 
@@ -21,6 +22,21 @@ class Numbering(unittest.TestCase):
     def test_two_in_one_section_are_told_apart(self):
         _, records = number({"A": [STREET]}, [(-1.9499, 30.07100), (-1.9498, 30.07101)], lambda *_: None)
         self.assertEqual([(11, 0), (11, 1)], sorted((r[2], r[3]) for r in records))
+
+    def test_one_plot_has_one_number_and_keeps_it(self):
+        box = (-1.97, 30.05, -1.94, 30.08)
+        ring = [(-1.9499, 30.0709), (-1.9499, 30.0712), (-1.9490, 30.0712), (-1.9490, 30.0709)]
+        self.assertTrue(inside(-1.9495, 30.0710, ring))
+        self.assertFalse(inside(-1.9495, 30.0714, ring))
+        plot_at = Plots([ring]).at
+        # The front house, and one far behind it, beyond the reach of the street.
+        compound = [(-1.9492, 30.0710), (-1.94985, 30.0710)]
+        names, records = number({"A": [STREET]}, compound, lambda *_: "V, S, D", plot_at=plot_at)
+        self.assertEqual([(11, 0), (11, 128)], sorted(r[2:4] for r in records))
+        self.assertEqual((-1.94985, 30.0710), next(r[:2] for r in records if r[3] == 0))
+        _, again = number({"A": [STREET]}, compound + [(-1.9497, 30.0711)], lambda *_: "V, S, D",
+                          Last(pack(names, records, box)), plot_at)
+        self.assertEqual([(11, 0), (11, 128), (11, 128)], sorted(r[2:4] for r in again))
 
     def test_a_new_house_moves_nobody(self):
         box = (-1.97, 30.05, -1.94, 30.08)
