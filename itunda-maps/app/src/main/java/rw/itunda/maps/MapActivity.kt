@@ -257,7 +257,7 @@ class MapActivity : Activity() {
         val reach = looks.dp(14).toFloat()
         val box = RectF(point.x - reach, point.y - reach, point.x + reach, point.y + reach)
         if (routes.shown) return false
-        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "more-dot", "more-minor", "major-dot", "place-name").firstOrNull { it.hasProperty("name") }
+        val hit = loaded.queryRenderedFeatures(box, "bus-dot", "bus-name", "poi-dot", "more-dot", "more-minor", "major-dot", "place-name", "community-dot").firstOrNull { it.hasProperty("name") }
         if (hit == null) {
             nearby.hide()
             sheet.hide()
@@ -271,7 +271,7 @@ class MapActivity : Activity() {
         val lon = where?.longitude() ?: at.longitude
         // The search database knows the phone number and hours that the drawing does not.
         thread {
-            val known = runCatching { PlaceSearch.nearest(applicationContext, lat, lon).firstOrNull { it.name == name } }.getOrNull()
+            val known = runCatching { Community.known(applicationContext, lat, lon, name) }.getOrNull()
             runOnUiThread { select(known ?: Spot(name, "", kind, lat, lon)) }
         }
         return true

@@ -35,6 +35,9 @@ internal class AddressCard(private val context: Context, private val looks: MapL
     /** [written] is the card's own line for the place's street, put away when the full address says it. */
     fun add(card: LinearLayout, place: Spot, written: View?, current: () -> Boolean) {
         if (place.kind !in AREAS) address(card, place, written, current)
+        if (place.kind !in AREAS) {
+            line(card, t("Add or correct a place", "Ongeraho cyangwa ukosore ahantu"), 14f, looks.accent).setOnClickListener { Contribute.open(context, place) }
+        }
         report(card, place)
     }
 

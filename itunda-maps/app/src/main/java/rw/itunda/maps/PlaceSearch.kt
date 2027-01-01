@@ -49,7 +49,9 @@ object PlaceSearch {
     fun find(context: Context, query: String, near: Pair<Double, Double>? = null): List<Spot> {
         // The person's own names for places come before anything on the map.
         val mine = SavedPlaces.named(context, query)
-        return (mine + public(context, query, near)).distinctBy { it.lat to it.lon }.take(20)
+        val map = public(context, query, near).map { Community.corrected(context, it) }
+        // What people have added is not in the map's file: it comes after an address's own answers.
+        return (mine + map.take(8) + Community.find(context, query) + map.drop(8)).distinctBy { it.lat to it.lon }.take(20)
     }
 
     private fun public(context: Context, query: String, near: Pair<Double, Double>?): List<Spot> {
