@@ -36,7 +36,16 @@ overture --bbox=$WEST,$SOUTH,$EAST,$NORTH -f geojsonseq --type=building -o "$WOR
 PYTHONDONTWRITEBYTECODE=1 python3 maps/buildings.py "$WORK/buildings.geojsonl" "$SHAPES" "$WORK/data/buildings"
 rm "$WORK/buildings.geojsonl"
 # itunda's estimated house numbers, from the same buildings and the streets.
-PYTHONDONTWRITEBYTECODE=1 python3 maps/house_numbers.py "$WORK/data/rwanda.osm.pbf" "$WORK/data/buildings" "$SHAPES" "$OUT/numbers-2.bin" $SOUTH $WEST $NORTH $EAST
+# The numbers already given out are read back so that they stay. Only "there is none yet" may start afresh.
+last=
+code=$(curl -sSL --retry 5 --retry-all-errors -o "$WORK/last-numbers.bin" -w '%{http_code}' \
+    https://github.com/itunda-rw/itunda/releases/download/itunda-maps-data/numbers-3.bin)
+case $code in
+    200) last=$WORK/last-numbers.bin ;;
+    404) ;;
+    *) echo "NUMBERS: cannot read the numbers given before ($code)"; exit 1 ;;
+esac
+PYTHONDONTWRITEBYTECODE=1 python3 maps/house_numbers.py "$WORK/data/rwanda.osm.pbf" "$WORK/data/buildings" "$SHAPES" "$OUT/numbers-3.bin" $SOUTH $WEST $NORTH $EAST $last
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK/data:/data" ghcr.io/onthegomap/planetiler:0.12.0 \
     generate-custom --schema=/data/schema.yml \
     --bounds="$WEST,$SOUTH,$EAST,$NORTH" --maxzoom=14 --output=/data/rwanda.pmtiles --tmpdir=/data/tmp

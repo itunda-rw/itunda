@@ -141,7 +141,7 @@ object PlaceSearch {
         val real = query(context, "street GLOB '[0-9]*'", emptyArray()).filter { bare(words(it.street.substringBefore(','))) == wanted }
         if (real.isNotEmpty()) return real
         return Numbers.of(context)?.find(query, near).orEmpty().map {
-            Spot(it.label(), "", "pin", it.lat, it.lon, street = t("itunda estimate, may differ", "Igereranyo rya itunda") + " · " + fullAddress(context, it.lat, it.lon))
+            Spot(it.label(), "", "pin", it.lat, it.lon, street = fullAddress(context, it.lat, it.lon))
         }
     }
 

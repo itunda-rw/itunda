@@ -98,7 +98,7 @@ class PlaceSheet(
         view.addView(ends, after(12))
     }
 
-    /** What finds a house again: its Plus Code, always; its plot number, if asked for and the server answers. */
+    /** What finds a house again: its number and what it is near; its plot number, if asked for and the server answers. */
     private fun house(place: Spot) {
         val near = text("", 14f, looks.text).apply { visibility = View.GONE }
         view.addView(near, after(6))
@@ -106,13 +106,14 @@ class PlaceSheet(
         view.addView(number, after(6))
         thread {
             val words = Address.line(context, place)
-            view.post { if (spot == place && words != null) { number.text = words; number.visibility = View.VISIBLE } }
+            // A place searched by its number has it as its title already: only whose number it is remains to say.
+            val shown = words?.removePrefix(place.name)?.removePrefix(" · ")
+            view.post { if (spot == place && !shown.isNullOrEmpty()) { number.text = shown; number.visibility = View.VISIBLE } }
         }
         thread {
             val words = nearWords(context, place.lat, place.lon)
             view.post { if (spot == place && words.isNotEmpty()) { near.text = words; near.visibility = View.VISIBLE } }
         }
-        detail(t("Location code", "Kode y'ahantu") + ": " + PlusCode.of(place.lat, place.lon), looks.text) { share(place) }
         if (place.kind == "plot") return
         val ask = text(t("Find this plot's UPI (uses internet)", "Shaka UPI y'iki kibanza (interineti)"), 14f, looks.accent)
         ask.setOnClickListener {
@@ -189,8 +190,8 @@ class PlaceSheet(
     private fun share(place: Spot) {
         val link = "https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=18/${place.lat}/${place.lon}"
         thread {
-            // What a driver can act on without the app: the landmark first, then the code and the link.
-            val words = listOf(place.name, Address.line(context, place).orEmpty(), fullAddress(context, place.lat, place.lon), nearWords(context, place.lat, place.lon), PlusCode.of(place.lat, place.lon), link).filter { it.isNotEmpty() }
+            // What a driver can act on without the app: the address, the landmark, then a link to the spot.
+            val words = listOf(place.name, Address.line(context, place).orEmpty(), fullAddress(context, place.lat, place.lon), nearWords(context, place.lat, place.lon), link).filter { it.isNotEmpty() }
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words.joinToString("\n"))
             view.post { open(Intent.createChooser(send, t("Share", "Sangiza"))) }
         }

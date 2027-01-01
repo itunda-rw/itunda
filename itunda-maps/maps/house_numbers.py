@@ -1,18 +1,21 @@
 """
 itunda's estimated house numbers. NOT official addresses: the app says so wherever it shows one.
 
-Along a named street the numbers follow the City of Kigali's rule (Instructions 01/2012, Official Gazette 31 of
-2013): buildings in their order from the start of the street, odd on the left, even on the right. The rule does
-not say which end is the start; here it is the end nearer the middle of Kigali. The rule covers only Kigali and
-only buildings on a street: applying it to other towns, and numbering the rest within their village (in an order
-that keeps neighbours' numbers close), are itunda's own conventions.
+Along a named street: odd on the left, even on the right, counted from the start of the street, as the City of
+Kigali's rule has it (Instructions 01/2012, Official Gazette 31 of 2013). That rule does not say which end is the
+start, nor how to keep numbers still when a house is built. For those, as in Korea: the street is cut into 20 m
+sections, a building takes the number of its section, and others in the same section get -1, -2. The start is the
+end nearer the middle of Kigali. Away from streets, buildings are numbered within their village. Both of those
+are itunda's own conventions.
 
-File "NUM1", big-endian: magic, rows, cols, south, west (millionths), names N, records R
+Numbers are for good: a building that was in the last file keeps the number it had there.
+
+File "NUM2", big-endian: magic, rows, cols, south, west (millionths), names N, records R
 rows*cols+1 ints: where each square's records start
-R records of 6 bytes: north and east within the square (1/256 of it), number (u16), name (u16)
+R records of 7 bytes: north and east within the square (1/256 of it), number (u16), sub-number (u8), name (u16)
 N names: kind (0 street, 1 village), south, west, north, east (millionths), length (u16), UTF-8
 
-    python3 house_numbers.py RWANDA.osm.pbf BUILDINGS(.shp) VILLAGES.shp OUT.bin SOUTH WEST NORTH EAST
+    python3 house_numbers.py RWANDA.osm.pbf BUILDINGS(.shp) VILLAGES.shp OUT.bin SOUTH WEST NORTH EAST [LAST.bin]
 """
 import heapq
 import math
@@ -26,6 +29,8 @@ REACH = 40.0  # metres from a street within which a building is numbered along i
 APART = 5_000.0  # stretches of one name this far from each other are different streets
 SQUARE = 2_000  # millionths of a degree, about 220 m
 BUCKET = 0.001
+SECTION = 20.0
+SAME = 4.0  # metres within which a building is the one that was there before
 
 
 def metres(a, b):
@@ -106,9 +111,59 @@ def hilbert(x, y, side=1024):
     return d
 
 
-def number(streets, buildings, village_at):
-    """streets: {name: [way, ...]}; buildings: iterable of (lat, lon); village_at: point -> name or None.
-    Returns ([(kind, name)], [(lat, lon, number, name index)])."""
+class Last:
+    """The numbers already given out, found again by name and place."""
+
+    def __init__(self, data=None):
+        self.cells = defaultdict(list)
+        self.highest = defaultdict(int)  # (kind, name) -> the largest number given
+        if not data:
+            return
+        if data[:4] != b"NUM2":
+            raise ValueError("not a numbers file")
+        rows, cols, south, west, count, total = struct.unpack(">iiiiii", data[4:28])
+        starts = struct.unpack(f">{rows * cols + 1}i", data[28:28 + 4 * (rows * cols + 1)])
+        records = 28 + 4 * (rows * cols + 1)
+        at, names = records + 7 * total, []
+        for _ in range(count):
+            kind, length = data[at], struct.unpack(">H", data[at + 17:at + 19])[0]
+            names.append((kind, data[at + 19:at + 19 + length].decode()))
+            at += 19 + length
+        for square in range(rows * cols):
+            row, col = divmod(square, cols)
+            for i in range(starts[square], starts[square + 1]):
+                y, x, no, sub, name = struct.unpack_from(">BBHBH", data, records + 7 * i)
+                self.add(names[name], (south + row * SQUARE + (y + 0.5) * SQUARE / 256) / 1e6,
+                         (west + col * SQUARE + (x + 0.5) * SQUARE / 256) / 1e6, no, sub)
+
+    @staticmethod
+    def cell(lat, lon):
+        return math.floor(lat * 111_320 / SAME), math.floor(lon * 111_250 / SAME)
+
+    def add(self, name, lat, lon, no, sub):
+        self.cells[(name, *self.cell(lat, lon))].append((lat, lon, no, sub))
+        self.highest[name] = max(self.highest[name], no)
+
+    def take(self, name, lat, lon, within=SAME):
+        """The (number, sub) this building had, handed out once; None if it is new."""
+        row, col = self.cell(lat, lon)
+        best = None
+        for r in (row - 1, row, row + 1):
+            for c in (col - 1, col, col + 1):
+                held = self.cells.get((name, r, c), ())
+                for i, old in enumerate(held):
+                    gap = metres((lat, lon), old)
+                    if gap <= within and (best is None or gap < best[0]):
+                        best = (gap, held, i)
+        if not best:
+            return None
+        return best[1].pop(best[2])[2:]
+
+
+def number(streets, buildings, village_at, last=None):
+    """streets: {name: [way, ...]}; buildings: iterable of (lat, lon); village_at: point -> name or None;
+    last: the numbers given before. Returns ([(kind, name)], [(lat, lon, number, sub, name index)])."""
+    last = last or Last()
     names, segments, grid = [], [], defaultdict(list)
     for name, ways in streets.items():
         for group in pieces(ways):
@@ -135,9 +190,28 @@ def number(streets, buildings, village_at):
             if village:
                 villages[village].append((lat, lon))
     records = []
+    # Streets of one name share the register, so that no two of their buildings are given the same number.
+    taken, fresh = defaultdict(set), []
     for (street, left), row in sides.items():
-        for i, (_, lat, lon) in enumerate(sorted(row)[:32_000]):
-            records.append((lat, lon, 2 * i + (1 if left else 2), street))
+        name = names[street]
+        # Buildings that have not moved claim their numbers first, so that a new one beside them cannot.
+        waiting = sorted(row)
+        for within in (1.0, SAME):
+            still = []
+            for on, lat, lon in waiting:
+                old = last.take(name, lat, lon, within)
+                if old and old not in taken[street]:
+                    taken[street].add(old)
+                    records.append((lat, lon, *old, street))
+                else:
+                    still.append((on, lat, lon))
+            waiting = still
+        fresh += [(street, 2 * int(on // SECTION) + (1 if left else 2), lat, lon) for on, lat, lon in waiting]
+    for street, no, lat, lon in fresh:
+        sub = next((s for s in range(256) if (no, s) not in taken[street]), None)
+        if sub is not None and no <= 65_535:
+            taken[street].add((no, sub))
+            records.append((lat, lon, no, sub, street))
     for village in sorted(villages):
         here = villages[village]
         south, west = min(p[0] for p in here), min(p[1] for p in here)
@@ -145,7 +219,20 @@ def number(streets, buildings, village_at):
         here.sort(key=lambda p: (hilbert(int((p[1] - west) / wide * 1023), int((p[0] - south) / wide * 1023)), p))
         ids[village] = len(names)
         names.append((1, village))
-        records += [(lat, lon, i + 1, ids[village]) for i, (lat, lon) in enumerate(here[:65_535])]
+        new = here
+        for within in (1.0, SAME):
+            still = []
+            for lat, lon in new:
+                old = last.take((1, village), lat, lon, within)
+                if old:
+                    records.append((lat, lon, *old, ids[village]))
+                else:
+                    still.append((lat, lon))
+            new = still
+        # After the highest number the village has had: nobody's number moves to make room.
+        for no, (lat, lon) in enumerate(new, last.highest[1, village] + 1):
+            if no <= 65_535:
+                records.append((lat, lon, no, 0, ids[village]))
     return names, records
 
 
@@ -156,11 +243,11 @@ def pack(names, records, box):
     rows, cols = (north - south) // SQUARE + 1, (east - west) // SQUARE + 1
     keyed = []
     bounds = [None] * len(names)
-    for lat, lon, no, name in records:
+    for lat, lon, no, sub, name in records:
         y, x = round(lat * 1e6) - south, round(lon * 1e6) - west
         if not (0 <= y <= north - south and 0 <= x <= east - west):
             continue
-        keyed.append(((y // SQUARE) * cols + x // SQUARE, (y % SQUARE) * 256 // SQUARE, (x % SQUARE) * 256 // SQUARE, no, name))
+        keyed.append(((y // SQUARE) * cols + x // SQUARE, (y % SQUARE) * 256 // SQUARE, (x % SQUARE) * 256 // SQUARE, no, sub, name))
         b = bounds[name]
         bounds[name] = (y, x, y, x) if b is None else (min(b[0], y), min(b[1], x), max(b[2], y), max(b[3], x))
     keyed.sort()
@@ -171,10 +258,10 @@ def pack(names, records, box):
         starts[i] += starts[i - 1]
     if sys.byteorder == "little":
         starts.byteswap()
-    out = bytearray(b"NUM1" + struct.pack(">iiiiii", rows, cols, south, west, len(names), len(keyed)))
+    out = bytearray(b"NUM2" + struct.pack(">iiiiii", rows, cols, south, west, len(names), len(keyed)))
     out += starts.tobytes()
-    for _, y, x, no, name in keyed:
-        out += struct.pack(">BBHH", y, x, no, name)
+    for _, y, x, no, sub, name in keyed:
+        out += struct.pack(">BBHBH", y, x, no, sub, name)
     for (kind, text), b in zip(names, bounds):
         b = b or (0, 0, 0, 0)
         words = text.encode()
@@ -182,7 +269,7 @@ def pack(names, records, box):
     return bytes(out)
 
 
-def main(source, footprints, shapes, target, box):
+def main(source, footprints, shapes, target, box, previous=None):
     import osmium
     import shapefile
     from extra import Villages, read_villages
@@ -213,15 +300,19 @@ def main(source, footprints, shapes, target, box):
                 if (north - south) * (east - west) * 111_320 ** 2 >= 25:
                     yield sum(p[1] for p in ring) / len(ring), sum(p[0] for p in ring) / len(ring)
 
-    names, records = number(streets, buildings(), village_at)
+    last = None
+    if previous:
+        with open(previous, "rb") as file:
+            last = Last(file.read())
+    names, records = number(streets, buildings(), village_at, last)
     data = pack(names, records, box)
     with open(target, "wb") as out:
         out.write(data)
-    on_street = sum(1 for r in records if names[r[3]][0] == 0)
+    on_street = sum(1 for r in records if names[r[4]][0] == 0)
     print("NUMBERS:", len(records), "buildings,", on_street, "along streets;", len(names), "names;", len(data), "bytes")
     if len(records) < 500_000:
         sys.exit("far too few numbered buildings")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5], tuple(float(x) for x in sys.argv[5:9]))
+    main(*sys.argv[1:5], tuple(float(x) for x in sys.argv[5:9]), *sys.argv[9:10])

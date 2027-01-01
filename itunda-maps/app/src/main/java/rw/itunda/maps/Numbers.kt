@@ -13,10 +13,10 @@ import kotlin.math.floor
  * The file is described in maps/house_numbers.py.
  */
 class Numbers(private val data: ByteBuffer) {
-    data class House(val number: Int, val name: String, val inVillage: Boolean, val lat: Double, val lon: Double) {
-        /** "13 KG 1 Avenue", or "No. 12, Amahoro village, Remera". */
+    data class House(val number: Int, val sub: Int, val name: String, val inVillage: Boolean, val lat: Double, val lon: Double) {
+        /** "13 KG 1 Avenue" ("13-1" for the next building of the same section), or "No. 12, Amahoro village, Remera". */
         fun label(): String {
-            if (!inVillage) return "$number $name"
+            if (!inVillage) return (if (sub == 0) "$number" else "$number-$sub") + " $name"
             val (village, sector) = name.split(", ").let { it[0] to it.getOrElse(1) { "" } }
             return t("No. $number, $village village, $sector", "Nimero $number, Umudugudu wa $village, $sector")
         }
@@ -61,7 +61,7 @@ class Numbers(private val data: ByteBuffer) {
     }
 
     private fun house(at: Int, lat: Double, lon: Double) =
-        names[short(at + 4)].let { House(short(at + 2), it.text, it.village, lat, lon) }
+        names[short(at + 5)].let { House(short(at + 2), byte(at + 4), it.text, it.village, lat, lon) }
 
     /** The numbered building nearest to a point, if one is within [within] metres. */
     fun at(lat: Double, lon: Double, within: Double = 20.0): House? {
@@ -79,7 +79,10 @@ class Numbers(private val data: ByteBuffer) {
 
     /** "13 KG 1 Avenue", "KG 1 Ave 13", "12 Amahoro": the buildings that go by it, nearest [near] first. */
     fun find(query: String, near: Pair<Double, Double>? = null, limit: Int = 10): List<House> {
-        val typed = words(query)
+        // "13-1" is one number; taken apart here, before the words are.
+        val split = SUB.find(query)
+        val sub = split?.groupValues?.get(2)?.toIntOrNull() ?: 0
+        val typed = words(if (split == null) query else query.replaceRange(split.range, split.groupValues[1]))
         if (typed.size < 2) return emptyList()
         val first = typed.first().toIntOrNull()
         // "KN 27" is a street's name, not number 27 of a street called KN.
@@ -104,7 +107,7 @@ class Numbers(private val data: ByteBuffer) {
             val name = names[i]
             var hit: House? = null
             scan(name.south, name.west, name.north, name.east) { at, lat, lon ->
-                if (hit == null && short(at + 4) == i && short(at + 2) == number) hit = house(at, lat, lon)
+                if (hit == null && short(at + 5) == i && short(at + 2) == number && byte(at + 4) == sub) hit = house(at, lat, lon)
             }
             hit?.let(found::add)
         }
@@ -114,7 +117,8 @@ class Numbers(private val data: ByteBuffer) {
 
     companion object {
         private const val HEAD = 28
-        private const val RECORD = 6
+        private const val RECORD = 7
+        private val SUB = Regex("(?<![A-Za-z0-9])(\\d+)-(\\d+)(?![A-Za-z0-9])")
         private const val SQUARE = 2_000
 
         private var held: Numbers? = null

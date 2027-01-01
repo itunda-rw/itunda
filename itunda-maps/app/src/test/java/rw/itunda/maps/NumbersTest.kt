@@ -17,11 +17,18 @@ class NumbersTest {
     }
 
     @Test fun findsAStreetNumberHoweverItIsTyped() {
-        for (typed in listOf("1 KG 1 Avenue", "1 kg 1 ave", "KG 1 Ave 1", "1 KG 1")) {
+        for (typed in listOf("13 KG 1 Avenue", "13 kg 1 ave", "KG 1 Ave 13", "13 KG 1")) {
             assertEquals(typed, -1.9499, numbers.find(typed).single().lat, 0.0001)
         }
         assertTrue(numbers.find("KG 1").isEmpty())
         assertTrue(numbers.find("3 KG 1 Avenue").isEmpty())
+    }
+
+    @Test fun tellsApartTheBuildingsOfOneSection() {
+        val second = numbers.find("13-1 KG 1 Avenue").single()
+        assertEquals("13-1 KG 1 Avenue", second.label())
+        assertEquals(-1.9496, second.lat, 0.0001)
+        assertEquals(-1.9496, numbers.find("KG 1 Ave 13-1").single().lat, 0.0001)
     }
 
     @Test fun findsANumberInAVillage() {

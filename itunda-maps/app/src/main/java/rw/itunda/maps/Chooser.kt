@@ -95,11 +95,12 @@ class Chooser(
         words.text = t("Slide the map to put the pin on the door.", "Imura ikarita ushyire akamenyetso ku muryango.")
         thread {
             val found = fullAddress(activity.applicationContext, at.latitude, at.longitude)
+            val number = Address.line(activity.applicationContext, Spot("", "", "pin", at.latitude, at.longitude))
             words.post {
                 if (!shown || under() != at) return@post
                 address = found
                 words.text = (found.ifEmpty { t("Slide the map to put the pin on the door.", "Imura ikarita.") }) +
-                    "\n" + t("Location code", "Kode y'ahantu") + ": " + PlusCode.of(at.latitude, at.longitude)
+                    number?.let { "\n$it" }.orEmpty()
             }
         }
     }
