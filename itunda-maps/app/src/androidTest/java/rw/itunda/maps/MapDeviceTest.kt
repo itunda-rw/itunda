@@ -1,16 +1,12 @@
 package rw.itunda.maps
 
 import android.Manifest
-import android.graphics.Bitmap
-import android.util.Base64
 import android.util.Log
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import java.io.ByteArrayOutputStream
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,32 +23,7 @@ class MapDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     /** The real download, from the release, the way a phone does it. */
-    @Before fun getTheMap() {
-        // What a new phone shows before there is any map.
-        if (MapStore.state(context) == MapStore.State.Missing) ActivityScenario.launch(MapActivity::class.java).use {
-            Thread.sleep(3_000)
-            shot("first-run")
-        }
-        val started = System.currentTimeMillis()
-        while (!MapStore.ready(context)) {
-            val state = MapStore.state(context)
-            // The map may still be being published on the first ever run.
-            if (state == MapStore.State.Missing || state == MapStore.State.Failed) {
-                assertTrue("no room for the map", MapStore.download(context))
-                Thread.sleep(10_000)
-            }
-            assertTrue("map download too slow: $state", System.currentTimeMillis() - started < 900_000)
-            Thread.sleep(2_000)
-        }
-    }
-
-    private fun shot(name: String) {
-        Thread.sleep(3_000)
-        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
-        val small = Bitmap.createScaledBitmap(full, 420, full.height * 420 / full.width, true)
-        val bytes = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
-        Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("MapsShot", "$name $i $part") }
-    }
+    @Before fun getTheMap() = downloaded(context)
 
     @Test fun showsKigaliFindsAPlaceAndTheWayThere() {
         ActivityScenario.launch(MapActivity::class.java).use { scenario ->
@@ -373,115 +344,4 @@ class MapDeviceTest {
             context.getSharedPreferences("map", 0).edit().remove("dark").commit()
         }
     }
-
-    private fun shell(command: String) = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use {
-        java.io.FileInputStream(it.fileDescriptor).readBytes().decodeToString()
-    }
-
-    /** The phone's own location service, fed a made-up satellite position: what ◎ does outside a test's shortcut. */
-    @Test fun findsWhereThePhoneIsAndOffersToSendIt() {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        listOf("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION").forEach { automation.grantRuntimePermission(context.packageName, "android.permission.$it") }
-        shell("appops set com.android.shell android:mock_location allow")
-        val sources = listOf("gps", "network", "fused")
-        sources.forEach { shell("cmd location providers add-test-provider $it") }
-        try {
-            // Only the satellites answer, so that the emulator's own idea of where it is stays out of it.
-            sources.forEach { shell("cmd location providers set-test-provider-enabled $it ${it == "gps"}") }
-            fun fix() = shell("cmd location providers set-test-provider-location gps --location -1.9500,30.0590 --accuracy 12")
-            ActivityScenario.launch(MapActivity::class.java).use { scenario ->
-                var ready = false
-                repeat(60) {
-                    Thread.sleep(500)
-                    scenario.onActivity { ready = it.ready }
-                }
-                assertTrue("map never drew", ready)
-                scenario.onActivity { it.toMe() }
-                repeat(5) {
-                    Thread.sleep(1_000)
-                    fix()
-                }
-                var words = ""
-                var apart = 1e9
-                scenario.onActivity {
-                    words = if (it.mine.view.isShown) it.mine.view.text.toString() else ""
-                    val at = it.map!!.cameraPosition.target!!
-                    apart = PlaceSearch.meters(at.latitude, at.longitude, -1.9500, 30.0590)
-                }
-                shot("located")
-                assertTrue("sending was not offered with how sure it is: '$words'", "±12 m" in words)
-                assertTrue("the map went $apart m away from where the phone is", apart < 30)
-            }
-        } finally {
-            sources.forEach { shell("cmd location providers remove-test-provider $it") }
-        }
-    }
-
-    /** A house away from any road: the way there must say so and show the walk, not stop at the roadside. */
-    @Test fun leadsOnFootToAPlaceOffTheRoad() {
-        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
-            var ready = false
-            repeat(60) {
-                Thread.sleep(500)
-                scenario.onActivity { ready = it.ready }
-            }
-            assertTrue("map never drew", ready)
-            val router = MapStore.router(context)!!
-            val from = -1.9500 to 30.0590
-            // The first spot on the hillsides west of town that is well away from every road.
-            val house = (0 until 400).asSequence().map { -1.955 - (it / 20) * 0.002 to 30.015 - (it % 20) * 0.002 }
-                .firstOrNull { (lat, lon) -> (router.route(from.first, from.second, lat, lon, By.Moto)?.onFoot ?: 0.0) in 120.0..400.0 }
-            assertNotNull("no spot off the road found", house)
-            scenario.onActivity {
-                it.standingAt = from
-                it.directions(null, Spot("Home", "", "pin", house!!.first, house.second))
-            }
-            var ways = 0
-            repeat(60) {
-                Thread.sleep(500)
-                scenario.onActivity { ways = it.routes.ways.size }
-            }
-            assertTrue("no way to the house", ways > 0)
-            // The house near the top of the strip of map left between the two panels, so that the walk to it shows.
-            scenario.onActivity { it.move(house!!.first - 0.0016, house.second + 0.0004, 15.5) }
-            shot("on-foot")
-        }
-    }
-
-    /** Turned by two fingers, the map shows where north is; a tap on the needle turns it back. */
-    @Test fun turnsBackNorthUpFromTheCompass() {
-        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
-            var ready = false
-            repeat(60) {
-                Thread.sleep(500)
-                scenario.onActivity { ready = it.ready }
-            }
-            assertTrue("map never drew", ready)
-            var shown = false
-            var scale = ""
-            scenario.onActivity {
-                it.move(-1.9500, 30.0590, 16.0)
-                assertTrue("turning with two fingers is off", it.map!!.uiSettings.isRotateGesturesEnabled)
-                it.map!!.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.bearingTo(70.0))
-            }
-            Thread.sleep(1_500)
-            scenario.onActivity {
-                shown = it.tools.compass.isShown
-                scale = it.tools.scale.words
-            }
-            shot("turned")
-            assertTrue("no compass on a turned map", shown)
-            assertTrue("no scale: '$scale'", scale.endsWith(" m"))
-            scenario.onActivity { it.tools.compass.performClick() }
-            Thread.sleep(1_500)
-            var bearing = 1.0
-            scenario.onActivity {
-                bearing = it.map!!.cameraPosition.bearing
-                shown = it.tools.compass.isShown
-            }
-            assertTrue("still turned by $bearing", bearing < 0.5 || bearing > 359.5)
-            assertTrue("compass stayed", !shown)
-        }
-    }
 }
-

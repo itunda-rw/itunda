@@ -103,6 +103,16 @@ class MapsTest {
         assertNull(Nicknames.official("Kimironko"))
     }
 
+    @Test fun theSameJourneyAgainMovesToTheTopAndOnlyFourAreKept() {
+        fun to(i: Int, mode: String = "Moto") = RecentRoutes.Route(null, Spot("$i", "", "pin", -1.95, 30.0 + i * 0.01), mode)
+        var list = emptyList<RecentRoutes.Route>()
+        (1..5).forEach { list = RecentRoutes.newestFirst(list, to(it)) }
+        assertEquals(listOf("5", "4", "3", "2"), list.map { it.to.name })
+        list = RecentRoutes.newestFirst(list, to(3, "Walk"))
+        assertEquals(listOf("3", "5", "4", "2"), list.map { it.to.name })
+        assertEquals("Walk", list.first().mode)
+    }
+
     @Test fun givesNoWayFromFarOffTheMap() = assertNull(router.route(-2.5, 29.0, -1.948, 30.062, By.Moto))
 
     @Test fun searchPutsTownsAndExactNamesFirst() {

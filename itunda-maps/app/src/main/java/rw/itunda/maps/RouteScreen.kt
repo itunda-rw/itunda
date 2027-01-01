@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.concurrent.thread
 
@@ -191,12 +192,30 @@ class RouteScreen(
         bottom.visibility = View.VISIBLE
     }
 
+    /** Nowhere to go yet: the likely places are offered under the words asking for one. */
+    private fun begin() {
+        say(t("Choose where you are going.", "Hitamo aho ujya."))
+        bottom.addView(ScrollView(activity).apply {
+            addView(starts(activity, looks, name(null), { route ->
+                from = route.from
+                to = route.to
+                mode = Mode.entries.firstOrNull { it.name == route.mode } ?: mode
+                head()
+                find()
+            }, ::find))
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun remember() {
+        to?.let { RecentRoutes.add(activity, RecentRoutes.Route(from, it, mode.name)) }
+    }
+
     private fun find() {
         ways = emptyMap()
         trips = emptyList()
         val mine = ++asked
         draw(null, 0, 0, emptyList())
-        val end = to ?: return say(t("Choose where you are going.", "Hitamo aho ujya."))
+        val end = to ?: return begin()
         val start = point(from) ?: return say(t("Allow location, or choose where you start.", "Emera location, cyangwa uhitemo aho uhera."))
         say(t("Finding the way…", "Ndashaka inzira…"))
         val by = mode.by
@@ -206,7 +225,7 @@ class RouteScreen(
             if (by == null) {
                 val result = runCatching { MapStore.bus(app)?.trips(start.first, start.second, end.lat, end.lon) }.getOrNull().orEmpty()
                 val long = if (result.isEmpty()) runCatching { intercity(app, start, end) }.getOrNull() else null
-                bottom.post { if (mine == asked) { trips = result; far = long; bus = 0; offerBus() } }
+                bottom.post { if (mine == asked) { trips = result; far = long; bus = 0; if (result.isNotEmpty() || long != null) remember(); offerBus() } }
             } else {
                 val router = runCatching { MapStore.router(app) }.getOrNull()
                 // On foot there is nothing to prefer: paved or not, the shortest way is the way.
@@ -216,7 +235,7 @@ class RouteScreen(
                 }.toMap()
                 val watched = Cameras.load(app)
                 val seen = if (by == By.Walk) emptyMap() else result.mapValues { Cameras.along(watched, it.value.line).size }
-                bottom.post { if (mine == asked) { ways = result; cameras = seen; offer() } }
+                bottom.post { if (mine == asked) { ways = result; cameras = seen; if (result.isNotEmpty()) remember(); offer() } }
             }
         }
     }
