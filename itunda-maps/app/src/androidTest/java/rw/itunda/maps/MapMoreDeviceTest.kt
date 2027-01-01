@@ -190,6 +190,12 @@ class MapMoreDeviceTest {
         else -> null
     }
 
+    private fun box(view: android.view.View): android.view.View? = when {
+        view is android.widget.EditText && view.hint?.startsWith("Search places") == true && view.isShown -> view
+        view is android.view.ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { box(view.getChildAt(it)) }
+        else -> null
+    }
+
     /** A home is found by choosing its district, sector, cell and village, with nothing typed. */
     @Test fun findsAVillageByChoosingWhatItBelongsTo() {
         ActivityScenario.launch(MapActivity::class.java).use { scenario ->
@@ -199,7 +205,9 @@ class MapMoreDeviceTest {
                 scenario.onActivity { ready = it.ready }
             }
             assertTrue("map never drew", ready)
-            for (words in listOf("Search places in Rwanda", "Find by district and village", "Kigali City", "Gasabo", "Kacyiru", "Kamatamu")) {
+            // The box under the map is a hint, not words: it is found by that and tapped as a person would.
+            scenario.onActivity { box(it.window.decorView)!!.performClick() }
+            for (words in listOf("Find by district and village", "Kigali City", "Gasabo", "Kacyiru", "Kamatamu")) {
                 choose(scenario, words)
             }
             Thread.sleep(1_000)
