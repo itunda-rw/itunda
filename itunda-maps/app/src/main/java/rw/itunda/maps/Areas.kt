@@ -79,8 +79,8 @@ object Areas {
                         val area = Area(c.getString(0), c.getString(1), c.getString(2), c.getString(3))
                         val belongs = PlaceSearch.plain(area.cell + " " + area.sector + " " + area.district)
                         if (rest.all { it in belongs }) {
-                            val lat = (c.getDouble(4) + c.getDouble(6)) / 2
-                            val lon = (c.getDouble(5) + c.getDouble(7)) / 2
+                            val (lat, lon) = AddressBrowse.within(rings(c.getBlob(8)))
+                                ?: ((c.getDouble(4) + c.getDouble(6)) / 2 to (c.getDouble(5) + c.getDouble(7)) / 2)
                             found.add(Spot(area.village, "", "umudugudu", lat, lon, street = address(area)))
                         }
                     }

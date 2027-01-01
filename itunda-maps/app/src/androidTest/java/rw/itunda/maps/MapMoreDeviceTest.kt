@@ -172,6 +172,47 @@ class MapMoreDeviceTest {
         }
     }
 
+    /** Rows are tapped by exactly what they say, waiting for each step to be read. */
+    private fun choose(scenario: ActivityScenario<MapActivity>, words: String) {
+        var tapped = false
+        repeat(40) {
+            if (tapped) return
+            Thread.sleep(500)
+            scenario.onActivity { tapped = row(it.window.decorView, words)?.performClick() == true }
+        }
+        assertTrue("nothing to tap saying '$words'", tapped)
+    }
+
+    private fun row(view: android.view.View, words: String): android.view.View? = when {
+        view is TextView && view.isShown && view.text.toString().trim() == words ->
+            generateSequence(view as android.view.View?) { it.parent as? android.view.View }.firstOrNull { it.hasOnClickListeners() }
+        view is android.view.ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { row(view.getChildAt(it), words) }
+        else -> null
+    }
+
+    /** A home is found by choosing its district, sector, cell and village, with nothing typed. */
+    @Test fun findsAVillageByChoosingWhatItBelongsTo() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            var ready = false
+            repeat(60) {
+                Thread.sleep(500)
+                scenario.onActivity { ready = it.ready }
+            }
+            assertTrue("map never drew", ready)
+            for (words in listOf("Search places in Rwanda", "Find by district and village", "Kigali City", "Gasabo", "Kacyiru", "Kamatamu")) {
+                choose(scenario, words)
+            }
+            Thread.sleep(1_000)
+            shot("browse")
+            choose(scenario, "Kamuhire")
+            Thread.sleep(3_000)
+            shot("browsed-village")
+            var said = false
+            scenario.onActivity { said = it.sheet.shown && saying(it.sheet.view, "Kamatamu") != null }
+            assertTrue("the chosen village has no card", said)
+        }
+    }
+
     /** Home and the last journey are a tap away on the directions screen before anything is typed. */
     @Test fun offersHomeAndTheLastJourneyBeforeAnythingIsTyped() {
         val home = Spot("Our house", "", "pin", -1.9550, 30.0640)

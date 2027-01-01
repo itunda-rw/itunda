@@ -166,6 +166,7 @@ class SearchScreen(
 
     /** Before anything is typed. */
     private fun usual() {
+        browsing++
         rows.removeAllViews()
         count = 0
         first = null
@@ -178,6 +179,7 @@ class SearchScreen(
             close()
             onMap(then)
         }
+        row("line-pin", t("Find by district and village", "Shakisha ku karere n'umudugudu"), t("Province › district › sector › cell › village", "Intara › akarere › umurenge › akagari › umudugudu")) { browse(emptyList()) }
         val saved = SavedPlaces.all(activity).filter { it.tag == SavedPlaces.STAR }.take(6)
         saved.forEach { (tag, spot) ->
             row(SavedPlaces.art(tag), spot.name, far(spot).orEmpty()) { choose(spot) }
@@ -194,6 +196,33 @@ class SearchScreen(
             "Type a place, a street such as KN 78 Street, a village with its cell, a house code or a plot number.",
             "Andika ahantu, umuhanda, umudugudu n'akagari, code y'inzu cyangwa nimero y'ikibanza.",
         )))
+    }
+
+    /** Which step of choosing by area is being waited for; anything newer on the screen makes it stale. */
+    private var browsing = 0
+
+    private fun browse(path: List<String>) {
+        keyboard(false)
+        val turn = ++browsing
+        val app = activity.applicationContext
+        thread {
+            val names = AddressBrowse.under(app, path)
+            rows.post {
+                if (turn != browsing || !shown) return@post
+                rows.removeAllViews()
+                row("line-pin", t("↑ Back", "↑ Subira inyuma"), path.joinToString(" › ")) { if (path.isEmpty()) usual() else browse(path.dropLast(1)) }
+                rows.addView(help(AddressBrowse.step(path.size)))
+                names.forEach { name ->
+                    row("line-pin", name, "") {
+                        if (path.size < 4) return@row browse(path + name)
+                        thread {
+                            val village = AddressBrowse.village(app, path, name)
+                            rows.post { if (turn == browsing && shown && village != null) choose(village) }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** Home and work, one tap each; until they are set, the tap sets them under the pin. */
@@ -248,6 +277,7 @@ class SearchScreen(
     private fun look(query: String) {
         if (!shown) return
         if (query.isBlank()) return usual()
+        browsing++
         val near = here()
         val app = activity.applicationContext
         thread {
