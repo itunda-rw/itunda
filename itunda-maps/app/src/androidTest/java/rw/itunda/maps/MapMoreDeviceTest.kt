@@ -226,7 +226,7 @@ class MapMoreDeviceTest {
             assertTrue("a mapped number was not found", mapped.isNotEmpty() && mapped.none { "itunda" in it.street })
             val village = PlaceSearch.find(context, "438 Nyiraruhengeri")
             assertTrue("no village number found: $village", village.any { "itunda estimate" in Address.line(context, it).orEmpty() })
-            val street = PlaceSearch.find(context, "138 KG 7 Avenue")
+            val street = PlaceSearch.find(context, "136 KG 7 Avenue")
             assertTrue("no street number found: $street", street.isNotEmpty())
             scenario.onActivity { it.select(street.first()) }
             shot("house-number")
