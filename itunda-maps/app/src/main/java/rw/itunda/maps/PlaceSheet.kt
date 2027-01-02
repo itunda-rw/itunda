@@ -97,10 +97,11 @@ class PlaceSheet(
         val actions = LinearLayout(context)
         val naming = LinearLayout(context)
         view.addView(saveRow(place) { naming(naming, place, from) }, after(10))
+        // At a stop the numbers are what one came for: above the address, however long that runs.
+        if (place.kind == "bus_stop") buses(place)
         AddressCard(context, looks).add(body, actions, place, written) { spot == place }
         view.addView(actions, after(6))
         view.addView(naming)
-        if (place.kind == "bus_stop") buses(place)
         val ends = LinearLayout(context)
         listOf(
             button(t("From here", "Uve hano")) { directions(place, null) },
