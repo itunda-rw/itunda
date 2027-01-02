@@ -31,8 +31,8 @@ internal fun copied(number: String?, street: String, area: String): String = whe
 
 /**
  * The address part of a place's card, the same for a shop as for a dropped pin: the number and full address with a
- * copy of it, and what is near. Its actions (the plot's UPI, adding a place, saying the map is wrong) join the
- * card's one row of them.
+ * copy of it, and what is near. Its actions (the plot's UPI, adding a place, saying the map is wrong) make the
+ * card's second row of them.
  */
 internal class AddressCard(private val context: Context, private val looks: MapLooks) {
     /** [written] is the card's own line for the place's street, put away when the full address says it. */
@@ -52,7 +52,7 @@ internal class AddressCard(private val context: Context, private val looks: MapL
 
     private fun action(row: LinearLayout, words: String, tap: () -> Unit) = chip(words).apply {
         setOnClickListener { tap() }
-        row.addView(this, LinearLayout.LayoutParams(-2, -2).apply { marginStart = looks.dp(8) })
+        row.addView(this, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = looks.dp(6) })
     }
 
     private fun chip(words: String) = looks.pill(words, 13f, looks.soft, looks.text).apply {

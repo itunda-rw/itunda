@@ -75,7 +75,7 @@ class PlaceSheet(
         head.addView(looks.pill("✕", fill = looks.soft).apply { elevation = 0f; setOnClickListener { hide(); closed() } })
         view.addView(head)
         body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        view.addView(atMost(body, 0.3f))
+        view.addView(atMost(body, 0.27f))
         photo(place)
         // From another country the distance says nothing.
         val far = from?.let { PlaceSearch.meters(it.first, it.second, place.lat, place.lon) }?.takeIf { it < 500_000 }?.let(::distance)
@@ -92,12 +92,12 @@ class PlaceSheet(
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
         if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
-        // One row of things to do with the place, which slides sideways.
+        // A second row of things to do with the place, under keeping it: all in sight, none to be slid to.
         val actions = LinearLayout(context)
         val naming = LinearLayout(context)
-        actions.addView(saveRow(place) { naming(naming, place, from) })
+        view.addView(saveRow(place) { naming(naming, place, from) }, after(10))
         AddressCard(context, looks).add(body, actions, place, written) { spot == place }
-        view.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(actions) }, after(10))
+        view.addView(actions, after(6))
         view.addView(naming)
         if (place.kind == "bus_stop") buses(place)
         val ends = LinearLayout(context)
@@ -218,7 +218,7 @@ class PlaceSheet(
                 chip.minHeight = looks.dp(40)
                 chip.gravity = Gravity.CENTER
                 chip.setOnClickListener { SavedPlaces.toggle(context, tag, place); fill() }
-                row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
+                row.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = looks.dp(6) })
             }
         }
         fill()
