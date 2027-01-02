@@ -171,11 +171,12 @@ class PlaceSheet(
     }
 
     private fun share(place: Spot) {
-        val link = "https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=18/${place.lat}/${place.lon}"
         thread {
             // What a driver can act on without the app: the address, the landmark, then a link to the spot.
-            val words = listOf(place.name, Address.line(context, place).orEmpty(), fullAddress(context, place.lat, place.lon), nearWords(context, place.lat, place.lon), link).filter { it.isNotEmpty() }
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words.joinToString("\n"))
+            val street = runCatching { MapStore.router(context)?.streetAt(place.lat, place.lon) }.getOrNull().orEmpty()
+            val area = Areas.at(context, place.lat, place.lon)?.first?.let(::address).orEmpty()
+            val words = sharedPlace(place.name, Address.line(context, place), street, area, nearWords(context, place.lat, place.lon), spotLink(place.lat, place.lon))
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words)
             view.post { open(Intent.createChooser(send, t("Share", "Sangiza"))) }
         }
     }

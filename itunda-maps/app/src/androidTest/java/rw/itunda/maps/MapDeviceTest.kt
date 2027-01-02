@@ -176,6 +176,9 @@ class MapDeviceTest {
                 it.navigator.at(android.location.Location("test").apply { latitude = -1.9441; longitude = 30.0619; accuracy = 5f })
             }
             Thread.sleep(8_000)
+            var toSend: String? = null
+            scenario.onActivity { toSend = it.navigator.sharing }
+            assertTrue("nothing to send from the road", toSend.orEmpty().contains("mlat=-1.9441&mlon=30.0619"))
             shot("guide")
             // Driving up to a reported camera, too fast.
             val roads = MapStore.router(context)!!

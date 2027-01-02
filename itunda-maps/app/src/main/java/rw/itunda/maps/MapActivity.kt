@@ -472,7 +472,7 @@ class MapActivity : Activity() {
         val text = handedOver(intent) ?: return
         val spot = spotIn(text)
         if (spot == null) {
-            Toast.makeText(this, t("No place in Rwanda found in that. Ask for the house code.", "Nta hantu mu Rwanda habonetsemo. Saba kode y'inzu."), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, t("No place in Rwanda found in that. Ask them to send their location.", "Nta hantu mu Rwanda habonetsemo. Musabe akoherereze aho ari."), Toast.LENGTH_LONG).show()
             return
         }
         if (!MapStore.ready(this) || intent.getBooleanExtra(OPENED, false)) return

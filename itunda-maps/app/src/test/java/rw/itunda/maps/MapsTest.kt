@@ -225,6 +225,28 @@ class MapsTest {
     }
 
     @Test
+    fun `a shared place says its number and its name once`() {
+        val link = spotLink(-1.95, 30.059)
+        val area = "Rugarama village, Kimihurura sector"
+        assertEquals(
+            "13 KN 27 Street\n$area\n$link",
+            sharedPlace("13 KN 27 Street", "13 KN 27 Street", "KN 27 Street", area, "", link),
+        )
+        assertEquals(
+            "Dropped pin\n12 KN 78 Street (estimated number)\n$area\n$link",
+            sharedPlace("Dropped pin", "12 KN 78 Street · itunda estimate", "KN 78 Street", area, "", link),
+        )
+        assertEquals("Shop\nKN 78 Street, $area\n$link", sharedPlace("Shop", null, "KN 78 Street", area, "", link))
+    }
+
+    @Test
+    fun `someone waiting is sent the time and a spot the map can read back`() {
+        val words = onTheWay("Home", "14:20", -1.9441, 30.0619)
+        assertTrue(words.contains("14:20"))
+        assertEquals(-1.9441 to 30.0619, spotIn(words))
+    }
+
+    @Test
     fun `a house code leads back to the house`() {
         assertTrue(PlusCode.of(47.365590, 8.524997).startsWith("8FVC9G8F+6X"))
         val (lat, lon) = PlusCode.read(PlusCode.of(-1.95, 30.059))!!

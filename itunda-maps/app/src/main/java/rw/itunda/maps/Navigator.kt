@@ -2,6 +2,7 @@ package rw.itunda.maps
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -61,11 +62,24 @@ class Navigator(
     private val rest = text(15f, looks.faint)
     private val end = looks.pill(t("Stop", "Hagarika"), 16f, looks.accent, looks.onAccent)
         .apply { setOnClickListener { stop() } }
+    /** For someone who is waiting: sends when one expects to arrive, and where one is. */
+    private val tell = looks.pill(t("Share", "Sangiza"), 16f, looks.soft, looks.text).apply {
+        elevation = 0f
+        visibility = View.GONE
+        setOnClickListener { sharing?.let { send(it) } }
+    }
+    /** What "Share" would send now; null until there is a time of arrival. */
+    internal var sharing: String? = null
+        private set(value) {
+            field = value
+            tell.visibility = if (value == null) View.GONE else View.VISIBLE
+        }
     private val footer = card(Gravity.CENTER_VERTICAL).apply {
         addView(
             LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(arrival); addView(rest) },
             LinearLayout.LayoutParams(0, -2, 1f),
         )
+        addView(tell, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
         addView(end)
     }
 
@@ -130,6 +144,7 @@ class Navigator(
         footer.visibility = View.VISIBLE
         arrival.text = target?.name
         rest.text = ""
+        sharing = null
         perspective(true)
         if (by != By.Walk) aids.start(map())
         show(t("Waiting for GPS…", "Ndategereza GPS…"), "face-think")
@@ -189,11 +204,18 @@ class Navigator(
         then.visibility = if (step.then == null) View.GONE else View.VISIBLE
         then.text = step.then?.let { t("Then ", "Hanyuma ") + turnWords(it, Lang.rw) }.orEmpty()
         banner.visibility = View.VISIBLE
-        val at = java.text.SimpleDateFormat("HH:mm", Locale.ENGLISH)
-            .apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Kigali") }
-            .format(java.util.Date(System.currentTimeMillis() + (step.seconds * 1000).toLong()))
+        val at = arrivalAt(step.seconds)
         arrival.text = t("Arrive $at", "Uragera $at")
         rest.text = duration(step.seconds) + " · " + distance(step.left)
+    }
+
+    private fun arrivalAt(seconds: Double) = java.text.SimpleDateFormat("HH:mm", Locale.ENGLISH)
+        .apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Kigali") }
+        .format(java.util.Date(System.currentTimeMillis() + (seconds * 1000).toLong()))
+
+    private fun send(words: String) {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words)
+        activity.startActivity(Intent.createChooser(intent, t("Share", "Sangiza")))
     }
 
     private fun say(words: String) {
@@ -212,6 +234,9 @@ class Navigator(
         }
         val current = guide ?: return find(location)
         val step = current.update(location.latitude, location.longitude)
+        sharing = if (step.arrived || step.lost) null else target?.let {
+            onTheWay(it.name, arrivalAt(step.seconds), location.latitude, location.longitude)
+        }
         if (step.arrived || step.lost) show(step.banner, if (step.arrived) "face-party" else "face-think") else {
             show(step)
             mark(location, step.heading)

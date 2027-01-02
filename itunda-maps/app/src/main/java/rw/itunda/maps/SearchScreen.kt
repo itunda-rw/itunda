@@ -193,8 +193,8 @@ class SearchScreen(
             setOnClickListener { SavedPlaces.forget(activity); usual() }
         })
         if (rows.childCount == 0 || (saved.isEmpty() && recent.isEmpty())) rows.addView(help(t(
-            "Type a place, a street such as KN 78 Street, a village with its cell, a house code or a plot number.",
-            "Andika ahantu, umuhanda, umudugudu n'akagari, code y'inzu cyangwa nimero y'ikibanza.",
+            "Type a place, a street such as KN 78 Street, a village with its cell or a plot number, or paste a location someone sent you.",
+            "Andika ahantu, umuhanda, umudugudu n'akagari, nimero y'ikibanza, cyangwa aho umuntu yakoherereje.",
         )))
     }
 
@@ -306,7 +306,7 @@ class SearchScreen(
                 }
                 if (found.isEmpty()) rows.addView(help(
                     if (Parcels.upi(query) != null) t("Plot not found. Looking one up needs internet.", "Ikibanza nticyabonetse. Bisaba interineti.")
-                    else t("Nothing found. Try a village with its cell, a house code, or go back and hold the map.", "Nta kintu kibonetse. Gerageza umudugudu n'akagari, cyangwa ufate ku ikarita."),
+                    else t("Nothing found. Try a village with its cell, or go back and hold the map.", "Nta kintu kibonetse. Gerageza umudugudu n'akagari, cyangwa ufate ku ikarita."),
                 ))
             }
         }

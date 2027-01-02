@@ -5,7 +5,7 @@ import android.widget.LinearLayout
 
 /**
  * "Send where I am": offered for a little while above the buttons after the map has gone to where one is. A moto
- * rider or a friend is then sent the landmark, house code and link for that very spot.
+ * rider or a friend is then sent the address, landmark and link for that very spot.
  */
 internal class SendMine(looks: MapLooks, private val tap: (Double, Double) -> Unit) {
     private var at = 0.0 to 0.0
