@@ -1,0 +1,397 @@
+# itunda Maps' tiles, built from raw OpenStreetMap data with Planetiler.
+schema_name: itunda
+schema_description: A small schema with only what itunda Maps draws
+attribution: "© OpenStreetMap contributors, Overture Maps Foundation, Google, Microsoft"
+sources:
+  osm:
+    type: osm
+    url: geofabrik:rwanda
+    local_path: /data/rwanda.osm.pbf
+  overture:
+    type: shapefile
+    local_path: /data/buildings.shp
+layers:
+- id: water
+  features:
+  - source: osm
+    geometry: polygon
+    include_when:
+      natural: water
+      waterway: riverbank
+- id: water_name
+  features:
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 9
+    include_when:
+      natural: water
+    attributes:
+    - key: name
+      tag_value: name
+- id: area
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 12
+    include_when:
+      amenity: [school, university, college, hospital, marketplace]
+      landuse: [industrial, commercial, retail]
+      aeroway: aerodrome
+    attributes:
+    - key: class
+      tag_value: amenity
+    - key: aeroway
+      tag_value: aeroway
+- id: runway
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 11
+    include_when:
+      aeroway: [runway, taxiway]
+- id: boundary
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 7
+    include_when:
+      boundary: administrative
+    attributes:
+    - key: level
+      tag_value: admin_level
+- id: house
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      addr:housenumber: __any__
+    attributes:
+    - key: number
+      tag_value: addr:housenumber
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      addr:housenumber: __any__
+    attributes:
+    - key: number
+      tag_value: addr:housenumber
+- id: peak
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 11
+    include_when:
+      natural: [peak, volcano]
+    attributes:
+    - key: name
+      tag_value: name
+- id: green
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 8
+    include_when:
+      leisure: [park, garden, golf_course, pitch]
+      landuse: [forest, grass, recreation_ground, cemetery, farmland]
+      natural: [wood, grassland]
+- id: river
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 8
+    include_when:
+      waterway: river
+  - source: osm
+    geometry: line
+    min_zoom: 12
+    include_when:
+      waterway: [stream, canal]
+- id: building
+  features:
+  - source: overture
+    geometry: polygon
+    min_zoom: 13
+    attributes:
+    - key: name
+      tag_value: name
+- id: road
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 11
+    include_when:
+      highway: __any__
+    exclude_when:
+      highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link, proposed, construction]
+    attributes:
+    - key: class
+      tag_value: highway
+    - key: name
+      tag_value: name
+    - key: surface
+      tag_value: surface
+    - key: oneway
+      tag_value: oneway
+  - source: osm
+    geometry: line
+    min_zoom: 8
+    include_when:
+      highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link]
+    attributes:
+    - key: class
+      tag_value: highway
+    - key: name
+      tag_value: name
+    - key: surface
+      tag_value: surface
+    - key: oneway
+      tag_value: oneway
+- id: rail
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 10
+    include_when:
+      railway: [rail, subway, light_rail]
+    attributes:
+    - key: class
+      tag_value: railway
+- id: place
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 9
+    include_when:
+      place: [city, town, suburb, quarter]
+    attributes:
+    - key: name
+      tag_value: name
+  - source: osm
+    geometry: point
+    min_zoom: 11
+    include_when:
+      place: [neighbourhood, village, hamlet]
+    attributes:
+    - key: name
+      tag_value: name
+- id: bus
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 13
+    include_when:
+      highway: bus_stop
+      amenity: bus_station
+    attributes:
+    - key: name
+      tag_value: name
+- id: major
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      amenity: [hospital, marketplace, university, bus_station, townhall]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      tourism: [museum, attraction]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism
+  - source: osm
+    geometry: point
+    min_zoom: 12
+    include_when:
+      leisure: [stadium]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 12
+    include_when:
+      amenity: [hospital, marketplace, university, bus_station, townhall]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 12
+    include_when:
+      tourism: [museum, attraction]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 12
+    include_when:
+      leisure: [stadium]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure
+- id: poi
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      amenity: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      shop: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: shop
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      tourism: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      office: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: office
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      healthcare: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: healthcare
+  - source: osm
+    geometry: point
+    min_zoom: 14
+    include_when:
+      leisure: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      amenity: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: amenity
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      shop: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: shop
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      tourism: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: tourism
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      office: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: office
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      healthcare: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: healthcare
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 14
+    include_when:
+      leisure: __any__
+    exclude_when:
+      amenity: [bench, waste_basket, parking_space, bicycle_parking, toilets, vending_machine, bus_station]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: leisure

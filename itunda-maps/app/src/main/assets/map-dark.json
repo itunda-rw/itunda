@@ -1,0 +1,1452 @@
+{
+ "version": 8,
+ "glyphs": "asset://map/fonts/{fontstack}/{range}.pbf",
+ "sources": {
+  "itunda": {
+   "type": "vector",
+   "url": "pmtiles://asset://map/rwanda.pmtiles"
+  },
+  "cover": {
+   "type": "vector",
+   "url": "pmtiles://asset://map/cover.pmtiles"
+  },
+  "more": {
+   "type": "geojson",
+   "data": "asset://map/more.geojson"
+  },
+  "terrain": {
+   "type": "raster-dem",
+   "url": "pmtiles://asset://map/terrain.pmtiles",
+   "encoding": "terrarium",
+   "tileSize": 256
+  }
+ },
+ "layers": [
+  {
+   "id": "land",
+   "type": "background",
+   "paint": {
+    "background-color": "#1a1924"
+   }
+  },
+  {
+   "id": "cover",
+   "type": "fill",
+   "source": "cover",
+   "source-layer": "cover",
+   "paint": {
+    "fill-antialias": false,
+    "fill-color": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     "forest",
+     "#1c3026",
+     "mangrove",
+     "#1c3026",
+     "shrub",
+     "#1d2c24",
+     "grass",
+     "#1e2723",
+     "crop",
+     "#212421",
+     "wetland",
+     "#1a2b2f",
+     "#1a1924"
+    ]
+   }
+  },
+  {
+   "id": "green",
+   "type": "fill",
+   "source": "itunda",
+   "source-layer": "green",
+   "paint": {
+    "fill-color": "#1d3027"
+   }
+  },
+  {
+   "id": "area",
+   "type": "fill",
+   "source": "itunda",
+   "source-layer": "area",
+   "paint": {
+    "fill-color": [
+     "case",
+     [
+      "has",
+      "aeroway"
+     ],
+     "#2a2a3a",
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "school",
+       "university",
+       "college"
+      ],
+      "#26242c",
+      "hospital",
+      "#2f2130",
+      "#232130"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hills",
+   "type": "hillshade",
+   "source": "terrain",
+   "paint": {
+    "hillshade-shadow-color": "#000000",
+    "hillshade-highlight-color": "#4a4670",
+    "hillshade-accent-color": "#000000",
+    "hillshade-exaggeration": 0.35
+   }
+  },
+  {
+   "id": "water",
+   "type": "fill",
+   "source": "itunda",
+   "source-layer": "water",
+   "paint": {
+    "fill-color": "#1d3254"
+   }
+  },
+  {
+   "id": "river",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "river",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#1d3254",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.8,
+     14,
+     2.2,
+     18,
+     8
+    ]
+   }
+  },
+  {
+   "id": "runway",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "runway",
+   "paint": {
+    "line-color": "#14131c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.5,
+     14,
+     6,
+     18,
+     30
+    ]
+   }
+  },
+  {
+   "id": "building",
+   "type": "fill",
+   "source": "itunda",
+   "source-layer": "building",
+   "paint": {
+    "fill-color": "#302d46",
+    "fill-outline-color": "#47436a"
+   }
+  },
+  {
+   "id": "foot",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "footway",
+     "path",
+     "steps",
+     "cycleway",
+     "pedestrian",
+     "track",
+     "corridor"
+    ],
+    true,
+    false
+   ],
+   "minzoom": 15,
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#57536b",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.3,
+     14,
+     0.8,
+     18,
+     3
+    ],
+    "line-dasharray": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "side-casing",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "all",
+    [
+     "!",
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "motorway",
+       "motorway_link",
+       "trunk",
+       "trunk_link",
+       "primary",
+       "primary_link",
+       "secondary",
+       "secondary_link",
+       "tertiary",
+       "tertiary_link",
+       "footway",
+       "path",
+       "steps",
+       "cycleway",
+       "pedestrian",
+       "track",
+       "corridor"
+      ],
+      true,
+      false
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#14131c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.2,
+     14,
+     2.5,
+     18,
+     16
+    ],
+    "line-gap-width": 0
+   }
+  },
+  {
+   "id": "third-casing",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "tertiary",
+     "tertiary_link"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#14131c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.7,
+     14,
+     5,
+     18,
+     24
+    ],
+    "line-gap-width": 0
+   }
+  },
+  {
+   "id": "main-casing",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "primary",
+     "primary_link",
+     "secondary",
+     "secondary_link"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#14131c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.2,
+     14,
+     7,
+     18,
+     32
+    ],
+    "line-gap-width": 0
+   }
+  },
+  {
+   "id": "fast-casing",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "motorway",
+     "motorway_link",
+     "trunk",
+     "trunk_link"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#14131c",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.8,
+     14,
+     8,
+     18,
+     34
+    ],
+    "line-gap-width": 0
+   }
+  },
+  {
+   "id": "side",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "all",
+    [
+     "!",
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "motorway",
+       "motorway_link",
+       "trunk",
+       "trunk_link",
+       "primary",
+       "primary_link",
+       "secondary",
+       "secondary_link",
+       "tertiary",
+       "tertiary_link",
+       "footway",
+       "path",
+       "steps",
+       "cycleway",
+       "pedestrian",
+       "track",
+       "corridor"
+      ],
+      true,
+      false
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#3b3852",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.12,
+     14,
+     0.8999999999999999,
+     18,
+     13
+    ]
+   }
+  },
+  {
+   "id": "third",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "tertiary",
+     "tertiary_link"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#3b3852",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.42,
+     14,
+     3.4,
+     18,
+     21
+    ]
+   }
+  },
+  {
+   "id": "main",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "primary",
+     "primary_link",
+     "secondary",
+     "secondary_link"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#6e6445",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.72,
+     14,
+     5.4,
+     18,
+     29
+    ]
+   }
+  },
+  {
+   "id": "fast",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "motorway",
+     "motorway_link",
+     "trunk",
+     "trunk_link"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#8a5f45",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.08,
+     14,
+     6.4,
+     18,
+     31
+    ]
+   }
+  },
+  {
+   "id": "dirt",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "match",
+    [
+     "get",
+     "surface"
+    ],
+    [
+     "unpaved",
+     "dirt",
+     "ground",
+     "earth",
+     "gravel",
+     "fine_gravel",
+     "compacted",
+     "mud",
+     "sand",
+     "grass"
+    ],
+    true,
+    false
+   ],
+   "minzoom": 13,
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#6a5a46",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.2,
+     14,
+     1.6,
+     18,
+     9
+    ]
+   }
+  },
+  {
+   "id": "boundary",
+   "type": "line",
+   "source": "itunda",
+   "source-layer": "boundary",
+   "filter": [
+    "match",
+    [
+     "get",
+     "level"
+    ],
+    [
+     "2",
+     "4",
+     "6"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "line-color": "#6f67a6",
+    "line-width": 1.2,
+    "line-dasharray": [
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "id": "oneway",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "road",
+   "filter": [
+    "==",
+    [
+     "get",
+     "oneway"
+    ],
+    "yes"
+   ],
+   "minzoom": 16,
+   "layout": {
+    "symbol-placement": "line",
+    "symbol-spacing": 90,
+    "text-field": ">",
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 15,
+    "text-keep-upright": false
+   },
+   "paint": {
+    "text-color": "#a5a1bd"
+   }
+  },
+  {
+   "id": "road-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "road",
+   "minzoom": 14.5,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11,
+    "symbol-placement": "line"
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "building-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "building",
+   "minzoom": 17.5,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "poi-dot",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "poi",
+   "minzoom": 15,
+   "layout": {
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "restaurant",
+      "fast_food",
+      "bar",
+      "pub",
+      "food_court"
+     ],
+     "poi-food",
+     [
+      "cafe",
+      "bakery"
+     ],
+     "poi-cafe",
+     [
+      "convenience",
+      "supermarket",
+      "mall",
+      "department_store"
+     ],
+     "poi-shop",
+     [
+      "hospital",
+      "clinic",
+      "dentist",
+      "doctors",
+      "veterinary",
+      "health_post"
+     ],
+     "poi-medical",
+     [
+      "pharmacy"
+     ],
+     "poi-pharmacy",
+     [
+      "bank",
+      "atm",
+      "bureau_de_change",
+      "money_transfer",
+      "mobile_money_agent"
+     ],
+     "poi-bank",
+     [
+      "school",
+      "university",
+      "library",
+      "college",
+      "kindergarten"
+     ],
+     "poi-school",
+     [
+      "attraction",
+      "museum",
+      "cinema",
+      "theatre"
+     ],
+     "poi-sight",
+     [
+      "hotel",
+      "guest_house",
+      "motel",
+      "hostel"
+     ],
+     "poi-hotel",
+     [
+      "fuel"
+     ],
+     "poi-fuel",
+     [
+      "marketplace"
+     ],
+     "poi-market",
+     [
+      "motorcycle_taxi"
+     ],
+     "poi-moto",
+     "poi-office"
+    ],
+    "icon-padding": 4,
+    "text-field": [
+     "step",
+     [
+      "zoom"
+     ],
+     "",
+     15.5,
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5,
+    "text-offset": [
+     0,
+     1.0
+    ],
+    "text-anchor": "top",
+    "text-max-width": 8,
+    "text-optional": true
+   },
+   "paint": {
+    "text-color": "#d3d0e6",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "bus-dot",
+   "type": "circle",
+   "source": "itunda",
+   "source-layer": "bus",
+   "paint": {
+    "circle-radius": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     13,
+     3,
+     17,
+     6.5
+    ],
+    "circle-color": "#ffffff",
+    "circle-stroke-width": 3,
+    "circle-stroke-color": "#8f89ff"
+   }
+  },
+  {
+   "id": "bus-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "bus",
+   "minzoom": 16,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5,
+    "text-offset": [
+     0,
+     0.9
+    ],
+    "text-anchor": "top"
+   },
+   "paint": {
+    "text-color": "#8f89ff",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "house-number",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "house",
+   "minzoom": 17.5,
+   "layout": {
+    "text-field": [
+     "get",
+     "number"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 10
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "major-dot",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "major",
+   "minzoom": 12.5,
+   "maxzoom": 15,
+   "layout": {
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "restaurant",
+      "fast_food",
+      "bar",
+      "pub",
+      "food_court"
+     ],
+     "poi-food",
+     [
+      "cafe",
+      "bakery"
+     ],
+     "poi-cafe",
+     [
+      "convenience",
+      "supermarket",
+      "mall",
+      "department_store"
+     ],
+     "poi-shop",
+     [
+      "hospital",
+      "clinic",
+      "dentist",
+      "doctors",
+      "veterinary",
+      "health_post"
+     ],
+     "poi-medical",
+     [
+      "pharmacy"
+     ],
+     "poi-pharmacy",
+     [
+      "bank",
+      "atm",
+      "bureau_de_change",
+      "money_transfer",
+      "mobile_money_agent"
+     ],
+     "poi-bank",
+     [
+      "school",
+      "university",
+      "library",
+      "college",
+      "kindergarten"
+     ],
+     "poi-school",
+     [
+      "attraction",
+      "museum",
+      "cinema",
+      "theatre"
+     ],
+     "poi-sight",
+     [
+      "hotel",
+      "guest_house",
+      "motel",
+      "hostel"
+     ],
+     "poi-hotel",
+     [
+      "fuel"
+     ],
+     "poi-fuel",
+     [
+      "marketplace"
+     ],
+     "poi-market",
+     [
+      "motorcycle_taxi"
+     ],
+     "poi-moto",
+     "poi-office"
+    ],
+    "icon-padding": 8,
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5,
+    "text-offset": [
+     0,
+     1.0
+    ],
+    "text-anchor": "top",
+    "text-max-width": 8,
+    "text-optional": true
+   },
+   "paint": {
+    "text-color": "#d3d0e6",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "more-dot",
+   "type": "symbol",
+   "source": "more",
+   "minzoom": 15,
+   "filter": [
+    "!",
+    [
+     "in",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "literal",
+      [
+       "business",
+       "umudugudu"
+      ]
+     ]
+    ]
+   ],
+   "layout": {
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "restaurant",
+      "fast_food",
+      "bar",
+      "pub",
+      "food_court"
+     ],
+     "poi-food",
+     [
+      "cafe",
+      "bakery"
+     ],
+     "poi-cafe",
+     [
+      "convenience",
+      "supermarket",
+      "mall",
+      "department_store"
+     ],
+     "poi-shop",
+     [
+      "hospital",
+      "clinic",
+      "dentist",
+      "doctors",
+      "veterinary",
+      "health_post"
+     ],
+     "poi-medical",
+     [
+      "pharmacy"
+     ],
+     "poi-pharmacy",
+     [
+      "bank",
+      "atm",
+      "bureau_de_change",
+      "money_transfer",
+      "mobile_money_agent"
+     ],
+     "poi-bank",
+     [
+      "school",
+      "university",
+      "library",
+      "college",
+      "kindergarten"
+     ],
+     "poi-school",
+     [
+      "attraction",
+      "museum",
+      "cinema",
+      "theatre"
+     ],
+     "poi-sight",
+     [
+      "hotel",
+      "guest_house",
+      "motel",
+      "hostel"
+     ],
+     "poi-hotel",
+     [
+      "fuel"
+     ],
+     "poi-fuel",
+     [
+      "marketplace"
+     ],
+     "poi-market",
+     [
+      "motorcycle_taxi"
+     ],
+     "poi-moto",
+     "poi-office"
+    ],
+    "icon-padding": 4,
+    "text-field": [
+     "step",
+     [
+      "zoom"
+     ],
+     "",
+     16,
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5,
+    "text-offset": [
+     0,
+     1.0
+    ],
+    "text-anchor": "top",
+    "text-max-width": 8,
+    "text-optional": true
+   },
+   "paint": {
+    "text-color": "#d3d0e6",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "more-minor",
+   "type": "symbol",
+   "source": "more",
+   "minzoom": 17,
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "business"
+   ],
+   "layout": {
+    "icon-image": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     [
+      "restaurant",
+      "fast_food",
+      "bar",
+      "pub",
+      "food_court"
+     ],
+     "poi-food",
+     [
+      "cafe",
+      "bakery"
+     ],
+     "poi-cafe",
+     [
+      "convenience",
+      "supermarket",
+      "mall",
+      "department_store"
+     ],
+     "poi-shop",
+     [
+      "hospital",
+      "clinic",
+      "dentist",
+      "doctors",
+      "veterinary",
+      "health_post"
+     ],
+     "poi-medical",
+     [
+      "pharmacy"
+     ],
+     "poi-pharmacy",
+     [
+      "bank",
+      "atm",
+      "bureau_de_change",
+      "money_transfer",
+      "mobile_money_agent"
+     ],
+     "poi-bank",
+     [
+      "school",
+      "university",
+      "library",
+      "college",
+      "kindergarten"
+     ],
+     "poi-school",
+     [
+      "attraction",
+      "museum",
+      "cinema",
+      "theatre"
+     ],
+     "poi-sight",
+     [
+      "hotel",
+      "guest_house",
+      "motel",
+      "hostel"
+     ],
+     "poi-hotel",
+     [
+      "fuel"
+     ],
+     "poi-fuel",
+     [
+      "marketplace"
+     ],
+     "poi-market",
+     [
+      "motorcycle_taxi"
+     ],
+     "poi-moto",
+     "poi-office"
+    ],
+    "icon-padding": 4,
+    "text-field": [
+     "step",
+     [
+      "zoom"
+     ],
+     "",
+     18,
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5,
+    "text-offset": [
+     0,
+     1.0
+    ],
+    "text-anchor": "top",
+    "text-max-width": 8,
+    "text-optional": true
+   },
+   "paint": {
+    "text-color": "#d3d0e6",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "village-name",
+   "type": "symbol",
+   "source": "more",
+   "minzoom": 14.5,
+   "maxzoom": 17.5,
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "umudugudu"
+   ],
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 12,
+    "text-padding": 12
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "water-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "water_name",
+   "minzoom": 9,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 13
+   },
+   "paint": {
+    "text-color": "#7fa8dc",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "peak-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "peak",
+   "minzoom": 11,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 11.5
+   },
+   "paint": {
+    "text-color": "#a5a1bd",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  },
+  {
+   "id": "place-name",
+   "type": "symbol",
+   "source": "itunda",
+   "source-layer": "place",
+   "minzoom": 9,
+   "maxzoom": 16.5,
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 16
+   },
+   "paint": {
+    "text-color": "#ffffff",
+    "text-halo-color": "#13121b",
+    "text-halo-width": 1.6
+   }
+  }
+ ]
+}
