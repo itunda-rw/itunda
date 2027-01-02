@@ -38,7 +38,8 @@ internal class LineBanner(context: Context, looks: MapLooks, root: FrameLayout, 
             contentDescription = t("Remove the line", "Kuraho inzira")
             setOnClickListener { remove() }
         }, LinearLayout.LayoutParams(looks.dp(48), looks.dp(48)))
-        root.addView(view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(looks.dp(8), 0, looks.dp(8), looks.dp(Tabs.BAR + 8)) })
+        root.addView(view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { // Room is left on the right for the map's own buttons.
+            setMargins(looks.dp(8), 0, looks.dp(72), looks.dp(Tabs.BAR + 8)) })
     }
 
     val shown get() = view.visibility == View.VISIBLE

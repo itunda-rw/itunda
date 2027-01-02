@@ -11,30 +11,43 @@ private val MONEY = setOf("bank", "atm")
 private val FOOD = setOf("restaurant", "fast_food")
 private val SHOPS = setOf("supermarket", "convenience", "mall", "department_store", "shop")
 private val SCHOOLS = setOf("school", "university", "college")
+private val OFFICES = setOf("government", "townhall")
+
+/** An office asked for by its level is one whose name says that level, and it may well be farther than a shop. */
+private val LEVELS: Map<String, List<String>> = buildMap {
+    fun level(names: List<String>, words: String) = words.split(",").forEach { put(it.trim(), names) }
+    level(listOf("sector", "umurenge"), "sector office, ibiro by umurenge, umurenge office")
+    level(listOf("district", "akarere"), "district office, ibiro by akarere, akarere office")
+    level(listOf("cell", "akagari", "kagari"), "cell office, ibiro by akagari, akagari office")
+}
 
 /** The words for a kind of place, in English, Kinyarwanda and French, with accents left off. */
 private val SAID: Map<String, Set<String>> = buildMap {
     fun say(kinds: Set<String>, words: String) = words.split(",").forEach { put(it.trim(), kinds) }
-    say(setOf("pharmacy"), "pharmacy, pharmacies, farumasi, pharmacie")
-    say(HEALTH, "hospital, hospitals, ibitaro, hopital, clinic, ivuriro, health centre, health center, ikigo nderabuzima")
-    say(MONEY, "bank, banks, banki, banque, atm")
+    say(setOf("pharmacy"), "pharmacy, pharmacies, farumasi, farumasiya, amafarumasi, pharmacie")
+    say(HEALTH, "hospital, hospitals, ibitaro, hopital, clinic, ivuriro, amavuriro, hopitaux, dispensaire, dispanseri, poste de sante, health centre, health center, ikigo nderabuzima")
+    say(MONEY, "bank, banks, banki, amabanki, banque, banques, atm")
     say(setOf("money_transfer"), "mobile money, momo, money agent")
-    say(FOOD, "restaurant, restaurants, resitora, food")
+    say(FOOD, "restaurant, restaurants, resitora, amaresitora, aho barira, food")
     say(setOf("cafe"), "cafe, cafes, coffee, kafe")
-    say(setOf("bar"), "bar, bars, akabari")
+    say(setOf("bar"), "bar, bars, akabari, utubari")
     say(setOf("fuel"), "fuel, fuel station, petrol, petrol station, gas station, essence, lisansi, sitasiyo")
-    say(setOf("marketplace"), "market, markets, isoko, marche")
-    say(SHOPS, "shop, shops, supermarket, iduka, boutique")
-    say(SCHOOLS, "school, schools, ishuri, ecole, university, kaminuza")
-    say(setOf("place_of_worship"), "church, mosque, urusengero, kiliziya, umusigiti, eglise")
+    say(setOf("marketplace"), "market, markets, isoko, amasoko, marche")
+    say(SHOPS, "shop, shops, supermarket, iduka, amaduka, boutique")
+    say(SCHOOLS, "school, schools, ishuri, amashuri, ecole, ecoles, university, kaminuza")
+    say(setOf("place_of_worship"), "church, mosque, urusengero, insengero, eglises, kiliziya, umusigiti, eglise")
     say(setOf("police"), "police, polisi")
-    say(setOf("hotel", "guest_house"), "hotel, hotels, hoteli, guest house, lodge")
+    say(setOf("hotel", "guest_house"), "hotel, hotels, hoteli, amahoteli, icumbi, amacumbi, guest house, lodge")
     say(setOf("bus_stop"), "bus stop, bus park, bus station, gare")
     say(setOf("motorcycle_taxi"), "moto, moto stand, abamotari")
+    say(OFFICES, "government office, ibiro bya leta, mairie, " + LEVELS.keys.joinToString(", "))
+    say(setOf("post_office"), "post office, posta, iposita, poste")
+    say(setOf("diplomatic"), "embassy, embassies, ambasade, ambassade")
+    say(setOf("aerodrome"), "airport, aeroport, ikibuga cy indege")
 }
 
 /** Words that only join the others: "near", "in", "hafi ya", "mu". */
-private val JOINING = setOf("near", "nearby", "in", "at", "around", "of", "the", "hafi", "ya", "mu", "i", "kuri", "muri", "a", "de", "pres", "me")
+private val JOINING = setOf("near", "nearby", "in", "at", "around", "of", "the", "hafi", "ya", "mu", "i", "kuri", "muri", "a", "de", "pres", "me", "wa", "ka", "rya", "cya", "bya", "za", "by")
 
 /** Places that name an area one can search around. */
 private val AREAS = setOf("suburb", "neighbourhood", "quarter", "town", "city", "sector", "village", "cell", "hamlet", "residential", "locality", "marketplace")
@@ -88,12 +101,14 @@ internal fun understand(places: List<Spot>, areas: List<Spot>, query: String, ne
 
     // A kind of place, alone or with an area: the longest run of words that names a kind.
     for (size in minOf(3, typed.size) downTo 1) for (start in 0..typed.size - size) {
-        val kinds = SAID[typed.subList(start, start + size).joinToString(" ")] ?: continue
+        val said = typed.subList(start, start + size).joinToString(" ")
+        val kinds = SAID[said] ?: continue
         val rest = typed.filterIndexed { i, word -> i !in start until start + size && word !in JOINING }
-        val those = places.filter { it.kind in kinds }
+        val level = LEVELS[said]
+        val those = places.filter { spot -> spot.kind in kinds && (level == null || names(spot).let { (a, b) -> level.any { it in a || it in b } }) }
         if (rest.isEmpty()) return Understood(those.sortedBy { meters(it) }.take(limit), true, kinds = kinds)
         val there = area(rest) ?: continue
-        val found = around(there, those)
+        val found = around(there, those, if (level == null) 4_000.0 else 12_000.0)
         if (found.isNotEmpty()) return Understood(found.take(limit), true, there, kinds)
     }
 

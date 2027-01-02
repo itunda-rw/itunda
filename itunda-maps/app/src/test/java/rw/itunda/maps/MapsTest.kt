@@ -303,6 +303,21 @@ class MapsTest {
     }
 
     @Test
+    fun `offices are found by their level, and Kinyarwanda plurals name a kind`() {
+        val places = listOf(
+            Spot("Kimironko", "", "suburb", -1.9426, 30.1382),
+            Spot("Rwanda Agriculture Board", "", "government", -1.9427, 30.1383),
+            Spot("Kimironko Sector Office", "", "government", -1.9500, 30.1300),
+            Spot("Gasabo District Office", "", "townhall", -1.9100, 30.1200),
+            Spot("GS Kimironko", "", "school", -1.9430, 30.1390),
+        )
+        fun first(query: String) = understand(places, emptyList(), query, null).spots.firstOrNull()?.name
+        assertEquals("Kimironko Sector Office", first("ibiro by'umurenge wa Kimironko"))
+        assertEquals("Gasabo District Office", first("district office Kimironko"))
+        assertEquals("GS Kimironko", first("amashuri i Kimironko"))
+    }
+
+    @Test
     fun `search understands kinds, areas, short streets and slips of spelling`() {
         val places = listOf(
             Spot("Kimironko", "", "suburb", -1.9426, 30.1382),
