@@ -83,11 +83,14 @@ class MapCommunityDeviceTest {
             scenario.onActivity { Contribute.open(it, Spot("A pin", "", "pin", -1.95, 30.06)) }
             Thread.sleep(1_000)
             shot("add-place")
-            typeAndPress("Name", "Mama Aline Shop", "Send")
+            typeAndPress("e.g. Mama Aline Shop", "Mama Aline Shop", null)
+            Thread.sleep(1_000)
+            shot("add-place-named")
+            typeAndPress("Mama Aline Shop", "Mama Aline Shop", "Send for review")
             Thread.sleep(1_000)
             shot("sign-in")
-            typeAndPress("itunda phone number", "+250788123456", null)
-            typeAndPress("PIN or password", "123456", "Sign in")
+            typeAndPress("+2507…", "+250788123456", null)
+            typeAndPress("••••••", "123456", "Sign in and send")
             repeat(20) { if (asked.none { it.startsWith("POST /api/v1/maps/contributions") }) Thread.sleep(500) }
             val sent = asked.first { it.startsWith("POST /api/v1/maps/contributions") }
             assertTrue("sent without signing in: $sent", " true " in sent)

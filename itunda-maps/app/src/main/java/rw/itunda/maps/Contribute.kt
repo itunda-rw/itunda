@@ -1,14 +1,9 @@
 package rw.itunda.maps
 
-import android.app.AlertDialog
 import android.content.Context
 import android.text.InputType
-import android.widget.ArrayAdapter
-import android.widget.EditText
+import android.view.Gravity
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.Spinner
-import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import kotlin.concurrent.thread
@@ -25,78 +20,90 @@ internal object Contribute {
         "other" to ("Other" to "Ibindi"),
     )
 
-    private fun field(context: Context, hint: String, value: String = "", type: Int = InputType.TYPE_CLASS_TEXT) = EditText(context).apply {
-        this.hint = hint
-        inputType = type
-        setText(value)
-    }
-
-    private fun column(context: Context) = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        val side = (20 * resources.displayMetrics.density).toInt()
-        setPadding(side, 0, side, 0)
-    }
-
     private fun say(context: Context, words: String) = Toast.makeText(context, words, Toast.LENGTH_LONG).show()
 
     fun open(context: Context, place: Spot) {
         val correcting = place.kind != "pin" && place.kind != "plot"
-        val form = column(context)
-        form.addView(TextView(context).apply {
-            text = t(
-                "Shops and public places only, not homes. An itunda reviewer checks it before others see it.",
-                "Amaduka n'ahantu hahurirwa gusa, si ingo. Umugenzuzi wa itunda arabanza akabisuzuma.",
-            )
-        })
-        val name = field(context, t("Name", "Izina"), if (correcting) place.name else "")
-        val kind = Spinner(context).apply {
-            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, CATEGORIES.map { t(it.second.first, it.second.second) })
-            val now = if (place.kind == "convenience" || place.kind == "supermarket") "shop" else place.kind
-            setSelection(CATEGORIES.indexOfFirst { it.first == now }.coerceAtLeast(0))
+        val screen = FormScreen(
+            context,
+            if (correcting) t("Correct this place", "Kosora aha hantu") else t("Add a place", "Ongeraho ahantu"),
+            t("Shops and public places, not homes. We check it before others see it.", "Amaduka n'ahantu hahurirwa, si ingo. Turabanza tukabisuzuma."),
+            t("Send for review", "Ohereza bisuzumwe"),
+        )
+        val looks = screen.looks
+        val name = screen.field(t("Name", "Izina"), t("e.g. Mama Aline Shop", "urugero Iduka rya Mama Aline"), if (correcting) place.name else "")
+
+        screen.content.addView(screen.words(t("What kind of place?", "Ni ahantu bwoko ki?"), 13f, looks.faint), screen.space(18))
+        val now = if (place.kind == "convenience" || place.kind == "supermarket") "shop" else place.kind
+        var category = CATEGORIES.indexOfFirst { it.first == now }.coerceAtLeast(0)
+        val choices = Wrap(context, looks.dp(8))
+        val chips = CATEGORIES.map { (_, words) -> looks.pill(t(words.first, words.second), 14f) }
+        fun paint() = chips.forEachIndexed { i, chip ->
+            val on = i == category
+            chip.background = looks.rounded(if (on) looks.accent else looks.soft, 20)
+            chip.setTextColor(if (on) looks.onAccent else looks.text)
+            chip.isSelected = on
         }
-        val phone = field(context, t("Phone", "Telefoni"), place.phone, InputType.TYPE_CLASS_PHONE)
-        val hours = field(context, t("Hours, e.g. Mo-Sa 08:00-18:00", "Amasaha, urugero Mo-Sa 08:00-18:00"), place.hours)
-        val website = field(context, t("Website", "Urubuga"), place.website, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        val note = field(context, t("Note to the reviewer", "Ubutumwa ku mugenzuzi"))
-        listOf(name, kind, phone, hours, website, note).forEach { form.addView(it) }
-        val dialog = AlertDialog.Builder(context)
-            .setTitle(if (correcting) t("Correct this place", "Kosora aha hantu") else t("Add a place here", "Ongeraho ahantu"))
-            .setView(ScrollView(context).apply { addView(form) })
-            .setPositiveButton(t("Send", "Ohereza"), null)
-            .setNegativeButton(t("Cancel", "Reka"), null)
-            .show()
-        // Set after showing, so that the form stays open, with what was typed, until the server has taken it.
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (name.text.toString().trim().length < 2) return@setOnClickListener run { name.error = t("Give its name", "Andika izina") }
+        chips.forEachIndexed { i, chip ->
+            chip.elevation = 0f
+            chip.minHeight = looks.dp(40)
+            chip.gravity = Gravity.CENTER
+            chip.setOnClickListener { category = i; paint() }
+            choices.addView(chip)
+        }
+        paint()
+        screen.content.addView(choices, screen.space(8))
+
+        // The rest is welcome and not needed: it opens when asked for, or when there is something in it already.
+        val more = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val phone = screen.field(t("Phone", "Telefoni"), "07…", place.phone, InputType.TYPE_CLASS_PHONE, more)
+        val hours = screen.field(t("Opening hours", "Amasaha yo gufungura"), "Mo-Sa 08:00-18:00", place.hours, into = more)
+        val website = screen.field(t("Website", "Urubuga"), "https://…", place.website, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, more)
+        val note = screen.field(t("Note to the reviewer", "Ubutumwa ku mugenzuzi"), t("Anything that helps us check", "Icyadufasha kubisuzuma"), into = more)
+        if (place.phone + place.hours + place.website == "") {
+            val open = screen.words(t("+ Add phone, hours, website", "+ Ongeraho telefoni, amasaha, urubuga"), 15f, looks.accent)
+            open.minHeight = looks.dp(48)
+            open.gravity = Gravity.CENTER_VERTICAL
+            open.setOnClickListener { open.visibility = android.view.View.GONE; more.visibility = android.view.View.VISIBLE }
+            more.visibility = android.view.View.GONE
+            screen.content.addView(open, screen.space(12))
+        }
+        screen.content.addView(more)
+
+        screen.need(name) { it.trim().length >= 2 }
+        screen.onAction {
             val body = JSONObject()
                 .put("kind", if (correcting) "CORRECTION" else "NEW_PLACE")
-                .put("category", CATEGORIES[kind.selectedItemPosition].first)
+                .put("category", CATEGORIES[category].first)
                 .put("name", name.text.toString())
                 .put("latitude", place.lat).put("longitude", place.lon)
                 .put("phone", phone.text.toString()).put("openingHours", hours.text.toString())
                 .put("website", website.text.toString()).put("note", note.text.toString())
             if (correcting) body.put("replacesName", place.name)
-            send(context, body) { dialog.dismiss() }
+            send(context, screen, body)
         }
+        screen.show()
     }
 
-    private fun send(context: Context, body: JSONObject, sent: () -> Unit) {
-        if (Server.token == null) return signIn(context) { send(context, body, sent) }
+    private fun send(context: Context, form: FormScreen, body: JSONObject) {
+        if (Server.token == null) return signIn(context) { send(context, form, body) }
         val main = android.os.Handler(context.mainLooper)
+        form.ready(false)
         thread {
             val result = runCatching { Server.call("api/v1/maps/contributions", body) }
             main.post {
+                form.ready(true)
                 val failed = result.exceptionOrNull()
                 when {
                     failed == null -> {
-                        sent()
+                        form.close()
                         say(context, t("Sent. It will show once it has been checked.", "Byoherejwe. Bizagaragara bimaze gusuzumwa."))
                     }
                     failed is Server.Refused && failed.status == 401 -> {
                         Server.token = null
-                        send(context, body, sent)
+                        send(context, form, body)
                     }
-                    else -> say(context, why(failed))
+                    else -> form.problem(why(failed))
                 }
             }
         }
@@ -108,25 +115,30 @@ internal object Contribute {
     }
 
     private fun signIn(context: Context, then: () -> Unit) {
-        val form = column(context)
-        val phone = field(context, t("itunda phone number", "Nimero ya telefoni ya itunda"), type = InputType.TYPE_CLASS_PHONE)
-        val password = field(context, t("PIN or password", "PIN cyangwa ijambobanga"), type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        form.addView(phone)
-        form.addView(password)
-        val dialog = AlertDialog.Builder(context).setTitle(t("Sign in to itunda", "Injira muri itunda")).setView(form)
-            .setPositiveButton(t("Sign in", "Injira"), null).setNegativeButton(t("Cancel", "Reka"), null).show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { button ->
-            button.isEnabled = false
+        val screen = FormScreen(
+            context,
+            t("Sign in to send it", "Injira kugira ngo wohereze"),
+            t("Use your itunda account. Your PIN is not saved on this phone.", "Koresha konti yawe ya itunda. PIN yawe ntibikwa kuri telefoni."),
+            t("Sign in and send", "Injira wohereze"),
+        )
+        val phone = screen.field(t("Phone number", "Nimero ya telefoni"), "+2507…", type = InputType.TYPE_CLASS_PHONE)
+        val password = screen.field(t("PIN or password", "PIN cyangwa ijambobanga"), "••••••", type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        fun enough() = phone.text.toString().trim().length >= 9 && password.text.isNotEmpty()
+        screen.need(phone) { enough() }
+        screen.need(password) { enough() }
+        screen.onAction {
+            screen.ready(false)
             val main = android.os.Handler(context.mainLooper)
             val number = phone.text.toString().trim()
             val secret = password.text.toString()
             thread {
                 val result = runCatching { Server.signIn(number, secret) }
                 main.post {
-                    button.isEnabled = true
-                    result.onSuccess { dialog.dismiss(); then() }.onFailure { say(context, why(it)) }
+                    screen.ready(true)
+                    result.onSuccess { screen.close(); then() }.onFailure { screen.problem(why(it)) }
                 }
             }
         }
+        screen.show()
     }
 }
