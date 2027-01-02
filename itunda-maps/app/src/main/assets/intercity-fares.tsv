@@ -1,0 +1,607 @@
+# RURA public transport fares between towns, in force from 6 April 2026 (605 routes, read from the scanned tariff).
+# from	to	via	fare	from_lat	from_lon	to_lat	to_lon   (no coordinates: the place could not be put on the map)
+Rukomo (Gicumbi)	Gicumbi		416	-1.6292	30.1031	-1.5761	30.0680
+Gaseke	Rukomo (Gicumbi)		910	-1.7591	30.1245	-1.6292	30.1031
+Miyove	Base		951	-1.6127	29.9777	-1.6510	29.8824
+Nyabugogo	Gaseke		1169	-1.9396	30.0445	-1.7591	30.1245
+Gicumbi	Tetero (Miyove)		1188	-1.5761	30.0680	-1.5919	29.9411
+Gaseke	Gicumbi		1247	-1.7591	30.1245	-1.5761	30.0680
+Rukomo (Gicumbi)	Gatuna		1406	-1.6292	30.1031	-1.4336	30.0151
+Gicumbi	Gatuna		1465	-1.5761	30.0680	-1.4336	30.0151
+Miyove	Gakenke		1505	-1.6127	29.9777	-1.6467	29.7904
+Kivuye	Butaro		1625				
+Gicumbi	Base		1980	-1.5761	30.0680	-1.6510	29.8824
+Gicumbi	Rutare		1980	-1.5761	30.0680	-1.7455	30.1479
+Nyabugogo	Rukomo (Gicumbi)		2040	-1.9396	30.0445	-1.6292	30.1031
+Gaseke	Gatuna		2079	-1.7591	30.1245	-1.4336	30.0151
+Nyabugogo	Gicumbi		2297	-1.9396	30.0445	-1.5761	30.0680
+Gicumbi	Gakenke		2713	-1.5761	30.0680	-1.6467	29.7904
+Gicumbi	Kivuye		2730				
+Miyove	Musanze		2772	-1.6127	29.9777	-1.5041	29.6363
+Nyabugogo	Gatuna		3248	-1.9396	30.0445	-1.4336	30.0151
+Gicumbi	Musanze	Base	4356	-1.5761	30.0680	-1.5041	29.6363
+Gicumbi	Butaro		4356	-1.5761	30.0680	-1.4000	29.8529
+Musanze	Gicumbi	Burera	6336	-1.5041	29.6363	-1.5761	30.0680
+Musanze	Kinigi		436	-1.5041	29.6363	-1.4488	29.5893
+Base	Gakenke		515	-1.6510	29.8824	-1.6467	29.7904
+Musanze	Byangabo		693	-1.5041	29.6363	-1.5629	29.5513
+Musanze	Mukamira		1050	-1.5041	29.6363	-1.6150	29.5011
+Musanze	Cyanika		1050	-1.5041	29.6363	-1.3625	29.7136
+Musanze	Vunga		1287	-1.5041	29.6363	-1.6919	29.6339
+Gakenke	Musanze		1307	-1.6467	29.7904	-1.5041	29.6363
+Musanze	Kabali		1782				
+Base	Musanze		1801	-1.6510	29.8824	-1.5041	29.6363
+Musanze	Mahoko		2099	-1.5041	29.6363	-1.6982	29.3441
+Nyabugogo	Base		2158	-1.9396	30.0445	-1.6510	29.8824
+Base	Kirambo (Burera)		2198				
+Musanze	Kabaya		2258	-1.5041	29.6363	-1.7462	29.5397
+Gakenke	Mukamira		2357	-1.6467	29.7904	-1.6150	29.5011
+Nyabugogo	Gakenke		2416	-1.9396	30.0445	-1.6467	29.7904
+Musanze	Janja		2534	-1.5041	29.6363	-1.6786	29.7115
+Musanze	Butaro		2573	-1.5041	29.6363	-1.4000	29.8529
+Musanze	Rubavu		2573	-1.5041	29.6363	-1.6990	29.2580
+Nyabugogo	Rushashi	Ruli	2693	-1.9396	30.0445	-1.7326	29.8579
+Musanze	Kirambo (Burera)	Nkumba	2970				
+Musanze	Ngororero		3485	-1.5041	29.6363	-1.8547	29.6325
+Base	Butaro		3783	-1.6510	29.8824	-1.4000	29.8529
+Nyabugogo	Musanze		3821	-1.9396	30.0445	-1.5041	29.6363
+Nyabugogo	Butaro	Base	5940	-1.9396	30.0445	-1.4000	29.8529
+Rushaki	Karama		990				
+Karama	Rukomo (Nyagatare)		634	-1.3623	30.1688	-1.3764	30.2523
+Karama	Nyagatare	Rukomo	1505	-1.3623	30.1688	-1.2986	30.3295
+Ngarama	Nyagatare		1525	-1.5399	30.2413	-1.2986	30.3295
+Gicumbi	Rushaki		2198				
+Rushaki	Nyagatare		2297				
+Nyabugogo	Cyuru	Rukomo (Gicumbi)	2376				
+Gicumbi	Karama		2732	-1.5761	30.0680	-1.3623	30.1688
+Nyabugogo	Burimbi	Rukomo (Gicumbi)	2772				
+Nyabugogo	Ruli	Shyorongi	2950	-1.9396	30.0445	-1.8217	29.8429
+Gicumbi	Ngarama		2970	-1.5761	30.0680	-1.5399	30.2413
+Nyabugogo	Nyagahanga	Rukomo (Gicumbi)	3366	-1.9396	30.0445	-1.7093	30.3939
+Gicumbi	Nyagatare	Ngarama	3683	-1.5761	30.0680	-1.2986	30.3295
+Nyabugogo	Ngarama	Rukomo (Gicumbi)	3960	-1.9396	30.0445	-1.5399	30.2413
+Gicumbi	Rukomo (Nyagatare)		4138	-1.5761	30.0680	-1.3764	30.2523
+Gicumbi	Nyagatare	Rushaki	4337	-1.5761	30.0680	-1.2986	30.3295
+Nyabugogo	Mimuri	Rukomo (Gicumbi)	4356	-1.9396	30.0445	-1.4607	30.2293
+Nyabugogo	Kirambo	Base	4356	-1.9396	30.0445	-2.3099	29.1435
+Gicumbi	Nyagatare	Karama	4535	-1.5761	30.0680	-1.2986	30.3295
+Nyabugogo	Nyagatare	Rukomo (Gicumbi)	5346	-1.9396	30.0445	-1.2986	30.3295
+Gicumbi	Buguma	Cyabayaga	5940				
+Karangazi	Ryabega		198				
+Kiramuruzi	Kiziguro		297	-1.8128	30.4166	-1.7622	30.4236
+Kiziguro	Rwagitima		337	-1.7622	30.4236	-1.6677	30.4055
+Rwagitima	Kabarore		337				
+Bugaragara	Rwimiyaga		337				
+Kabarore	Gabiro		356				
+Matimba	Kagitumba		377	-1.1137	30.4282	-1.0558	30.4574
+Ryabega	Bugaragara		416	-1.3646	30.3771	-1.2919	30.4093
+Rwimiyaga	Matimba		494				
+Kayonza	Kiramuruzi		634	-1.9049	30.5102	-1.8128	30.4166
+Kiramuruzi	Rwagitima		634	-1.8128	30.4166	-1.6677	30.4055
+Kiziguro	Kabarore		673				
+Rwagitima	Gabiro		673				
+Gabiro	Karangazi		753				
+Ryabega	Rwimiyaga		753				
+Ryabega	Nyagatare		832	-1.3646	30.3771	-1.2986	30.3295
+Bugaragara	Matimba		832	-1.2919	30.4093	-1.1137	30.4282
+Rwimiyaga	Kagitumba		871				
+Gabiro	Ryabega		951				
+Nyagatare	Mimuri		951	-1.2986	30.3295	-1.4607	30.2293
+Nyagatare	Bugaragara		951	-1.2986	30.3295	-1.2919	30.4093
+Kiziguro	Gabiro		990				
+Kiramuruzi	Kabarore		1050	-1.8128	30.4166	-1.5784	30.3534
+Kabarore	Karangazi		1050	-1.5784	30.3534	-1.4038	30.4925
+Karangazi	Nyagatare		1050	-1.4038	30.4925	-1.2986	30.3295
+Nyagatare	Rukomo (Nyagatare)		1050	-1.2986	30.3295	-1.3764	30.2523
+Kayonza	Kiziguro		1208	-1.9049	30.5102	-1.7622	30.4236
+Bugaragara	Kagitumba		1208	-1.2919	30.4093	-1.0558	30.4574
+Kabarore	Ryabega		1247	-1.5784	30.3534	-1.3646	30.3771
+Ryabega	Matimba		1247	-1.3646	30.3771	-1.1137	30.4282
+Kiramuruzi	Gabiro		1287				
+Nyagatare	Rwimiyaga		1287				
+Rwagitima	Karangazi		1406	-1.6677	30.4055	-1.4038	30.4925
+Gabiro	Nyagatare		1465				
+Kayonza	Rwagitima		1544	-1.9049	30.5102	-1.6677	30.4055
+Rwamagana	Kiramuruzi		1544	-1.9512	30.4349	-1.8128	30.4166
+Rwagitima	Ryabega		1624	-1.6677	30.4055	-1.3646	30.3771
+Kabarore	Nyagatare		1663	-1.5784	30.3534	-1.2986	30.3295
+Karama	Nyagatare	Tabagwe	1702	-1.3623	30.1688	-1.2986	30.3295
+Kiziguro	Karangazi		1742	-1.7622	30.4236	-1.4038	30.4925
+Rwamagana	Kiziguro		1742	-1.9512	30.4349	-1.7622	30.4236
+Nyagatare	Matimba		1742	-1.2986	30.3295	-1.1137	30.4282
+Kayonza	Kabarore		1881	-1.9049	30.5102	-1.5784	30.3534
+Kiziguro	Ryabega		1960	-1.7622	30.4236	-1.3646	30.3771
+Ryabega	Kagitumba		1960	-1.3646	30.3771	-1.0558	30.4574
+Kiramuruzi	Karangazi		2040	-1.8128	30.4166	-1.4038	30.4925
+Rwagitima	Nyagatare		2139	-1.6677	30.4055	-1.2986	30.3295
+Nyagatare	Kagitumba		2158	-1.2986	30.3295	-1.0558	30.4574
+Kayonza	Gabiro		2217				
+Kiramuruzi	Ryabega		2237	-1.8128	30.4166	-1.3646	30.3771
+Rwamagana	Rwagitima		2416	-1.9512	30.4349	-1.6677	30.4055
+Kiziguro	Nyagatare		2435	-1.7622	30.4236	-1.2986	30.3295
+Rwamagana	Kabarore		2594	-1.9512	30.4349	-1.5784	30.3534
+Kiramuruzi	Nyagatare		2752	-1.8128	30.4166	-1.2986	30.3295
+Kabarore	Kagitumba		2911	-1.5784	30.3534	-1.0558	30.4574
+Kayonza	Karangazi		2950	-1.9049	30.5102	-1.4038	30.4925
+Rwamagana	Gabiro		2950				
+Kabuga	Kiramuruzi		3009	-1.9792	30.2266	-1.8128	30.4166
+Nyabugogo	Kayonza		3129	-1.9396	30.0445	-1.9049	30.5102
+Kayonza	Ryabega		3168	-1.9049	30.5102	-1.3646	30.3771
+Kayonza	Nyagatare		3584	-1.9049	30.5102	-1.2986	30.3295
+Rwamagana	Karangazi		3664	-1.9512	30.4349	-1.4038	30.4925
+Rwamagana	Ryabega		3880	-1.9512	30.4349	-1.3646	30.3771
+Kabuga	Kabarore		4079	-1.9792	30.2266	-1.5784	30.3534
+Nyabugogo	Kiramuruzi		4158	-1.9396	30.0445	-1.8128	30.4166
+Rwamagana	Nyagatare		4257	-1.9512	30.4349	-1.2986	30.3295
+Rwamagana	Bugaragara		4316	-1.9512	30.4349	-1.2919	30.4093
+Nyabugogo	Kiziguro		4356	-1.9396	30.0445	-1.7622	30.4236
+Rwamagana	Rwimiyaga		4613				
+Nyabugogo	Rwagitima		4792	-1.9396	30.0445	-1.6677	30.4055
+Nyabugogo	Kabarore		5010	-1.9396	30.0445	-1.5784	30.3534
+Nyabugogo	Muhura	Kiramuruzi	5068	-1.9396	30.0445	-1.7336	30.2911
+Rwamagana	Matimba		5148	-1.9512	30.4349	-1.1137	30.4282
+Kabuga	Karangazi		5148	-1.9792	30.2266	-1.4038	30.4925
+Kabuga	Ryabega		5366	-1.9792	30.2266	-1.3646	30.3771
+Rwamagana	Kagitumba		5525	-1.9512	30.4349	-1.0558	30.4574
+Nyabugogo	Gabiro		5584				
+Kabuga	Nyagatare		5900	-1.9792	30.2266	-1.2986	30.3295
+Nyabugogo	Karangazi		6058	-1.9396	30.0445	-1.4038	30.4925
+Kabuga	Rwimiyaga		6118				
+Nyabugogo	Ryabega		6276	-1.9396	30.0445	-1.3646	30.3771
+Nyabugogo	Ngarama	Gabiro	6316	-1.9396	30.0445	-1.5399	30.2413
+Kabuga	Matimba		6653	-1.9792	30.2266	-1.1137	30.4282
+Nyabugogo	Nyagatare	Kayonza	6712	-1.9396	30.0445	-1.2986	30.3295
+Nyabugogo	Bugaragara		6811	-1.9396	30.0445	-1.2919	30.4093
+Kabuga	Kagitumba		7029	-1.9792	30.2266	-1.0558	30.4574
+Nyabugogo	Rwimiyaga		7147				
+Nyabugogo	Matimba		7643	-1.9396	30.0445	-1.1137	30.4282
+Nyabugogo	Kagitumba		7900	-1.9396	30.0445	-1.0558	30.4574
+Kabuga	Muyumbu		356	-1.9792	30.2266	-1.9973	30.2670
+Gatore	Nyakarambi		455	-2.3336	30.5732	-2.2740	30.6757
+Kabarondo	Rwinkwavu		515	-2.0127	30.5585	-1.9532	30.6343
+Kabuga	Nyagasambu		595	-1.9792	30.2266	-1.8927	30.2789
+Rwamagana	Kayonza		634	-1.9512	30.4349	-1.9049	30.5102
+Kayonza	Kabarondo		653	-1.9049	30.5102	-2.0127	30.5585
+Kabarondo	Ngoma		653	-2.0127	30.5585	-2.1664	30.5391
+Kabarondo	Nyankora		792	-2.0127	30.5585	-1.9353	30.6670
+Nyagasambu	Rwamagana		910	-1.8927	30.2789	-1.9512	30.4349
+Nyakarambi	Rusumo		910	-2.2740	30.6757	-2.3849	30.7833
+Kabuga	Ntunga		930	-1.9792	30.2266	-1.9616	30.3514
+Ngoma	Gatore		1050	-2.1664	30.5391	-2.3336	30.5732
+Ngoma	Rwinkwavu		1149	-2.1664	30.5391	-1.9532	30.6343
+Kayonza	Rwinkwavu		1188	-1.9049	30.5102	-1.9532	30.6343
+Rwamagana	Kabarondo		1287	-1.9512	30.4349	-2.0127	30.5585
+Gatore	Rusumo		1326	-2.3336	30.5732	-2.3849	30.7833
+Kabuga	Cyili		1326	-1.9792	30.2266	-1.8211	30.1903
+Kabuga	Karenge		1386	-1.9792	30.2266	-2.0852	30.2936
+Ngoma	Nyankora		1426	-2.1664	30.5391	-1.9353	30.6670
+Kayonza	Ngoma		1465	-1.9049	30.5102	-2.1664	30.5391
+Kayonza	Nyankora		1484	-1.9049	30.5102	-1.9353	30.6670
+Kabuga	Rwamagana		1484	-1.9792	30.2266	-1.9512	30.4349
+Ngoma	Nyakarambi		1525	-2.1664	30.5391	-2.2740	30.6757
+Nyabugogo	Nyagasambu		1604	-1.9396	30.0445	-1.8927	30.2789
+Nyagasambu	Kayonza		1624	-1.8927	30.2789	-1.9049	30.5102
+Kabarondo	Gatore		1684	-2.0127	30.5585	-2.3336	30.5732
+Rwamagana	Rwinkwavu		1900	-1.9512	30.4349	-1.9532	30.6343
+Rwamagana	Ngoma		2040	-1.9512	30.4349	-2.1664	30.5391
+Kabarondo	Nyakarambi		2139	-2.0127	30.5585	-2.2740	30.6757
+Rwamagana	Nyankora		2217	-1.9512	30.4349	-1.9353	30.6670
+Kabuga	Kayonza		2217	-1.9792	30.2266	-1.9049	30.5102
+Ngoma	Rusumo		2316	-2.1664	30.5391	-2.3849	30.7833
+Kayonza	Gatore		2376	-1.9049	30.5102	-2.3336	30.5732
+Nyabugogo	Rwamagana		2495	-1.9396	30.0445	-1.9512	30.4349
+Gasetsa	Rusumo		2633				
+Kayonza	Nyakarambi		2832	-1.9049	30.5102	-2.2740	30.6757
+Kabuga	Kabarondo		2890	-1.9792	30.2266	-2.0127	30.5585
+Kabarondo	Rusumo		2950	-2.0127	30.5585	-2.3849	30.7833
+Rwamagana	Gatore		3089	-1.9512	30.4349	-2.3336	30.5732
+Kabarondo	Nasho		3267				
+Kabuga	Ngoma		3544	-1.9792	30.2266	-2.1664	30.5391
+Rwamagana	Nyakarambi		3563	-1.9512	30.4349	-2.2740	30.6757
+Kayonza	Rusumo		3821	-1.9049	30.5102	-2.3849	30.7833
+Ngoma	Nasho		3921				
+Nyabugogo	Kabarondo		3940	-1.9396	30.0445	-2.0127	30.5585
+Kayonza	Nasho		3979				
+Rwamagana	Rusumo		4237	-1.9512	30.4349	-2.3849	30.7833
+Nyabugogo	Ngoma		4574	-1.9396	30.0445	-2.1664	30.5391
+Rwamagana	Nasho		4693				
+Kabuga	Nyakarambi		5029	-1.9792	30.2266	-2.2740	30.6757
+Nyabugogo	Buhabwa	Rukara	5484	-1.9396	30.0445	-1.7071	30.5467
+Nyabugogo	Gatore		5623	-1.9396	30.0445	-2.3336	30.5732
+Kabuga	Rusumo		5980	-1.9792	30.2266	-2.3849	30.7833
+Nyabugogo	Nyakarambi		6079	-1.9396	30.0445	-2.2740	30.6757
+Nyabugogo	Rusumo		7029	-1.9396	30.0445	-2.3849	30.7833
+Nyabugogo	Mahama		7921	-1.9396	30.0445	-2.2591	30.8434
+Ramiro	Batima		792	-2.2508	30.2166	-2.3057	30.2565
+Sake	Gashora		871	-2.2272	30.3870	-2.2084	30.2433
+Nyamata	Ramiro		990	-2.1431	30.0894	-2.2508	30.2166
+Nyanza (Kicukiro)	Nyamata		1029	-2.0011	30.0914	-2.1431	30.0894
+Sake	Ramiro		1109	-2.2272	30.3870	-2.2508	30.2166
+Zaza	Gashora		1346	-2.1524	30.4192	-2.2084	30.2433
+Nyamata	Kabukuba		1445				
+Nyamata	Rilima		1465	-2.1431	30.0894	-2.1553	30.2288
+Zaza	Ramiro		1585	-2.1524	30.4192	-2.2508	30.2166
+Nyamata	Batima		1702	-2.1431	30.0894	-2.3057	30.2565
+Nyamata	Ruhuha	Gahembe	1822	-2.1431	30.0894	-2.3195	30.0620
+Sake	Nyamata		2000	-2.2272	30.3870	-2.1431	30.0894
+Busoro	Nyanza		2019	-2.2721	29.9387	-2.3525	29.7505
+Nyamata	Nemba		2118				
+Ngoma	Gashora		2139	-2.1664	30.5391	-2.2084	30.2433
+Nyanza (Kicukiro)	Ramiro		2198	-2.0011	30.0914	-2.2508	30.2166
+Nyanza (Kicukiro)	Gashora		2297	-2.0011	30.0914	-2.2084	30.2433
+Nyanza (Kicukiro)	Rilima		2297	-2.0011	30.0914	-2.1553	30.2288
+Ngoma	Ramiro		2357	-2.1664	30.5391	-2.2508	30.2166
+Nyanza (Kicukiro)	Batima		2456	-2.0011	30.0914	-2.3057	30.2565
+Nyamata	Ruhuha	Kamabuye	2456	-2.1431	30.0894	-2.3195	30.0620
+Zaza	Nyamata		2474	-2.1524	30.4192	-2.1431	30.0894
+Nyanza (Kicukiro)	Ruhuha	Gahembe	2515	-2.0011	30.0914	-2.3195	30.0620
+Nyanza (Kicukiro)	Kabukuba		2752				
+Nyamata	Nyanza		2871	-2.1431	30.0894	-2.3525	29.7505
+Nyanza (Kicukiro)	Nemba		3168				
+Busoro	Huye		3207	-2.2721	29.9387	-2.6053	29.7401
+Ngoma	Nyamata	Zaza	3267	-2.1664	30.5391	-2.1431	30.0894
+Nyanza (Kicukiro)	Ruhuha	Kamabuye	3901	-2.0011	30.0914	-2.3195	30.0620
+Nyamata	Huye		3921	-2.1431	30.0894	-2.6053	29.7401
+Nyanza (Kicukiro)	Sake		4138	-2.0011	30.0914	-2.2272	30.3870
+Nyanza (Kicukiro)	Zaza		5049	-2.0011	30.0914	-2.1524	30.4192
+Huye	Gisagara		653	-2.6053	29.7401	-2.6021	29.8338
+Gasarenda	Kitabi		712				
+Ruhango	Nyanza		753	-2.2428	29.7870	-2.3525	29.7505
+Nyamagabe	Gasarenda		852				
+Nyabugogo	Kamonyi (Ku Masuka)		914	-1.9396	30.0445	-2.0025	29.9047
+Nyamagabe	Kaduha	Manwari	930	-2.4721	29.5828	-2.3304	29.5302
+Ruhango	Buhanda		1069	-2.2428	29.7870	-2.2289	29.6622
+Buhanda	Nyanza	Mpanga	1069	-2.2289	29.6622	-2.3525	29.7505
+Muhanga	Ruhango		1089	-2.0845	29.7529	-2.2428	29.7870
+Huye	Nyamagabe		1109	-2.6053	29.7401	-2.4721	29.5828
+Huye	Kibeho		1247	-2.6053	29.7401	-2.6464	29.5531
+Nyabugogo	Rugarika		1287	-1.9396	30.0445	-2.0273	29.9637
+Pindura	Bweyeye		1287	-2.4760	29.2276	-2.6018	29.2412
+Nyamagabe	Kitabi		1367	-2.4721	29.5828	-2.5562	29.4401
+Huye	Akanyaru (Haut)		1406	-2.6053	29.7401	-2.7895	29.6722
+Muhanga	Remera Rukoma		1406				
+Nyanza	Huye		1465	-2.3525	29.7505	-2.6053	29.7401
+Huye	Ndago		1544	-2.6053	29.7401	-2.3654	29.6818
+Muhanga	Mugina		1544	-2.0845	29.7529	-2.1197	29.9845
+Muhanga	Nyanza		1624	-2.0845	29.7529	-2.3525	29.7505
+Nyamagabe	Mushubi		1663	-2.4721	29.5828	-2.3111	29.4495
+Huye	Gakoma	Save	1723	-2.6053	29.7401	-2.4912	29.5089
+Muhanga	Buhanda	Ruhango	1822	-2.0845	29.7529	-2.2289	29.6622
+Muhanga	Kinazi		1842	-2.0845	29.7529	-2.2096	29.9244
+Huye	Gasarenda		1921				
+Ruhango	Birambo		1980	-2.2428	29.7870	-2.1448	29.5238
+Huye	Gakoma	Gisagara	1980	-2.6053	29.7401	-2.4912	29.5089
+Huye	Gikonko	Save	1980	-2.6053	29.7401	-2.4986	29.7726
+Huye	Munini	Kibeho	2000	-2.6053	29.7401	-2.7493	29.5421
+Kamembe	Pindura		2019	-2.4840	28.9080	-2.4760	29.2276
+Nyabugogo	Muhanga		2040	-1.9396	30.0445	-2.0845	29.7529
+Nyabugogo	Remera Rukoma		2099				
+Ruhango	Huye		2118	-2.2428	29.7870	-2.6053	29.7401
+Huye	Mugombwa		2118	-2.6053	29.7401	-2.7185	29.8233
+Nyabugogo	Kayenzi (Kamonyi)		2139	-1.9396	30.0445	-2.2701	29.9588
+Nyabugogo	Kinazi	Mugina	2178	-1.9396	30.0445	-2.2096	29.9244
+Muhanga	Nyabikenke	Cyeza	2237	-2.0845	29.7529	-2.0890	29.4053
+Nyanza	Nyamagabe		2474	-2.3525	29.7505	-2.4721	29.5828
+Huye	Kitabi		2495	-2.6053	29.7401	-2.5562	29.4401
+Huye	Akanyaru (Bas)		2515	-2.6053	29.7401	-2.7895	29.6722
+Huye	Munini	Cyahinda	2653	-2.6053	29.7401	-2.7493	29.5421
+Nyamagabe	Pindura		2772	-2.4721	29.5828	-2.4760	29.2276
+Huye	Mushubi		2791	-2.6053	29.7401	-2.3111	29.4495
+Huye	Agatunda	Mugombwa	2970				
+Nyabugogo	Ruhango		2950	-1.9396	30.0445	-2.2428	29.7870
+Muhanga	Huye		3089	-2.0845	29.7529	-2.6053	29.7401
+Ruhango	Kaduha		3089	-2.2428	29.7870	-2.3304	29.5302
+Nyanza	Gasarenda		3148				
+Ruhango	Nyamagabe		3228	-2.2428	29.7870	-2.4721	29.5828
+Kamembe	Bweyeye		3326	-2.4840	28.9080	-2.6018	29.2412
+Nyabugogo	Buhanda	Byimana	3347	-1.9396	30.0445	-2.2289	29.6622
+Kitabi	Kamembe		3446	-2.5562	29.4401	-2.4840	28.9080
+Nyabugogo	Nyanza		3664	-1.9396	30.0445	-2.3525	29.7505
+Nyanza	Kitabi		3861	-2.3525	29.7505	-2.5562	29.4401
+Huye	Pindura		3901	-2.6053	29.7401	-2.4760	29.2276
+Ruhango	Gasarenda		3960				
+Huye	Nyabimata	Kibeho	3960	-2.6053	29.7401	-2.7159	29.4288
+Huye	Ruheru	Kibeho	3960	-2.6053	29.7401	-2.7700	29.4455
+Nyamagabe	Bweyeye		4079	-2.4721	29.5828	-2.6018	29.2412
+Muhanga	Nyamagabe		4158	-2.0845	29.7529	-2.4721	29.5828
+Gasarenda	Kamembe		4158				
+Nyabugogo	Buhanda	Ruhango	4316	-1.9396	30.0445	-2.2289	29.6622
+Nyabugogo	Birambo	Byimana	4415	-1.9396	30.0445	-2.1448	29.5238
+Muhanga	Gasarenda		4911				
+Nyabugogo	Birambo	Ruhango	4950	-1.9396	30.0445	-2.1448	29.5238
+Nyamagabe	Kamembe		4990	-2.4721	29.5828	-2.4840	28.9080
+Nyabugogo	Huye		5068	-1.9396	30.0445	-2.6053	29.7401
+Huye	Bweyeye		5187	-2.6053	29.7401	-2.6018	29.2412
+Muhanga	Kitabi		5623	-2.0845	29.7529	-2.5562	29.4401
+Nyabugogo	Kaduha	Ruhango	5940	-1.9396	30.0445	-2.3304	29.5302
+Nyabugogo	Kaduha	Byimana	6019	-1.9396	30.0445	-2.3304	29.5302
+Huye	Kamembe		6198	-2.6053	29.7401	-2.4840	28.9080
+Nyabugogo	Nyamagabe		6653	-1.9396	30.0445	-2.4721	29.5828
+Nyabugogo	Gasarenda		6871				
+Nyanza	Kamembe		7306	-2.3525	29.7505	-2.4840	28.9080
+Nyabugogo	Kitabi		7563	-1.9396	30.0445	-2.5562	29.4401
+Ruhango	Kamembe		8514	-2.2428	29.7870	-2.4840	28.9080
+Nyabugogo	Mushubi		9524	-1.9396	30.0445	-2.3111	29.4495
+Muhanga	Kamembe	Huye	9603	-2.0845	29.7529	-2.4840	28.9080
+Nyabugogo	Pindura		10930	-1.9396	30.0445	-2.4760	29.2276
+Nyabugogo	Kamembe	Huye	11445	-1.9396	30.0445	-2.4840	28.9080
+Rufungo	Rambura		218				
+Mubuga	Gishyita		257	-2.1176	29.3264	-2.1452	29.2874
+Hanika	Kirambo		297				
+Tyazo	Nyamasheke		337	-2.3429	29.2446	-2.3596	29.1544
+Karengera	Hanika		377				
+Nyange	Rufungo		416	-2.0412	29.6030	-2.0679	29.5391
+Gishyita	Mugonero		416	-2.1452	29.2874	-2.1909	29.2781
+Hanika	Tyazo		416				
+Kirambo	Nyamasheke		455	-2.3099	29.1435	-2.3596	29.1544
+Muhanga	Nyarusange		614	-2.0845	29.7529	-2.0886	29.6774
+Nyange	Rambura		634				
+Nyarusange	Nyange		673	-2.0886	29.6774	-2.0412	29.6030
+Rambura	Rubengera		673				
+Rubengera	Karongi		673	-2.0528	29.4134	-2.0701	29.3520
+Mubuga	Mugonero		673	-2.1176	29.3264	-2.1909	29.2781
+Karengera	Kirambo		673	-2.2581	29.2225	-2.3099	29.1435
+Mugonero	Karengera		712	-2.1909	29.2781	-2.2581	29.2225
+Karongi	Mubuga		753	-2.0701	29.3520	-2.1176	29.3264
+Hanika	Nyamasheke		753				
+Karengera	Tyazo		792	-2.2581	29.2225	-2.3429	29.2446
+Kamembe	Bushenge		852	-2.4840	28.9080	-2.4017	28.9840
+Rufungo	Rubengera		891	-2.0679	29.5391	-2.0528	29.4134
+Karongi	Gishyita		1069	-2.0701	29.3520	-2.1452	29.2874
+Nyarusange	Rufungo		1089	-2.0886	29.6774	-2.0679	29.5391
+Mugonero	Hanika		1089				
+Gishyita	Karengera		1128	-2.1452	29.2874	-2.2581	29.2225
+Karengera	Nyamasheke		1128	-2.2581	29.2225	-2.3596	29.1544
+Muhanga	Nyange		1188	-2.0845	29.7529	-2.0412	29.6030
+Nyarusange	Rambura		1307				
+Nyange	Rubengera		1307	-2.0412	29.6030	-2.0528	29.4134
+Rambura	Congo-Nile		1326				
+Mubuga	Karengera		1367	-2.1176	29.3264	-2.2581	29.2225
+Mugonero	Kirambo		1367	-2.1909	29.2781	-2.3099	29.1435
+Karongi	Mugonero		1406	-2.0701	29.3520	-2.1909	29.2781
+Rambura	Karongi		1426				
+Nyamasheke	Kamembe		1445	-2.3596	29.1544	-2.4840	28.9080
+Rubengera	Mubuga		1465	-2.0528	29.4134	-2.1176	29.3264
+Gishyita	Hanika		1505				
+Mugonero	Tyazo		1505	-2.1909	29.2781	-2.3429	29.2446
+Mushubati	Nyange		1624	-2.0044	29.4036	-2.0412	29.6030
+Rufungo	Karongi		1643	-2.0679	29.5391	-2.0701	29.3520
+Muhanga	Rufungo		1702	-2.0845	29.7529	-2.0679	29.5391
+Rubengera	Gishyita		1702	-2.0528	29.4134	-2.1452	29.2874
+Mubuga	Hanika		1742				
+Gishyita	Kirambo		1782	-2.1452	29.2874	-2.3099	29.1435
+Mugonero	Nyamasheke		1822	-2.1909	29.2781	-2.3596	29.1544
+Tyazo	Kamembe		1822	-2.3429	29.2446	-2.4840	28.9080
+Karongi	Karengera		1900	-2.0701	29.3520	-2.2581	29.2225
+Gishyita	Tyazo		1921	-2.1452	29.2874	-2.3429	29.2446
+Kirambo	Kamembe		1921	-2.3099	29.1435	-2.4840	28.9080
+Kamembe	Bugarama		1921	-2.4840	28.9080	-2.6949	29.0073
+Nyarusange	Rubengera		1960	-2.0886	29.6774	-2.0528	29.4134
+Nyange	Congo-Nile		1960	-2.0412	29.6030	-1.9678	29.3941
+Nyange	Karongi		2040	-2.0412	29.6030	-2.0701	29.3520
+Mubuga	Kirambo		2040	-2.1176	29.3264	-2.3099	29.1435
+Muhanga	Rambura		2059				
+Rambura	Mubuga		2118				
+Rubengera	Mugonero		2118	-2.0528	29.4134	-2.1909	29.2781
+Mubuga	Tyazo		2158	-2.1176	29.3264	-2.3429	29.2446
+Kamembe	Cimerwa		2178				
+Kamembe	Ntango		2198				
+Gishyita	Nyamasheke		2237	-2.1452	29.2874	-2.3596	29.1544
+Hanika	Kamembe		2258				
+Rufungo	Mubuga		2336	-2.0679	29.5391	-2.1176	29.3264
+Rambura	Gishyita		2376				
+Mubuga	Nyamasheke		2495	-2.1176	29.3264	-2.3596	29.1544
+Nyabugogo	Nyarusange		2573	-1.9396	30.0445	-2.0886	29.6774
+Rufungo	Gishyita		2594	-2.0679	29.5391	-2.1452	29.2874
+Karongi	Hanika		2594				
+Karengera	Kamembe		2614	-2.2581	29.2225	-2.4840	28.9080
+Nyarusange	Congo-Nile		2633	-2.0886	29.6774	-1.9678	29.3941
+Muhanga	Rubengera		2674	-2.0845	29.7529	-2.0528	29.4134
+Nyarusange	Karongi		2713	-2.0886	29.6774	-2.0701	29.3520
+Nyange	Mubuga		2752	-2.0412	29.6030	-2.1176	29.3264
+Karongi	Kirambo		2752	-2.0701	29.3520	-2.3099	29.1435
+Rambura	Mugonero		2791				
+Rubengera	Karengera		2832	-2.0528	29.4134	-2.2581	29.2225
+Karongi	Tyazo		2832	-2.0701	29.3520	-2.3429	29.2446
+Muhanga	Mushubati		2911	-2.0845	29.7529	-2.0044	29.4036
+Karongi	Nyamasheke		2989	-2.0701	29.3520	-2.3596	29.1544
+Nyange	Gishyita		3009	-2.0412	29.6030	-2.1452	29.2874
+Rufungo	Mugonero		3009	-2.0679	29.5391	-2.1909	29.2781
+Rubengera	Hanika		3207				
+Muhanga	Congo-Nile		3267	-2.0845	29.7529	-1.9678	29.3941
+Nyabugogo	Nyange		3366	-1.9396	30.0445	-2.0412	29.6030
+Mugonero	Kamembe		3405	-2.1909	29.2781	-2.4840	28.9080
+Nyarusange	Mubuga		3425	-2.0886	29.6774	-2.1176	29.3264
+Nyange	Mugonero		3425	-2.0412	29.6030	-2.1909	29.2781
+Rubengera	Kirambo		3485	-2.0528	29.4134	-2.3099	29.1435
+Rambura	Karengera		3505				
+Karongi	Ntendezi		3604	-2.0701	29.3520	-2.4490	29.0439
+Rubengera	Tyazo		3623	-2.0528	29.4134	-2.3429	29.2446
+Nyabugogo	Rufungo		3643	-1.9396	30.0445	-2.0679	29.5391
+Nyarusange	Gishyita		3664	-2.0886	29.6774	-2.1452	29.2874
+Rufungo	Karengera		3722	-2.0679	29.5391	-2.2581	29.2225
+Muhanga	Karongi		3742	-2.0845	29.7529	-2.0701	29.3520
+Gishyita	Kamembe		3781	-2.1452	29.2874	-2.4840	28.9080
+Rambura	Hanika		3880				
+Rubengera	Nyamasheke		3960	-2.0528	29.4134	-2.3596	29.1544
+Mubuga	Kamembe		4020	-2.1176	29.3264	-2.4840	28.9080
+Muhanga	Mubuga		4039	-2.0845	29.7529	-2.1176	29.3264
+Nyarusange	Mugonero		4079	-2.0886	29.6774	-2.1909	29.2781
+Rufungo	Hanika		4079				
+Nyange	Karengera		4119	-2.0412	29.6030	-2.2581	29.2225
+Nyabugogo	Rambura		4138				
+Rambura	Kirambo		4158				
+Muhanga	Gishyita		4296	-2.0845	29.7529	-2.1452	29.2874
+Rambura	Tyazo		4296				
+Rufungo	Kirambo		4376	-2.0679	29.5391	-2.3099	29.1435
+Nyange	Hanika		4495				
+Rufungo	Tyazo		4495	-2.0679	29.5391	-2.3429	29.2446
+Nyabugogo	Rubengera		4535	-1.9396	30.0445	-2.0528	29.4134
+Rambura	Nyamasheke		4613				
+Muhanga	Mugonero		4712	-2.0845	29.7529	-2.1909	29.2781
+Nyarusange	Karengera		4792	-2.0886	29.6774	-2.2581	29.2225
+Nyange	Kirambo		4792	-2.0412	29.6030	-2.3099	29.1435
+Karongi	Kamembe		4792	-2.0701	29.3520	-2.4840	28.9080
+Rufungo	Nyamasheke		4831	-2.0679	29.5391	-2.3596	29.1544
+Nyabugogo	Mushubati		4870	-1.9396	30.0445	-2.0044	29.4036
+Nyange	Tyazo		4911	-2.0412	29.6030	-2.3429	29.2446
+Nyarusange	Hanika		5168				
+Nyabugogo	Congo-Nile		5208	-1.9396	30.0445	-1.9678	29.3941
+Nyange	Nyamasheke		5247	-2.0412	29.6030	-2.3596	29.1544
+Muhanga	Karengera		5405	-2.0845	29.7529	-2.2581	29.2225
+Rubengera	Kamembe		5445	-2.0528	29.4134	-2.4840	28.9080
+Nyarusange	Kirambo		5465	-2.0886	29.6774	-2.3099	29.1435
+Nyabugogo	Karongi		5504	-1.9396	30.0445	-2.0701	29.3520
+Nyarusange	Tyazo		5584	-2.0886	29.6774	-2.3429	29.2446
+Muhanga	Hanika		5782				
+Nyarusange	Nyamasheke		5920	-2.0886	29.6774	-2.3596	29.1544
+Nyabugogo	Mubuga		5980	-1.9396	30.0445	-2.1176	29.3264
+Muhanga	Kirambo		6079	-2.0845	29.7529	-2.3099	29.1435
+Rambura	Kamembe		6118				
+Muhanga	Tyazo		6198	-2.0845	29.7529	-2.3429	29.2446
+Nyabugogo	Gishyita		6237	-1.9396	30.0445	-2.1452	29.2874
+Rufungo	Kamembe		6336	-2.0679	29.5391	-2.4840	28.9080
+Muhanga	Nyamasheke		6534	-2.0845	29.7529	-2.3596	29.1544
+Nyabugogo	Mugonero		6653	-1.9396	30.0445	-2.1909	29.2781
+Nyange	Kamembe		6752	-2.0412	29.6030	-2.4840	28.9080
+Nyabugogo	Karengera		7365	-1.9396	30.0445	-2.2581	29.2225
+Nyarusange	Kamembe		7406	-2.0886	29.6774	-2.4840	28.9080
+Nyabugogo	Hanika		7742				
+Nyabugogo	Kirambo		8019	-1.9396	30.0445	-2.3099	29.1435
+Nyabugogo	Tyazo		8158	-1.9396	30.0445	-2.3429	29.2446
+Nyabugogo	Nyamasheke		8474	-1.9396	30.0445	-2.3596	29.1544
+Muhanga	Kamembe	Karongi	8534	-2.0845	29.7529	-2.4840	28.9080
+Nyabugogo	Kamembe	Karongi	10296	-1.9396	30.0445	-2.4840	28.9080
+Gatumba	Ngororero		515	-1.9545	29.6221	-1.8547	29.6325
+Buringa	Gatumba		712				
+Muhanga	Buringa		753				
+Kabaya	Mukamira		1069	-1.7462	29.5397	-1.6150	29.5011
+Buringa	Ngororero		1227				
+Ngororero	Kabaya		1386	-1.8547	29.6325	-1.7462	29.5397
+Muhanga	Gatumba		1465	-2.0845	29.7529	-1.9545	29.6221
+Gatumba	Kabaya		1663	-1.9545	29.6221	-1.7462	29.5397
+Kabaya	Kabali		1822				
+Muhanga	Ngororero		1941	-2.0845	29.7529	-1.8547	29.6325
+Ngororero	Mukamira		2040	-1.8547	29.6325	-1.6150	29.5011
+Muhanga	Kibangu	Rugendabari	2139	-2.0845	29.7529	-1.8534	29.6810
+Kabaya	Mahoko		2237	-1.7462	29.5397	-1.6982	29.3441
+Buringa	Kabaya		2376				
+Kabaya	Rubavu		2495	-1.7462	29.5397	-1.6990	29.2580
+Nyabugogo	Buringa		2693				
+Ngororero	Kabali		2970				
+Muhanga	Kabaya		3129	-2.0845	29.7529	-1.7462	29.5397
+Ngororero	Mahoko		3386	-1.8547	29.6325	-1.6982	29.3441
+Nyabugogo	Gatumba		3405	-1.9396	30.0445	-1.9545	29.6221
+Buringa	Mukamira		3544				
+Gatumba	Mukamira		3563	-1.9545	29.6221	-1.6150	29.5011
+Ngororero	Rubavu		3604	-1.8547	29.6325	-1.6990	29.2580
+Buringa	Kabali		4197				
+Gatumba	Kabali		4237				
+Muhanga	Mukamira		4257	-2.0845	29.7529	-1.6150	29.5011
+Nyabugogo	Ngororero		4395	-1.9396	30.0445	-1.8547	29.6325
+Muhanga	Kabali		4950				
+Nyabugogo	Kabaya		5068	-1.9396	30.0445	-1.7462	29.5397
+Buringa	Rubavu		5208				
+Gatumba	Rubavu		5227	-1.9545	29.6221	-1.6990	29.2580
+Muhanga	Mahoko		5366	-2.0845	29.7529	-1.6982	29.3441
+Muhanga	Rubavu		5683	-2.0845	29.7529	-1.6990	29.2580
+Nyabugogo	Mukamira	Muhanga	6237	-1.9396	30.0445	-1.6150	29.5011
+Kabali	Mahoko		337				
+Byangabo	Mukamira		377	-1.5629	29.5513	-1.6150	29.5011
+Mukamira	Kabali		712				
+Kabali	Rubavu		951				
+Mukamira	Mahoko		1050	-1.6150	29.5011	-1.6982	29.3441
+Byangabo	Kabali		1089				
+Byangabo	Mahoko		1406	-1.5629	29.5513	-1.6982	29.3441
+Mukamira	Rubavu		1525	-1.6150	29.5011	-1.6990	29.2580
+Rubavu	Bugeshi		1861	-1.6990	29.2580	-1.6508	29.5728
+Rubavu	Kabuhanga		1980	-1.6990	29.2580	-1.5349	29.3523
+Gakenke	Byangabo		2000	-1.6467	29.7904	-1.5629	29.5513
+Byangabo	Rubavu		2040	-1.5629	29.5513	-1.6990	29.2580
+Base	Byangabo		2495	-1.6510	29.8824	-1.5629	29.5513
+Base	Mukamira		2871	-1.6510	29.8824	-1.6150	29.5011
+Gakenke	Kabali		3069				
+Gakenke	Mahoko		3405	-1.6467	29.7904	-1.6982	29.3441
+Base	Kabali		3584				
+Base	Mahoko		3921	-1.6510	29.8824	-1.6982	29.3441
+Gakenke	Rubavu		4020	-1.6467	29.7904	-1.6990	29.2580
+Nyabugogo	Byangabo		4455	-1.9396	30.0445	-1.5629	29.5513
+Base	Rubavu		4535	-1.6510	29.8824	-1.6990	29.2580
+Nyabugogo	Mukamira		4831	-1.9396	30.0445	-1.6150	29.5011
+Musanze	Muhanga	Ngororero	5445	-1.5041	29.6363	-2.0845	29.7529
+Nyabugogo	Kabali		5525				
+Nyabugogo	Mahoko		5860	-1.9396	30.0445	-1.6982	29.3441
+Nyabugogo	Rubavu		6554	-1.9396	30.0445	-1.6990	29.2580
+Nkomero	Gisiza		257				
+Gisiza	Congo-Nile		416				
+Rubavu	Brasserie		416				
+Gakeri	Nkomero		574	-1.8593	29.3590	-1.8926	29.3381
+Nkomero	Congo-Nile		653	-1.8926	29.3381	-1.9678	29.3941
+Gakeri	Gisiza		811				
+Congo-Nile	Rubengera		990	-1.9678	29.3941	-2.0528	29.4134
+Gisiza	Rubengera		1109				
+Gakeri	Congo-Nile		1227	-1.8593	29.3590	-1.9678	29.3941
+Nkomero	Rubengera		1367	-1.8926	29.3381	-2.0528	29.4134
+Rubavu	Gakeri		1604	-1.6990	29.2580	-1.8593	29.3590
+Karongi	Birambo		1663	-2.0701	29.3520	-2.1448	29.5238
+Gisiza	Karongi		1861				
+Gakeri	Rubengera		1921	-1.8593	29.3590	-2.0528	29.4134
+Congo-Nile	Karongi		1980	-1.9678	29.3941	-2.0701	29.3520
+Nkomero	Karongi		2099	-1.8926	29.3381	-2.0701	29.3520
+Rubavu	Kayove		2118	-1.6990	29.2580	-1.8822	29.3497
+Rubavu	Nkomero		2158	-1.6990	29.2580	-1.8926	29.3381
+Congo-Nile	Mubuga		2158	-1.9678	29.3941	-2.1176	29.3264
+Rubavu	Nkora	Kivumu	2178	-1.6990	29.2580	-1.8482	29.2978
+Congo-Nile	Gishyita		2396	-1.9678	29.3941	-2.1452	29.2874
+Rubavu	Gisiza		2416				
+Karongi	Gisovu	Gishyita	2416				
+Gisiza	Mubuga		2573				
+Gakeri	Karongi		2674	-1.8593	29.3590	-2.0701	29.3520
+Nkomero	Mubuga		2812	-1.8926	29.3381	-2.1176	29.3264
+Gisiza	Gishyita		2812				
+Congo-Nile	Mugonero		2812	-1.9678	29.3941	-2.1909	29.2781
+Rubavu	Congo-Nile		2832	-1.6990	29.2580	-1.9678	29.3941
+Kigeyo	Karongi		2970	-1.7989	29.3286	-2.0701	29.3520
+Nkomero	Gishyita		3069	-1.8926	29.3381	-2.1452	29.2874
+Gisiza	Mugonero		3228				
+Gakeri	Mubuga		3386	-1.8593	29.3590	-2.1176	29.3264
+Nkomero	Mugonero		3485	-1.8926	29.3381	-2.1909	29.2781
+Rubavu	Rubengera		3524	-1.6990	29.2580	-2.0528	29.4134
+Congo-Nile	Karengera		3524	-1.9678	29.3941	-2.2581	29.2225
+Gakeri	Gishyita		3623	-1.8593	29.3590	-2.1452	29.2874
+Congo-Nile	Hanika		3901				
+Gisiza	Karengera		3940				
+Pfunda	Karongi		3960	-1.7108	29.3097	-2.0701	29.3520
+Gakeri	Mugonero		4039	-1.8593	29.3590	-2.1909	29.2781
+Nkomero	Karengera		4178	-1.8926	29.3381	-2.2581	29.2225
+Congo-Nile	Kirambo		4197	-1.9678	29.3941	-2.3099	29.1435
+Gisiza	Hanika		4316				
+Congo-Nile	Tyazo		4316	-1.9678	29.3941	-2.3429	29.2446
+Nkomero	Hanika		4553				
+Gisiza	Kirambo		4594				
+Congo-Nile	Nyamasheke		4652	-1.9678	29.3941	-2.3596	29.1544
+Gisiza	Tyazo		4732				
+Gakeri	Karengera		4753	-1.8593	29.3590	-2.2581	29.2225
+Nkomero	Kirambo		4851	-1.8926	29.3381	-2.3099	29.1435
+Rubavu	Karongi		4950	-1.6990	29.2580	-2.0701	29.3520
+Nkomero	Tyazo		4969	-1.8926	29.3381	-2.3429	29.2446
+Gisiza	Nyamasheke		5068				
+Gakeri	Hanika		5128				
+Rubavu	Mubuga		5247	-1.6990	29.2580	-2.1176	29.3264
+Nkomero	Nyamasheke		5307	-1.8926	29.3381	-2.3596	29.1544
+Gakeri	Kirambo		5426	-1.8593	29.3590	-2.3099	29.1435
+Gakeri	Tyazo		5544	-1.8593	29.3590	-2.3429	29.2446
+Rubavu	Gishyita		5642	-1.6990	29.2580	-2.1452	29.2874
+Gakeri	Nyamasheke		5881	-1.8593	29.3590	-2.3596	29.1544
+Rubavu	Mugonero		5940	-1.6990	29.2580	-2.1909	29.2781
+Congo-Nile	Kamembe		6138	-1.9678	29.3941	-2.4840	28.9080
+Rubavu	Karengera		6356	-1.6990	29.2580	-2.2581	29.2225
+Gisiza	Kamembe		6554				
+Rubavu	Hanika		6731				
+Nkomero	Kamembe		6811	-1.8926	29.3381	-2.4840	28.9080
+Rubavu	Kirambo		7029	-1.6990	29.2580	-2.3099	29.1435
+Rubavu	Tyazo		7147	-1.6990	29.2580	-2.3429	29.2446
+Gakeri	Kamembe		7365	-1.8593	29.3590	-2.4840	28.9080
+Rubavu	Nyamasheke		7721	-1.6990	29.2580	-2.3596	29.1544
+Rubavu	Ntendezi		7979	-1.6990	29.2580	-2.4490	29.0439
+Rubavu	Kamembe		9009	-1.6990	29.2580	-2.4840	28.9080

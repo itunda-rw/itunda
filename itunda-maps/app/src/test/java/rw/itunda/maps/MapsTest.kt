@@ -224,6 +224,33 @@ class MapsTest {
         assertEquals(3867, Fares.intercityBus(93_000.0))
     }
 
+    private val fares = OfficialFares.parse(java.io.File("src/main/assets/intercity-fares.tsv").readLines().asSequence())
+    private val nyabugogo = -1.9396 to 30.0445
+    private val huye = -2.6053 to 29.7401
+
+    @Test
+    fun `the whole of RURA's table is carried, with its printed fares`() {
+        assertEquals(605, fares.size)
+        assertEquals(11445, fares.first { it.from == "Nyabugogo" && it.to == "Kamembe" && it.via == "Huye" }.fare)
+        // The table works in steps of 19.8 francs; a figure misread from the scan would fall between them.
+        fares.forEach { assertTrue("${it.from}-${it.to} ${it.fare}", Math.abs(it.fare - 19.8 * Math.round(it.fare / 19.8)) < 3.5) }
+    }
+
+    @Test
+    fun `a journey between two towns of the table has its official fare, both ways`() {
+        assertEquals(5068, OfficialFares.find(fares, -1.9441 to 30.0619, huye, 5_200)?.fare)
+        val back = OfficialFares.find(fares, huye, nyabugogo, 5_200)
+        assertEquals("Huye" to 5068, back?.from to back?.fare)
+        // Two roads to Kamembe: the road distance says which.
+        assertEquals("Karongi", OfficialFares.find(fares, nyabugogo, -2.484 to 28.908, 10_100)?.via)
+    }
+
+    @Test
+    fun `away from the table's towns no official fare is claimed`() {
+        assertNull(OfficialFares.find(fares, nyabugogo, -2.45 to 29.45, 6_000))
+        assertNull(OfficialFares.find(fares, nyabugogo, huye, 1_000))
+    }
+
     @Test
     fun `a shared place says its number and its name once`() {
         val link = spotLink(-1.95, 30.059)

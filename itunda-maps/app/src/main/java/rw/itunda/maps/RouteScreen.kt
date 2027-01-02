@@ -319,8 +319,11 @@ class RouteScreen(
         t("Between towns, buses leave from bus parks.", "Hagati y'imijyi, bisi zihagurukira muri gare."),
         way.from?.let { t("Board at ${it.name}", "Fatira bisi kuri ${it.name}") },
         way.to?.let { t("Get off at ${it.name}", "Viramo kuri ${it.name}") },
-        t("Fare about RWF ${way.fare} for ${distance(way.meters)} by road  ·  RURA April 2026 rate", "Igiciro hafi RWF ${way.fare} (${distance(way.meters)})  ·  RURA 2026"),
-        t("The map has no list of these lines: ask at the park, you may have to change.", "Baza muri gare: ushobora guhindura bisi."),
+        way.official?.let { line ->
+            val via = if (line.via.isEmpty()) "" else t(" via ${line.via}", " unyuze ${line.via}")
+            t("Fare RWF ${line.fare}  ·  ${line.from} → ${line.to}$via  ·  RURA official, April 2026", "Igiciro RWF ${line.fare}  ·  ${line.from} → ${line.to}$via  ·  RURA 2026")
+        } ?: t("Fare about RWF ${way.estimate} for ${distance(way.meters)} by road  ·  RURA April 2026 rate", "Igiciro hafi RWF ${way.estimate} (${distance(way.meters)})  ·  RURA 2026"),
+        t("There are no bus times here: ask at the park, you may have to change.", "Baza muri gare: ushobora guhindura bisi."),
     ).joinToString("\n\n")
 
     /** The line, fitted into the map left showing between the two panels. */
