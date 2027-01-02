@@ -36,6 +36,12 @@ class Bus(val stops: List<BusStop>, val lines: List<BusLine>) {
         .map { it to PlaceSearch.meters(lat, lon, stops[it].lat, stops[it].lon) }
         .filter { it.second <= reach }.toMap()
 
+    /** The line or lines of a number someone types: "302", "bus 302". Usually one for each direction. */
+    fun numbered(asked: String): List<BusLine> {
+        val number = asked.trim().lowercase().removePrefix("bus").removePrefix("bisi").trim()
+        return lines.filter { it.number.lowercase() == number }.distinctBy { it.stops }
+    }
+
     /** The numbers that call at the stop here, each with the stops still ahead of it. */
     fun calling(lat: Double, lon: Double): List<Leg> {
         val here = near(lat, lon, CHANGE)

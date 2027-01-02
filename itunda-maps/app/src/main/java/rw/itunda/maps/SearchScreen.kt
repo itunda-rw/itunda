@@ -30,6 +30,8 @@ class SearchScreen(
     private val looks: MapLooks,
     root: FrameLayout,
     private val here: () -> Pair<Double, Double>?,
+    /** Draws a bus line's way on the map. */
+    private val drawn: (DoubleArray) -> Unit,
     private val onMap: ((Spot?) -> Unit) -> Unit,
 ) {
     private val page = LinearLayout(activity).apply {
@@ -53,6 +55,8 @@ class SearchScreen(
     private var category: ((Category) -> Unit)? = null
     private var yours = false
     private var first: Spot? = null
+    /** The stops of the bus line whose number has just been typed. */
+    private var ride: Pair<BusLine, List<BusStop>>? = null
     private var listed: List<Spot> = emptyList()
     private var everything: ((List<Spot>, String) -> Unit)? = null
 
@@ -81,6 +85,7 @@ class SearchScreen(
 
     /** A name that means one place goes straight to it; anything broader is laid out on the map. */
     private fun submit() {
+        ride?.let { return stops(it.first, it.second) }
         val best = first ?: return
         val query = field.text.toString()
         val all = everything
@@ -170,6 +175,7 @@ class SearchScreen(
         rows.removeAllViews()
         count = 0
         first = null
+        ride = null
         listed = emptyList()
         category?.let(::categories)
         shortcuts()
@@ -227,6 +233,24 @@ class SearchScreen(
                 }
             }
         }
+    }
+
+    /** One direction of a bus number, stop by stop. A stop opens on the map, and so can the whole way. */
+    private fun stops(line: BusLine, calls: List<BusStop>) {
+        keyboard(false)
+        browsing++
+        rows.removeAllViews()
+        fun spot(stop: BusStop) = Spot(stop.name, "", "bus_stop", stop.lat, stop.lon)
+        row("line-pin", t("↑ Back", "↑ Subira inyuma"), t("Bus ${line.number} → ${calls.last().name}", "Bisi ${line.number} → ${calls.last().name}")) { look(field.text.toString()) }
+        row("line-compass", t("Show the whole line on the map", "Erekana inzira yose ku ikarita"), "") {
+            val app = activity.applicationContext
+            thread {
+                val way = followed(runCatching { MapStore.router(app) }.getOrNull(), calls)
+                rows.post { if (shown) { choose(spot(calls.first())); drawn(way) } }
+            }
+        }
+        if (line.year.isNotEmpty()) rows.addView(help(t("From a ${line.year} survey: the line may have changed.", "Amakuru yo muri ${line.year}: inzira ishobora kuba yarahindutse.")))
+        calls.forEachIndexed { i, stop -> row("line-pin", "${i + 1}. ${stop.name}", far(spot(stop)).orEmpty()) { choose(spot(stop)) } }
     }
 
     /** Home and work, one tap each; until they are set, the tap sets them under the pin. */
@@ -292,9 +316,17 @@ class SearchScreen(
                         .joinToString(", ")
                 Line(spot, art(spot.kind), where)
             }
+            // A bus number opens its line, from the map's own search only: a line is not a place to set out for.
+            val bus = if (category == null) null else runCatching { MapStore.bus(app) }.getOrNull()
+            val rides = bus?.numbered(query).orEmpty().map { line -> line to line.stops.map { bus!!.stops[it] } }
             rows.post {
                 if (query != field.text.toString()) return@post
                 rows.removeAllViews()
+                ride = rides.firstOrNull()
+                rides.forEach { (line, calls) ->
+                    row("line-compass", t("Bus ${line.number} → ${calls.last().name}", "Bisi ${line.number} → ${calls.last().name}"),
+                        t("${calls.size} stops from ${calls.first().name}", "Ibyapa ${calls.size} uhereye ${calls.first().name}")) { stops(line, calls) }
+                }
                 count = found.size
                 first = found.firstOrNull()?.spot
                 listed = found.map { it.spot }
@@ -308,7 +340,7 @@ class SearchScreen(
                     val under = listOfNotNull(kindName(line.spot.kind).ifEmpty { null }, measured ?: far(line.spot), line.where.ifEmpty { null })
                     row(line.art, line.spot.name, under.joinToString(" · ")) { choose(line.spot) }
                 }
-                if (found.isEmpty()) rows.addView(help(
+                if (found.isEmpty() && rides.isEmpty()) rows.addView(help(
                     if (Parcels.upi(query) != null) t("Plot not found. Looking one up needs internet.", "Ikibanza nticyabonetse. Bisaba interineti.")
                     else t("Nothing found. Try a village with its cell, or go back and hold the map.", "Nta kintu kibonetse. Gerageza umudugudu n'akagari, cyangwa ufate ku ikarita."),
                 ))

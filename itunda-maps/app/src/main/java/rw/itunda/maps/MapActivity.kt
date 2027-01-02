@@ -162,7 +162,7 @@ class MapActivity : Activity() {
                 chrome(!on)
             }
         }
-        find = SearchScreen(this, looks, root, ::here) { then -> chooser.open { then(it) } }
+        find = SearchScreen(this, looks, root, ::here, ::draw) { then -> chooser.open { then(it) } }
         routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide, ::corner) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
             clearMap()

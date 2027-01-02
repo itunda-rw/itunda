@@ -163,6 +163,14 @@ class MapDeviceTest {
             val start = bus.stops[line.stops.first()]
             val end = bus.stops[line.stops.last()]
             assertTrue("no bus trip", bus.trips(start.lat, start.lon, end.lat, end.lon).isNotEmpty())
+            assertTrue("a bus number does not find its line", bus.numbered("bus ${line.number}").any { it.stops == line.stops })
+            scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {}; it.find.type(line.number) }
+            Thread.sleep(6_000)
+            shot("busline")
+            scenario.onActivity { it.find.enter() }
+            Thread.sleep(1_000)
+            shot("busstops")
+            scenario.onActivity { it.find.close() }
             scenario.onActivity { it.directions(Spot(start.name, "", "bus_stop", start.lat, start.lon), Spot(end.name, "", "bus_stop", end.lat, end.lon)) }
             scenario.onActivity { it.routes.busForTest() }
             shot("bus")
