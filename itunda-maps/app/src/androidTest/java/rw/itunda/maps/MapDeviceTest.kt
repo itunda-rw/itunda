@@ -164,7 +164,12 @@ class MapDeviceTest {
             val end = bus.stops[line.stops.last()]
             assertTrue("no bus trip", bus.trips(start.lat, start.lon, end.lat, end.lon).isNotEmpty())
             assertTrue("a bus number does not find its line", bus.numbered("bus ${line.number}").any { it.stops == line.stops })
-            scenario.onActivity { it.find.open("Search places in Rwanda", around = {}) {}; it.find.type(line.number) }
+            scenario.onActivity { assertTrue("no Nearby tab", tap(it.window.decorView, "Nearby")) }
+            Thread.sleep(2_000)
+            shot("emergency")
+            scenario.onActivity { tap(it.window.decorView, "Nearby") }
+            scenario.onActivity { assertTrue("no search bar", tap(it.window.decorView, "Search places in Rwanda")) }
+            scenario.onActivity { it.find.type(line.number) }
             Thread.sleep(6_000)
             shot("busline")
             scenario.onActivity { it.find.enter() }
@@ -174,10 +179,6 @@ class MapDeviceTest {
             Thread.sleep(10_000)
             shot("linemap")
             scenario.onActivity { assertTrue("search stayed over the drawn line", !it.find.shown) }
-            scenario.onActivity { assertTrue("no Nearby tab", tap(it.window.decorView, "Nearby")) }
-            Thread.sleep(2_000)
-            shot("emergency")
-            scenario.onActivity { tap(it.window.decorView, "Nearby") }
             scenario.onActivity { it.directions(Spot(start.name, "", "bus_stop", start.lat, start.lon), Spot(end.name, "", "bus_stop", end.lat, end.lon)) }
             scenario.onActivity { it.routes.busForTest() }
             shot("bus")
@@ -374,7 +375,7 @@ class MapDeviceTest {
     /** Presses whatever shows these words, or the nearest thing around them that can be pressed. */
     private fun tap(root: android.view.View, words: String): Boolean {
         if (!root.isShown) return false
-        if (root is android.widget.TextView && root.text.toString().trim().endsWith(words)) {
+        if (root is android.widget.TextView && root.text.toString().ifEmpty { root.hint?.toString().orEmpty() }.trim().endsWith(words)) {
             var at: android.view.View? = root
             while (at != null && !at.hasOnClickListeners()) at = at.parent as? android.view.View
             return at?.performClick() == true
