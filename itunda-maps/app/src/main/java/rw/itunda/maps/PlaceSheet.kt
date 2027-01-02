@@ -92,6 +92,9 @@ class PlaceSheet(
         if (place.phone.isNotEmpty()) detail(t("Call", "Hamagara") + " " + place.phone, looks.accent) {
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
+        if (streetViewLikely(place.lat, place.lon)) detail(t("Street view · Google ↗", "Reba umuhanda · Google ↗"), looks.accent) {
+            openLink(context, streetViewUrl(place.lat, place.lon))
+        }
         if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
         // A second row of things to do with the place, under keeping it: all in sight, none to be slid to.
         val actions = LinearLayout(context)

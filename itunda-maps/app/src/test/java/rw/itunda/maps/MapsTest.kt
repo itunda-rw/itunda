@@ -289,6 +289,14 @@ class MapsTest {
     }
 
     @Test
+    fun `google is only linked to, and street view only where it was driven`() {
+        assertTrue(streetViewLikely(-1.95, 30.059))
+        assertFalse(streetViewLikely(-2.6, 29.74))
+        assertEquals("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-1.95,30.059", streetViewUrl(-1.95, 30.059))
+        assertTrue(trafficUrl(-1.95 to 30.059, -1.94 to 30.1).contains("origin=-1.95,30.059&destination=-1.94,30.1"))
+    }
+
+    @Test
     fun `umuganda and car free mornings are warned of`() {
         fun at(date: Int, hour: Int) = rwandaNow().apply { clear(); set(2027, java.util.Calendar.JANUARY, date, hour, 0) }
         assertEquals(RoadDay.Umuganda, roadDay(at(30, 9)))

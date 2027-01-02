@@ -274,6 +274,13 @@ class RouteScreen(
         if (mode == Mode.Moto && !steps) bottom.addView(
             text(t("Fare about RWF ${Fares.moto(way.meters)}  ·  RURA meter rate of 2022", "Igiciro hafi RWF ${Fares.moto(way.meters)}  ·  RURA 2022"), 14f), below(4),
         )
+        // This map knows nothing of today's traffic; Google's can be looked at for the same two ends.
+        val start = point(from)
+        if (mode != Mode.Walk && !steps && start != null) bottom.addView(
+            text(t("Check traffic in Google Maps ↗", "Reba uko imihanda imeze muri Google Maps ↗"), 14f, looks.accent).apply {
+                setOnClickListener { openLink(activity, trafficUrl(start, end.lat to end.lon)) }
+            }, below(8),
+        )
         // Reading the steps needs room, so the ends of the journey step aside for them.
         top.visibility = if (steps) View.GONE else View.VISIBLE
         if (steps) bottom.addView(written.of(way, name(from), end.name), LinearLayout.LayoutParams(-1, root.height * 9 / 20).apply { topMargin = looks.dp(6) })
