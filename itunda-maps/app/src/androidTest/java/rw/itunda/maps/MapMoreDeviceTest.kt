@@ -157,7 +157,7 @@ class MapMoreDeviceTest {
             var asked = false
             repeat(40) {
                 Thread.sleep(500)
-                if (!asked) scenario.onActivity { asked = saying(it.sheet.view, "Copy address")?.performClick() == true }
+                if (!asked) scenario.onActivity { asked = saying(it.sheet.view, "Copy")?.performClick() == true }
             }
             assertTrue("no address to copy on a shop's card", asked)
             var copy = ""

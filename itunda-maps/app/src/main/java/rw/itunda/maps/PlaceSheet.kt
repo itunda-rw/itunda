@@ -77,7 +77,8 @@ class PlaceSheet(
         body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         view.addView(atMost(body, 0.3f))
         photo(place)
-        val far = from?.let { distance(PlaceSearch.meters(it.first, it.second, place.lat, place.lon)) }
+        // From another country the distance says nothing.
+        val far = from?.let { PlaceSearch.meters(it.first, it.second, place.lat, place.lon) }?.takeIf { it < 500_000 }?.let(::distance)
         body.addView(text(listOfNotNull(kindName(place.kind).ifEmpty { null }, place.english.takeIf { it.isNotEmpty() && '/' !in it && it != place.name }, far).joinToString(" · "), 14f, looks.faint))
         val written = place.street.takeIf { it.isNotEmpty() }?.let { detail(it, looks.text) {} }
         // Rwanda's clock, wherever the phone thinks it is.
@@ -91,9 +92,12 @@ class PlaceSheet(
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + place.phone.substringBefore(';'))))
         }
         if (place.website.startsWith("http")) detail(t("Website", "Urubuga") + " ↗", looks.accent) { open(Intent(Intent.ACTION_VIEW, Uri.parse(place.website))) }
-        AddressCard(context, looks).add(body, place, written) { spot == place }
+        // One row of things to do with the place, which slides sideways.
+        val actions = LinearLayout(context)
         val naming = LinearLayout(context)
-        view.addView(saveRow(place) { naming(naming, place, from) }, after(10))
+        actions.addView(saveRow(place) { naming(naming, place, from) })
+        AddressCard(context, looks).add(body, actions, place, written) { spot == place }
+        view.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(actions) }, after(10))
         view.addView(naming)
         if (place.kind == "bus_stop") buses(place)
         val ends = LinearLayout(context)
@@ -208,9 +212,11 @@ class PlaceSheet(
                 SavedPlaces.STAR to t("Save", "Bika"), SavedPlaces.HOME to t("Home", "Mu rugo"), SavedPlaces.WORK to t("Work", "Ku kazi"),
             ).forEach { (tag, words) ->
                 val chosen = tag in on
-                val chip = looks.pill("", 13f, if (chosen) looks.soft else looks.card, if (chosen) looks.accent else looks.faint)
+                val chip = looks.pill("", 13f, looks.soft, if (chosen) looks.accent else looks.text)
                 chip.text = Art.lead(context, SavedPlaces.art(tag), words, 16)
                 chip.elevation = 0f
+                chip.minHeight = looks.dp(40)
+                chip.gravity = Gravity.CENTER
                 chip.setOnClickListener { SavedPlaces.toggle(context, tag, place); fill() }
                 row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(8) })
             }
