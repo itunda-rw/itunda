@@ -162,7 +162,7 @@ class MapActivity : Activity() {
                 chrome(!on)
             }
         }
-        find = SearchScreen(this, looks, root, ::here, ::draw) { then -> chooser.open { then(it) } }
+        find = SearchScreen(this, looks, root, ::here, { drawRoute(it, dp(150), dp(140)) }) { then -> chooser.open { then(it) } }
         routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide, ::corner) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
             clearMap()
@@ -374,7 +374,7 @@ class MapActivity : Activity() {
     }
 
     private fun redraw() {
-        val loaded = map ?: return
+        val loaded = map?.also { find.banner.drawing(line) } ?: return
         loaded.clear()
         // An edge belongs to the one place shown; anything else on the map has none.
         if (marked.size != 1 || line != null) border = emptyList()

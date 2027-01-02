@@ -31,7 +31,7 @@ class SearchScreen(
     root: FrameLayout,
     private val here: () -> Pair<Double, Double>?,
     /** Draws a bus line's way on the map. */
-    private val drawn: (DoubleArray) -> Unit,
+    private val drawn: (DoubleArray?) -> Unit,
     private val onMap: ((Spot?) -> Unit) -> Unit,
 ) {
     private val page = LinearLayout(activity).apply {
@@ -52,6 +52,8 @@ class SearchScreen(
         setPadding(looks.dp(8), looks.dp(14), looks.dp(8), looks.dp(14))
     }
     private var picked: (Spot?) -> Unit = {}
+    /** Added before the page, so that the search page lies over it. */
+    internal val banner = LineBanner(activity, looks, root) { drawn(null) }
     private var category: ((Category) -> Unit)? = null
     private var yours = false
     private var first: Spot? = null
@@ -246,7 +248,16 @@ class SearchScreen(
             val app = activity.applicationContext
             thread {
                 val way = followed(runCatching { MapStore.router(app) }.getOrNull(), calls)
-                rows.post { if (shown) { choose(spot(calls.first())); drawn(way) } }
+                rows.post {
+                    if (!shown) return@post
+                    close()
+                    drawn(way)
+                    banner.show(t("Bus ${line.number} → ${calls.last().name}", "Bisi ${line.number} → ${calls.last().name}"), way) {
+                        page.visibility = View.VISIBLE
+                        page.bringToFront()
+                        stops(line, calls)
+                    }
+                }
             }
         }
         if (line.year.isNotEmpty()) rows.addView(help(t("From a ${line.year} survey: the line may have changed.", "Amakuru yo muri ${line.year}: inzira ishobora kuba yarahindutse.")))

@@ -179,6 +179,7 @@ class MapDeviceTest {
             Thread.sleep(10_000)
             shot("linemap")
             scenario.onActivity { assertTrue("search stayed over the drawn line", !it.find.shown) }
+            scenario.onActivity { assertTrue("the drawn line is not named", it.find.banner.shown) }
             scenario.onActivity { it.directions(Spot(start.name, "", "bus_stop", start.lat, start.lon), Spot(end.name, "", "bus_stop", end.lat, end.lon)) }
             scenario.onActivity { it.routes.busForTest() }
             shot("bus")
