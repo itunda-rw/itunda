@@ -132,6 +132,8 @@ class SearchScreen(
     }
 
     private fun choose(spot: Spot?) {
+        // A pasted message may say how to find the door as well as where it is.
+        if (spot?.kind == "pin") FindIt.received(activity, spot.lat, spot.lon, field.text.toString())
         close()
         picked(spot)
     }

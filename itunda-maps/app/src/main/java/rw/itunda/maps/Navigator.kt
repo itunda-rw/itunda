@@ -237,7 +237,7 @@ class Navigator(
         sharing = if (step.arrived || step.lost) null else target?.let {
             onTheWay(it.name, arrivalAt(step.seconds), location.latitude, location.longitude)
         }
-        if (step.arrived || step.lost) show(step.banner, if (step.arrived) "face-party" else "face-think") else {
+        if (step.arrived || step.lost) show(if (step.arrived) atTheDoor(step.banner) else step.banner, if (step.arrived) "face-party" else "face-think") else {
             show(step)
             mark(location, step.heading)
             if (aids.following) follow(location, step.heading)
@@ -250,6 +250,12 @@ class Navigator(
             guide = null
             find(location)
         }
+    }
+
+    /** The banner on arriving, with the words for finding the door when there are any. */
+    private fun atTheDoor(banner: String): String {
+        val words = target?.let { FindIt.at(activity, it.lat, it.lon) }.orEmpty()
+        return if (words.isEmpty()) banner else banner + "\n" + findLine(words)
     }
 
     /** Good enough to work out the way and say so, too rough to announce turns by. */

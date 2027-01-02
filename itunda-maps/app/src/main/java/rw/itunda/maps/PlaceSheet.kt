@@ -102,6 +102,7 @@ class PlaceSheet(
         AddressCard(context, looks).add(body, actions, place, written) { spot == place }
         view.addView(actions, after(6))
         view.addView(naming)
+        view.addView(howToFind(place, from))
         val ends = LinearLayout(context)
         listOf(
             button(t("From here", "Uve hano")) { directions(place, null) },
@@ -173,7 +174,7 @@ class PlaceSheet(
             // What a driver can act on without the app: the address, the landmark, then a link to the spot.
             val street = runCatching { MapStore.router(context)?.streetAt(place.lat, place.lon) }.getOrNull().orEmpty()
             val area = Areas.at(context, place.lat, place.lon)?.first?.let(::address).orEmpty()
-            val words = sharedPlace(place.name, Address.line(context, place), street, area, nearWords(context, place.lat, place.lon), spotLink(place.lat, place.lon))
+            val words = sharedPlace(place.name, Address.line(context, place), street, area, nearWords(context, place.lat, place.lon), spotLink(place.lat, place.lon), FindIt.at(context, place.lat, place.lon))
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words)
             view.post { open(Intent.createChooser(send, t("Share", "Sangiza"))) }
         }
@@ -194,6 +195,17 @@ class PlaceSheet(
                     .setNegativeButton(t("Cancel", "Reka"), null).show()
             }
         })
+    }
+
+    /** The words for the last metres, above the buttons so that whoever is going there sees them. */
+    private fun howToFind(place: Spot, from: Pair<Double, Double>?): TextView {
+        val words = FindIt.at(context, place.lat, place.lon)
+        val said = if (words.isEmpty()) t("✎ Add how to find it (gate, landmark)", "✎ Andika uko wahagera (urugi, ikimenyetso)") else findLine(words) + "  ✎"
+        return text(said, 14f, if (words.isEmpty()) looks.accent else looks.text).apply {
+            setPadding(0, looks.dp(10), 0, looks.dp(2))
+            maxLines = 3
+            setOnClickListener { FindIt.ask(context, place.lat, place.lon) { if (spot == place) show(place, from) } }
+        }
     }
 
     private fun rename(place: Spot, words: String, from: Pair<Double, Double>?) {

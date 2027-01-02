@@ -482,7 +482,7 @@ class MapActivity : Activity() {
         navigator.stop()
         if (routes.shown) routes.close()
         find.close()
-        pinned(spot.first, spot.second)
+        FindIt.received(this, spot.first, spot.second, text); pinned(spot.first, spot.second)
     }
 
     override fun onStart() { super.onStart(); view.onStart() }

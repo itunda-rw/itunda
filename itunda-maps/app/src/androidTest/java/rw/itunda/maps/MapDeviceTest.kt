@@ -271,10 +271,13 @@ class MapDeviceTest {
             assertTrue("no card for where one stands", carded)
             shot("my-card")
             // A friend's location arriving from another app, then the same spot fine-tuned under the pin.
-            val sent = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, "Come over: ${PlusCode.of(-1.9500, 30.0590)}")
+            val sent = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, "Come over: ${PlusCode.of(-1.9500, 30.0590)}\nHow to find it: Blue gate, after the kiosk")
             scenario.onActivity { it.open(sent) }
             Thread.sleep(5_000)
             shot("shared")
+            var told = ""
+            scenario.onActivity { told = spotIn(sent.getStringExtra(android.content.Intent.EXTRA_TEXT)!!)!!.let { (lat, lon) -> FindIt.at(it, lat, lon) } }
+            assertEquals("the words for finding the door were lost", "Blue gate, after the kiosk", told)
             // The card does not lie over the place it is about.
             var heights = 0f to 0
             scenario.onActivity { heights = it.pinAndCardForTest() }

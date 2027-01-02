@@ -277,6 +277,18 @@ class MapsTest {
     }
 
     @Test
+    fun `the words for finding a door travel with the place`() {
+        val link = spotLink(-1.95, 30.059)
+        val sent = sharedPlace("Home", null, "KN 78 Street", "", "", link, "Blue gate, after the kiosk")
+        assertEquals("Blue gate, after the kiosk", findWords(sent))
+        assertEquals(-1.95 to 30.059, spotIn(sent))
+        // A one-line search box runs the link on after the words.
+        assertEquals("Blue gate, after the kiosk", findWords(sent.replace('\n', ' ')))
+        assertEquals("urugi rw'icyatsi", findWords("Uko wahagera: urugi rw'icyatsi\n$link"))
+        assertEquals("", findWords("Come over: $link"))
+    }
+
+    @Test
     fun `someone waiting is sent the time and a spot the map can read back`() {
         val words = onTheWay("Home", "14:20", -1.9441, 30.0619)
         assertTrue(words.contains("14:20"))
