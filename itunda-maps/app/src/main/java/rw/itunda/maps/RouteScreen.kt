@@ -278,9 +278,13 @@ class RouteScreen(
     }
 
     private fun offerBus() {
-        if (trips.isEmpty()) return far?.let {
-            say(between(it))
-            show(it.line)
+        if (trips.isEmpty()) return far?.let { way ->
+            say(between(way))
+            bottom.addView(
+                chip(t("Other RURA fares", "Ibindi biciro bya RURA"), false) { FareScreen(activity, way.official?.to.orEmpty()).show() }.apply { gravity = Gravity.CENTER },
+                below(10),
+            )
+            show(way.line)
         } ?: say(t("No bus on the map goes this way with one change or less.", "Nta bisi iri ku ikarita ijyayo."))
         bottom.removeAllViews()
         bottom.addView(

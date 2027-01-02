@@ -180,6 +180,10 @@ class SearchScreen(
             onMap(then)
         }
         row("line-pin", t("Find by district and village", "Shakisha ku karere n'umudugudu"), t("Province › district › sector › cell › village", "Intara › akarere › umurenge › akagari › umudugudu")) { browse(emptyList()) }
+        row("line-pin", t("Bus fares between towns", "Ibiciro bya bisi hagati y'imijyi"), t("Official RURA fares, all lines", "Ibiciro bya RURA byose")) {
+            keyboard(false)
+            FareScreen(activity).show()
+        }
         val saved = SavedPlaces.all(activity).filter { it.tag == SavedPlaces.STAR }.take(6)
         saved.forEach { (tag, spot) ->
             row(SavedPlaces.art(tag), spot.name, far(spot).orEmpty()) { choose(spot) }

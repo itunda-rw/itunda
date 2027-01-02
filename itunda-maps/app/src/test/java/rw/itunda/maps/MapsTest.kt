@@ -252,6 +252,16 @@ class MapsTest {
     }
 
     @Test
+    fun `fares are found by town, from the town typed, and Kigali means Nyabugogo`() {
+        val musanze = FareScreen.matching(fares, "musanze")
+        assertTrue(musanze.size > 5 && musanze.all { it.from.startsWith("Musanze") || it.to.startsWith("Musanze") || it.via.contains("Musanze") })
+        assertEquals(3821, FareScreen.matching(fares, "Kigali Musanze").first { it.from == "Nyabugogo" && it.to == "Musanze" }.fare)
+        assertEquals("Huye", FareScreen.matching(fares, "huye nyabugogo").first { it.fare == 5068 }.from)
+        assertTrue(FareScreen.matching(fares, "").all { it.from == "Nyabugogo" || it.to == "Nyabugogo" })
+        assertTrue(FareScreen.matching(fares, "Seongnam").isEmpty())
+    }
+
+    @Test
     fun `a shared place says its number and its name once`() {
         val link = spotLink(-1.95, 30.059)
         val area = "Rugarama village, Kimihurura sector"

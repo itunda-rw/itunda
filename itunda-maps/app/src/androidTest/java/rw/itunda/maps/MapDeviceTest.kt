@@ -219,6 +219,12 @@ class MapDeviceTest {
             shot("intercity")
             val official = OfficialFares.find(OfficialFares.load(context), -1.9441 to 30.0619, musanze.lat to musanze.lon, 3_800)
             assertEquals("no official fare to Musanze", 3821, official?.fare)
+            var fares: FareScreen? = null
+            scenario.onActivity { fares = FareScreen(it, "Musanze").apply { show() } }
+            Thread.sleep(2_000)
+            shot("fares")
+            assertTrue("no fares listed for Musanze", fares!!.listed.isNotEmpty())
+            scenario.onActivity { fares?.close() }
             assertEquals(true, PlaceSearch.terminals(context).any { it.name.contains("Nyabugogo", ignoreCase = true) })
             scenario.onActivity { it.routes.close() }
             // Pressing the map says which village it is, and draws that village.
