@@ -251,17 +251,31 @@ class SearchScreen(
                 rows.post {
                     if (!shown) return@post
                     close()
-                    drawn(way)
-                    banner.show(t("Bus ${line.number} → ${calls.last().name}", "Bisi ${line.number} → ${calls.last().name}"), way) {
-                        page.visibility = View.VISIBLE
-                        page.bringToFront()
-                        stops(line, calls)
-                    }
+                    along(line, calls, way)
                 }
             }
         }
         if (line.year.isNotEmpty()) rows.addView(help(t("From a ${line.year} survey: the line may have changed.", "Amakuru yo muri ${line.year}: inzira ishobora kuba yarahindutse.")))
         calls.forEachIndexed { i, stop -> row("line-pin", "${i + 1}. ${stop.name}", far(spot(stop)).orEmpty()) { choose(spot(stop)) } }
+    }
+
+    /** The way drawn on the open map and named; a tap on the name lists its stops. */
+    private fun along(line: BusLine, calls: List<BusStop>, way: DoubleArray) {
+        drawn(way)
+        banner.show(t("Bus ${line.number} → ${calls.last().name}", "Bisi ${line.number} → ${calls.last().name}"), way) {
+            page.visibility = View.VISIBLE
+            page.bringToFront()
+            stops(line, calls)
+        }
+    }
+
+    /** The rest of a ride from a stop's card. [open] shows the stop that is then chosen from the list. */
+    fun ride(leg: Leg, way: DoubleArray, open: (Spot) -> Unit) {
+        picked = { spot -> spot?.let(open) }
+        everything = null
+        category = null
+        field.setText("")
+        along(BusLine(leg.number, emptyList(), leg.year), leg.stops, way)
     }
 
     /** Home and work, one tap each; until they are set, the tap sets them under the pin. */

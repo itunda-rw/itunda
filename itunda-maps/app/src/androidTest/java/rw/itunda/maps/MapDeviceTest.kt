@@ -180,6 +180,12 @@ class MapDeviceTest {
             shot("linemap")
             scenario.onActivity { assertTrue("search stayed over the drawn line", !it.find.shown) }
             scenario.onActivity { assertTrue("the drawn line is not named", it.find.banner.shown) }
+            scenario.onActivity { it.select(Spot(start.name, "", "bus_stop", start.lat, start.lon)) }
+            Thread.sleep(6_000)
+            scenario.onActivity { assertTrue("the stop's card has no ${line.number}", tap(it.window.decorView, line.number)) }
+            Thread.sleep(8_000)
+            shot("cardline")
+            scenario.onActivity { assertTrue("the line from the card is not named", it.find.banner.shown) }
             scenario.onActivity { it.directions(Spot(start.name, "", "bus_stop", start.lat, start.lon), Spot(end.name, "", "bus_stop", end.lat, end.lon)) }
             scenario.onActivity { it.routes.busForTest() }
             shot("bus")

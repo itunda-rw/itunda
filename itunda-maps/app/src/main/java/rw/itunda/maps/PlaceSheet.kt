@@ -22,7 +22,8 @@ class PlaceSheet(
     private val context: Context,
     private val looks: MapLooks,
     private val directions: (Spot?, Spot?) -> Unit,
-    private val line: (DoubleArray?) -> Unit,
+    /** A bus number pressed on a stop's card: its way from there, to be shown on the open map. */
+    private val ride: (Leg, DoubleArray) -> Unit,
     private val closed: () -> Unit,
 ) {
     val view = LinearLayout(context).apply {
@@ -153,19 +154,15 @@ class PlaceSheet(
                 if (spot != place) return@post
                 if (legs.isEmpty()) return@post box.addView(text(t("No bus numbers on the map for this stop.", "Nta nimero za bisi kuri iki cyapa."), 13f, looks.faint))
                 val numbers = LinearLayout(context)
-                val ahead = text("", 13f, looks.faint).apply { maxLines = 4 }
                 legs.forEach { leg ->
                     numbers.addView(button(leg.number) {
-                        val old = if (leg.year.isEmpty()) "" else " (${leg.year})"
-                        ahead.text = "${leg.number}$old → " + leg.stops.drop(1).joinToString(", ") { it.name }
                         thread {
                             val way = followed(runCatching { MapStore.router(context) }.getOrNull(), leg.stops)
-                            view.post { if (spot == place) line(way) }
+                            view.post { if (spot == place) ride(leg, way) }
                         }
                     }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = looks.dp(6) })
                 }
                 box.addView(HorizontalScrollView(context).apply { addView(numbers) })
-                box.addView(ahead, after(6))
             }
         }
     }
