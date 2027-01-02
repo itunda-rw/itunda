@@ -110,6 +110,7 @@ class Tabs(
             }
             sheet.addView(row)
         }
+        sheet.addView(emergencyNumbers(context, looks))
     }
 
     private fun saved() {

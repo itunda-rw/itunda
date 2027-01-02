@@ -170,7 +170,14 @@ class MapDeviceTest {
             scenario.onActivity { it.find.enter() }
             Thread.sleep(1_000)
             shot("busstops")
-            scenario.onActivity { it.find.close() }
+            scenario.onActivity { assertTrue("no way to draw the line", tap(it.window.decorView, "Show the whole line on the map")) }
+            Thread.sleep(10_000)
+            shot("linemap")
+            scenario.onActivity { assertTrue("search stayed over the drawn line", !it.find.shown) }
+            scenario.onActivity { assertTrue("no Nearby tab", tap(it.window.decorView, "Nearby")) }
+            Thread.sleep(2_000)
+            shot("emergency")
+            scenario.onActivity { tap(it.window.decorView, "Nearby") }
             scenario.onActivity { it.directions(Spot(start.name, "", "bus_stop", start.lat, start.lon), Spot(end.name, "", "bus_stop", end.lat, end.lon)) }
             scenario.onActivity { it.routes.busForTest() }
             shot("bus")
@@ -362,5 +369,16 @@ class MapDeviceTest {
             shot("settings-dark")
             context.getSharedPreferences("map", 0).edit().remove("dark").commit()
         }
+    }
+
+    /** Presses whatever shows these words, or the nearest thing around them that can be pressed. */
+    private fun tap(root: android.view.View, words: String): Boolean {
+        if (!root.isShown) return false
+        if (root is android.widget.TextView && root.text.toString().trim().endsWith(words)) {
+            var at: android.view.View? = root
+            while (at != null && !at.hasOnClickListeners()) at = at.parent as? android.view.View
+            return at?.performClick() == true
+        }
+        return root is android.view.ViewGroup && (0 until root.childCount).any { tap(root.getChildAt(it), words) }
     }
 }
