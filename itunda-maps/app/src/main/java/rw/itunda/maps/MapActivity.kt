@@ -148,7 +148,7 @@ class MapActivity : Activity() {
         tools = MapTools(looks, root, side)
         // Added first, so that cards and lists lie over the bar.
         tabs = Tabs(this, looks, root, ::around, { directions(null, null) }, ::select, ::recreate)
-        sheet = PlaceSheet(this, looks, ::directions, { leg, way -> sheet.hide(); nearby.hide(); find.ride(leg, way, ::select) }) { clearMap(); nearby.resume() }
+        sheet = PlaceSheet(this, looks, ::directions, { leg, way -> find.ride(leg, way, ::select) }) { clearMap(); nearby.resume() }
         root.addView(sheet.view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
         nearby = NearbyPanel(this, looks, root, { map }, ::here, { found -> marked = found; line = null; redraw() }, ::select) { directions(null, it) }
         // The card grows as its picture and nearby landmark arrive, so the pin is looked after each time it does.
@@ -162,7 +162,7 @@ class MapActivity : Activity() {
                 chrome(!on)
             }
         }
-        find = SearchScreen(this, looks, root, ::here, { drawRoute(it, dp(150), dp(140)) }) { then -> chooser.open { then(it) } }
+        find = SearchScreen(this, looks, root, ::here, { if (it != null) { sheet.hide(); nearby.hide(); chrome(true) }; drawRoute(it, dp(150), dp(140)) }) { then -> chooser.open { then(it) } }
         routes = RouteScreen(this, looks, root, find, ::here, ::drawRoute, ::guide, ::corner) { clearMap() }
         navigator = Navigator(this, root, looks, { map }, { draw(it) }) {
             clearMap()

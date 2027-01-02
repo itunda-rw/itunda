@@ -186,6 +186,7 @@ class MapDeviceTest {
             Thread.sleep(8_000)
             shot("cardline")
             scenario.onActivity { assertTrue("the line from the card is not named", it.find.banner.shown) }
+            scenario.onActivity { assertTrue("the map's buttons did not come back", tap(it.window.decorView, "+")) }
             scenario.onActivity { it.directions(Spot(start.name, "", "bus_stop", start.lat, start.lon), Spot(end.name, "", "bus_stop", end.lat, end.lon)) }
             scenario.onActivity { it.routes.busForTest() }
             shot("bus")
