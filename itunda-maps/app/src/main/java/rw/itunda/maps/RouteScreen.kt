@@ -175,6 +175,11 @@ class RouteScreen(
             it.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         top.addView(shares(row), below(8))
+        // Nothing is closed to someone on foot.
+        if (mode != Mode.Walk) {
+            val kigali = listOfNotNull(point(from), point(to)).any { Fares.inKigali(it.first, it.second) }
+            roadNotice(rwandaNow(), kigali)?.let { top.addView(text(it, 13f, looks.accent), below(8)) }
+        }
     }
 
     /** Choosing one end of the journey. */

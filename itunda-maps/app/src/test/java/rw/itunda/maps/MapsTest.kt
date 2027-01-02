@@ -289,6 +289,21 @@ class MapsTest {
     }
 
     @Test
+    fun `umuganda and car free mornings are warned of`() {
+        fun at(date: Int, hour: Int) = rwandaNow().apply { clear(); set(2027, java.util.Calendar.JANUARY, date, hour, 0) }
+        assertEquals(RoadDay.Umuganda, roadDay(at(30, 9)))
+        assertNull(roadDay(at(23, 9)))
+        assertEquals(RoadDay.CarFree, roadDay(at(3, 9)))
+        assertEquals(RoadDay.CarFree, roadDay(at(17, 9)))
+        assertNull(roadDay(at(10, 9)))
+        assertTrue(roadNotice(at(2, 16), true)!!.contains("tomorrow"))
+        assertNull(roadNotice(at(2, 16), false))
+        assertTrue(roadNotice(at(30, 7), false)!!.contains("today"))
+        // Over by late morning.
+        assertNull(roadNotice(at(30, 12), false))
+    }
+
+    @Test
     fun `someone waiting is sent the time and a spot the map can read back`() {
         val words = onTheWay("Home", "14:20", -1.9441, 30.0619)
         assertTrue(words.contains("14:20"))
