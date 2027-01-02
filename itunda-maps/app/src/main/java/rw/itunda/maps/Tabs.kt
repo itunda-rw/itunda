@@ -156,6 +156,7 @@ class Tabs(
             changed()
         }
         line(if (Lang.rw) "English" else "Kinyarwanda") { Lang.swap(context); changed() }
+        line(t("Check added places (reviewers)", "Gusuzuma ahantu (abagenzuzi)")) { close(); ReviewScreen(context, picked).open() }
         sheet.addView(words("© OpenStreetMap contributors (ODbL). Buildings also Google and Microsoft, through Overture (ODbL). Places: Overture Maps Foundation (CDLA Permissive 2.0), " +
                 "including Foursquare Labs (Apache 2.0). Villages: 2022 census, NISR. Markets, tourism sites, district offices, and Kigali street and building names: National Land Authority, geodata.rw. Areas: World Bank (CC BY 4.0). Plot lines and UPIs: National Land Authority, geodata.rw. " +
                 "Some health facilities, schools, places of worship, sports grounds, sites and bus parks: Rwanda Ministry of Infrastructure geoportal. Some Kigali bus routes: Digital Transport for Africa, 2019 survey. " +

@@ -114,12 +114,17 @@ internal object Contribute {
         else -> t("Could not send. The itunda server is not reachable for this yet.", "Ntibyoherejwe. Seriveri ya itunda ntiboneka.")
     }
 
-    private fun signIn(context: Context, then: () -> Unit) {
+    fun signIn(
+        context: Context,
+        title: String = t("Sign in to send it", "Injira kugira ngo wohereze"),
+        action: String = t("Sign in and send", "Injira wohereze"),
+        then: () -> Unit,
+    ) {
         val screen = FormScreen(
             context,
-            t("Sign in to send it", "Injira kugira ngo wohereze"),
+            title,
             t("Use your itunda account. Your PIN is not saved on this phone.", "Koresha konti yawe ya itunda. PIN yawe ntibikwa kuri telefoni."),
-            t("Sign in and send", "Injira wohereze"),
+            action,
         )
         val phone = screen.field(t("Phone number", "Nimero ya telefoni"), "+2507…", type = InputType.TYPE_CLASS_PHONE)
         val password = screen.field(t("PIN or password", "PIN cyangwa ijambobanga"), "••••••", type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)

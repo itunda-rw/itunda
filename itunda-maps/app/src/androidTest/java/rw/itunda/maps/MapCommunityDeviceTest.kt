@@ -55,6 +55,9 @@ class MapCommunityDeviceTest {
                     val answer = when {
                         "community-places" in first -> published
                         "auth/login" in first -> """{"success":true,"accessToken":"t1"}"""
+                        first.startsWith("GET /api/v1/system/maps/contributions") -> """{"success":true,"contributions":[{"id":"mpc_2",
+                            "kind":"NEW_PLACE","category":"shop","name":"Duka Rishya","replacesName":null,"latitude":-1.95,"longitude":30.06,
+                            "phone":"+250788000001","openingHours":null,"website":null,"note":"Beside the church"}]}"""
                         else -> """{"success":true}"""
                     }.toByteArray()
                     it.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${answer.size}\r\nConnection: close\r\n\r\n".toByteArray() + answer)
@@ -76,6 +79,41 @@ class MapCommunityDeviceTest {
         val found = PlaceSearch.find(context, "duka testwa").first()
         assertEquals("Duka Testwa", found.name)
         assertEquals("+250788000000", found.phone)
+    }
+
+    @Test fun aReviewerApprovesAWaitingPlace() {
+        ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+            scenario.onActivity { ReviewScreen(it) {}.open() }
+            Thread.sleep(1_000)
+            typeAndPress("+2507…", "+250788123456", null)
+            typeAndPress("••••••", "123456", "Sign in")
+            touch("Approve")
+            shot("review")
+            touch("Approve?")
+            repeat(20) { if (asked.none { "mpc_2/approve" in it }) Thread.sleep(500) }
+            val approved = asked.first { "mpc_2/approve" in it }
+            assertTrue("approved without signing in: $approved", approved.startsWith("POST ") && " true " in approved)
+        }
+    }
+
+    /** Presses the button that says exactly this, in whatever window is on top. */
+    private fun touch(words: String) {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun find(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+            node ?: return null
+            if (node.text?.toString() == words && node.isClickable) return node
+            for (i in 0 until node.childCount) find(node.getChild(i))?.let { return it }
+            return null
+        }
+        repeat(20) {
+            val found = find(automation.rootInActiveWindow)
+            if (found != null) {
+                assertTrue(found.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+                return
+            }
+            Thread.sleep(500)
+        }
+        throw AssertionError("no button saying '$words'")
     }
 
     @Test fun signsInAndSendsAPlace() {
