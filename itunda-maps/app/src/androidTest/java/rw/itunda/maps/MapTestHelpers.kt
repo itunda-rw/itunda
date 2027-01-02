@@ -11,6 +11,11 @@ import org.junit.Assert.assertTrue
 
 /** The real download, from the release, the way a phone does it. */
 internal fun downloaded(context: Context) {
+    // A slow emulator's own home screen can stop answering, and its box then lies over the app under test.
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    listOf("settings put global hide_error_dialogs 1", "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS").forEach { command ->
+        automation.executeShellCommand(command).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    }
     // What a new phone shows before there is any map.
     if (MapStore.state(context) == MapStore.State.Missing) ActivityScenario.launch(MapActivity::class.java).use {
         Thread.sleep(3_000)

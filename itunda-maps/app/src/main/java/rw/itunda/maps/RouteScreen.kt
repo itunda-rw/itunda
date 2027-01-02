@@ -166,7 +166,15 @@ class RouteScreen(
         val stop = if (mode == Mode.Bus) null else chip(if (via == null) t("+ Stop", "+ Aho unyura") else t("− Stop", "− Aho unyura"), false) {
             if (via == null) pick(t("Stop", "Aho unyura")) { via = it } else { via = null; head(); find() }
         }
-        top.addView(shares(ways + listOfNotNull(stop)), below(8))
+        // A long word is made smaller to stay whole: "Imodoka" must not break in the middle.
+        val row = ways + listOfNotNull(stop)
+        row.forEach {
+            it.maxLines = 1
+            it.gravity = Gravity.CENTER
+            it.setPadding(looks.dp(2), looks.dp(9), looks.dp(2), looks.dp(9))
+            it.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        top.addView(shares(row), below(8))
     }
 
     /** Choosing one end of the journey. */
