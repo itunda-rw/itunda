@@ -356,4 +356,43 @@ class MapMoreDeviceTest {
             PlotLines.show(context, false)
         }
     }
+
+    /** The newer screens as someone sees them who reads Kinyarwanda and keeps a dark phone. */
+    @Test fun readsInKinyarwandaInTheDark() {
+        val prefs = context.getSharedPreferences("map", 0)
+        prefs.edit().putBoolean("dark", true).putBoolean("rw", true).commit()
+        try {
+            ActivityScenario.launch(MapActivity::class.java).use { scenario ->
+                var ready = false
+                repeat(60) {
+                    Thread.sleep(500)
+                    scenario.onActivity { ready = it.ready }
+                }
+                assertTrue("map never drew", ready)
+                scenario.onActivity { assertTrue("no Nearby tab in Kinyarwanda", press(it.window.decorView, "Hafi")) }
+                shot("rw-nearby")
+                scenario.onActivity { press(it.window.decorView, "Hafi") }
+                var fares: FareScreen? = null
+                scenario.onActivity { fares = FareScreen(it, "Huye").apply { show() } }
+                shot("rw-fares")
+                scenario.onActivity { fares?.close() }
+                val bus = MapStore.bus(context)!!
+                val line = bus.lines.maxBy { it.stops.size }
+                val stop = bus.stops[line.stops.first()]
+                scenario.onActivity { it.select(Spot(stop.name, "", "bus_stop", stop.lat, stop.lon)) }
+                Thread.sleep(6_000)
+                shot("rw-stop")
+                scenario.onActivity { assertTrue("the stop's card has no ${line.number}", press(it.window.decorView, line.number)) }
+                Thread.sleep(8_000)
+                shot("rw-line")
+                val musanze = PlaceSearch.find(context, "Musanze", null).first()
+                scenario.onActivity { it.directions(Spot("Kigali", "", "city", -1.9441, 30.0619), musanze) }
+                scenario.onActivity { it.routes.busForTest() }
+                Thread.sleep(10_000)
+                shot("rw-intercity")
+            }
+        } finally {
+            prefs.edit().remove("dark").remove("rw").commit()
+        }
+    }
 }

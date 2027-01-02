@@ -36,3 +36,14 @@ internal fun shot(name: String) {
     val bytes = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
     Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("MapsShot", "$name $i $part") }
 }
+
+/** Presses whatever shows these words, or the nearest thing around them that can be pressed. */
+internal fun press(root: android.view.View, words: String): Boolean {
+    if (!root.isShown) return false
+    if (root is android.widget.TextView && root.text.toString().trim().endsWith(words)) {
+        var at: android.view.View? = root
+        while (at != null && !at.hasOnClickListeners()) at = at.parent as? android.view.View
+        return at?.performClick() == true
+    }
+    return root is android.view.ViewGroup && (0 until root.childCount).any { press(root.getChildAt(it), words) }
+}
